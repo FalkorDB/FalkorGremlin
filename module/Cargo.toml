@@ -1,0 +1,19 @@
+[package]
+name = "falkorgremlin-module"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+doctest = false
+
+[dependencies]
+base64.workspace = true
+futures-util.workspace = true
+gremlin-core.workspace = true
+redis.workspace = true
+tokio.workspace = true
+tokio-tungstenite.workspace = true
+valkey-module.workspace = true

@@ -1,0 +1,533 @@
+use crate::GraphValue;
+use std::collections::BTreeMap;
+
+const VERSION: u8 = 0x81;
+const MIME_LENGTH: u8 = 32;
+const MIME_TYPE: &[u8; 32] = b"application/vnd.graphbinary-v1.0";
+const REQUEST_HEADER_LENGTH: usize = 1 + 32 + 1 + 16;
+const MAX_COLLECTION: usize = 16_384;
+const MAX_STRING_BYTES: usize = 1_048_576;
+const TYPE_INT: u8 = 0x01;
+const TYPE_LONG: u8 = 0x02;
+const TYPE_STRING: u8 = 0x03;
+const TYPE_DOUBLE: u8 = 0x07;
+const TYPE_FLOAT: u8 = 0x08;
+const TYPE_LIST: u8 = 0x09;
+const TYPE_MAP: u8 = 0x0a;
+const TYPE_EDGE: u8 = 0x0d;
+const TYPE_VERTEX: u8 = 0x11;
+const TYPE_BYTECODE: u8 = 0x15;
+const TYPE_BOOLEAN: u8 = 0x27;
+const TYPE_TRAVERSER: u8 = 0x21;
+const TYPE_NULL: u8 = 0xfe;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Value {
+    Null,
+    Boolean(bool),
+    Int(i32),
+    Long(i64),
+    Float(f32),
+    Double(f64),
+    String(String),
+    List(Vec<Value>),
+    Map(BTreeMap<String, Value>),
+    Bytecode {
+        steps: Vec<Instruction>,
+        sources: Vec<Instruction>,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Instruction {
+    pub operator: String,
+    pub args: Vec<Value>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Request {
+    pub id: [u8; 16],
+    pub op: String,
+    pub processor: String,
+    pub args: BTreeMap<String, Value>,
+}
+
+pub fn decode_request(bytes: &[u8]) -> Result<Request, String> {
+    if bytes.len() > MAX_STRING_BYTES {
+        return Err("Request exceeds the 1 MiB size limit".into());
+    }
+
+    let mut reader = Reader::new(bytes);
+    if reader.byte()? != MIME_LENGTH {
+        return Err("Unsupported GraphBinary request MIME type".into());
+    }
+    if reader.take::<32>()? != *MIME_TYPE {
+        return Err("Unsupported GraphBinary request MIME type".into());
+    }
+    if reader.byte()? != VERSION {
+        return Err("Unsupported GraphBinary message version".into());
+    }
+    let id = reader.take()?;
+    let op = reader.string_contents()?;
+    let processor = reader.string_contents()?;
+    let args = reader.map_contents()?;
+    if !reader.is_empty() {
+        return Err("Unexpected trailing bytes in GraphBinary request".into());
+    }
+
+    Ok(Request {
+        id,
+        op,
+        processor,
+        args,
+    })
+}
+
+pub fn request_id(bytes: &[u8]) -> Option<[u8; 16]> {
+    if bytes.len() < REQUEST_HEADER_LENGTH
+        || bytes.first().copied()? != MIME_LENGTH
+        || bytes.get(1..33)? != MIME_TYPE
+        || bytes.get(33).copied()? != VERSION
+    {
+        return None;
+    }
+    bytes.get(34..50)?.try_into().ok()
+}
+
+pub fn encode_authenticate(id: [u8; 16]) -> Vec<u8> {
+    encode_response(id, 407, None, None)
+}
+
+pub fn encode_error(id: [u8; 16], status: i32, message: &str) -> Vec<u8> {
+    let message = message.chars().take(4096).collect::<String>();
+    encode_response(id, status, Some(&message), None)
+}
+
+pub fn encode_success(id: [u8; 16], values: &[GraphValue]) -> Result<Vec<u8>, String> {
+    let mut out = response_header(id, 200, None);
+    out.extend_from_slice(&[TYPE_LIST, 0]);
+    write_length(values.len(), &mut out)?;
+    for value in values {
+        out.extend_from_slice(&[TYPE_TRAVERSER, 0]);
+        out.extend_from_slice(&1_i64.to_be_bytes());
+        write_graph_value(value, &mut out)?;
+    }
+    Ok(out)
+}
+
+fn encode_response(
+    id: [u8; 16],
+    status: i32,
+    message: Option<&str>,
+    data: Option<&[GraphValue]>,
+) -> Vec<u8> {
+    let mut out = response_header(id, status, message);
+    if let Some(values) = data {
+        out.extend_from_slice(&[TYPE_LIST, 0]);
+        let _ = write_length(values.len(), &mut out);
+        for value in values {
+            out.extend_from_slice(&[TYPE_TRAVERSER, 0]);
+            out.extend_from_slice(&1_i64.to_be_bytes());
+            let _ = write_graph_value(value, &mut out);
+        }
+    } else {
+        out.extend_from_slice(&[TYPE_NULL, 1]);
+    }
+    out
+}
+
+fn response_header(id: [u8; 16], status: i32, message: Option<&str>) -> Vec<u8> {
+    let mut out = vec![VERSION, 0];
+    out.extend_from_slice(&id);
+    out.extend_from_slice(&status.to_be_bytes());
+    match message {
+        Some(message) => {
+            out.push(0);
+            let _ = write_string(message, &mut out, false);
+        }
+        None => out.push(1),
+    }
+    out.extend_from_slice(&0_i32.to_be_bytes());
+    out.extend_from_slice(&0_i32.to_be_bytes());
+    out
+}
+
+fn write_graph_value(value: &GraphValue, out: &mut Vec<u8>) -> Result<(), String> {
+    match value {
+        GraphValue::Null => out.extend_from_slice(&[TYPE_NULL, 1]),
+        GraphValue::Boolean(value) => out.extend_from_slice(&[TYPE_BOOLEAN, 0, u8::from(*value)]),
+        GraphValue::Int(value) => {
+            out.extend_from_slice(&[TYPE_INT, 0]);
+            out.extend_from_slice(&value.to_be_bytes());
+        }
+        GraphValue::Long(value) => {
+            out.extend_from_slice(&[TYPE_LONG, 0]);
+            out.extend_from_slice(&value.to_be_bytes());
+        }
+        GraphValue::Float(value) => {
+            out.extend_from_slice(&[TYPE_FLOAT, 0]);
+            out.extend_from_slice(&value.to_bits().to_be_bytes());
+        }
+        GraphValue::Double(value) => {
+            out.extend_from_slice(&[TYPE_DOUBLE, 0]);
+            out.extend_from_slice(&value.to_bits().to_be_bytes());
+        }
+        GraphValue::String(value) => write_string(value, out, true)?,
+        GraphValue::List(values) => {
+            out.extend_from_slice(&[TYPE_LIST, 0]);
+            write_length(values.len(), out)?;
+            for value in values {
+                write_graph_value(value, out)?;
+            }
+        }
+        GraphValue::Map(values) => {
+            out.extend_from_slice(&[TYPE_MAP, 0]);
+            write_length(values.len(), out)?;
+            for (key, value) in values {
+                write_string(key, out, true)?;
+                write_graph_value(value, out)?;
+            }
+        }
+        GraphValue::Vertex(vertex) => {
+            out.extend_from_slice(&[TYPE_VERTEX, 0, TYPE_LONG, 0]);
+            out.extend_from_slice(&vertex.id.to_be_bytes());
+            write_string(&vertex.label, out, false)?;
+            out.extend_from_slice(&[TYPE_NULL, 1]);
+        }
+        GraphValue::Edge {
+            id,
+            label,
+            in_vertex,
+            out_vertex,
+        } => {
+            out.extend_from_slice(&[TYPE_EDGE, 0, TYPE_LONG, 0]);
+            out.extend_from_slice(&id.to_be_bytes());
+            write_string(label, out, false)?;
+            write_typed_long(in_vertex.id, out);
+            write_string(&in_vertex.label, out, false)?;
+            write_typed_long(out_vertex.id, out);
+            write_string(&out_vertex.label, out, false)?;
+            out.extend_from_slice(&[TYPE_NULL, 1, TYPE_NULL, 1]);
+        }
+    }
+    Ok(())
+}
+
+fn write_typed_long(value: i64, out: &mut Vec<u8>) {
+    out.extend_from_slice(&[TYPE_LONG, 0]);
+    out.extend_from_slice(&value.to_be_bytes());
+}
+
+fn write_string(value: &str, out: &mut Vec<u8>, typed: bool) -> Result<(), String> {
+    if value.len() > MAX_STRING_BYTES {
+        return Err("String exceeds the GraphBinary size limit".into());
+    }
+    if typed {
+        out.extend_from_slice(&[TYPE_STRING, 0]);
+    }
+    write_length(value.len(), out)?;
+    out.extend_from_slice(value.as_bytes());
+    Ok(())
+}
+
+fn write_length(length: usize, out: &mut Vec<u8>) -> Result<(), String> {
+    let length = i32::try_from(length).map_err(|_| "Collection is too large".to_owned())?;
+    out.extend_from_slice(&length.to_be_bytes());
+    Ok(())
+}
+
+struct Reader<'a> {
+    bytes: &'a [u8],
+    offset: usize,
+    values_read: usize,
+    depth: usize,
+}
+
+impl<'a> Reader<'a> {
+    fn new(bytes: &'a [u8]) -> Self {
+        Self {
+            bytes,
+            offset: 0,
+            values_read: 0,
+            depth: 0,
+        }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.offset == self.bytes.len()
+    }
+
+    fn byte(&mut self) -> Result<u8, String> {
+        let value = self
+            .bytes
+            .get(self.offset)
+            .copied()
+            .ok_or("Truncated GraphBinary request")?;
+        self.offset += 1;
+        Ok(value)
+    }
+
+    fn take<const N: usize>(&mut self) -> Result<[u8; N], String> {
+        let end = self
+            .offset
+            .checked_add(N)
+            .ok_or("GraphBinary offset overflow")?;
+        let bytes = self
+            .bytes
+            .get(self.offset..end)
+            .ok_or("Truncated GraphBinary request")?;
+        self.offset = end;
+        bytes
+            .try_into()
+            .map_err(|_| "Truncated GraphBinary request".into())
+    }
+
+    fn raw_length(&mut self) -> Result<usize, String> {
+        let length = i32::from_be_bytes(self.take()?);
+        let length = usize::try_from(length).map_err(|_| "Invalid negative collection length")?;
+        if length > MAX_COLLECTION {
+            return Err("GraphBinary collection exceeds the size limit".into());
+        }
+        Ok(length)
+    }
+
+    fn string_contents(&mut self) -> Result<String, String> {
+        let length = i32::from_be_bytes(self.take()?);
+        let length = usize::try_from(length).map_err(|_| "Invalid negative string length")?;
+        if length > MAX_STRING_BYTES {
+            return Err("GraphBinary string exceeds the size limit".into());
+        }
+        let end = self
+            .offset
+            .checked_add(length)
+            .ok_or("GraphBinary offset overflow")?;
+        let bytes = self
+            .bytes
+            .get(self.offset..end)
+            .ok_or("Truncated GraphBinary string")?;
+        self.offset = end;
+        String::from_utf8(bytes.to_vec()).map_err(|_| "GraphBinary string is not UTF-8".into())
+    }
+
+    fn map_contents(&mut self) -> Result<BTreeMap<String, Value>, String> {
+        let length = self.raw_length()?;
+        let mut values = BTreeMap::new();
+        for _ in 0..length {
+            let Value::String(key) = self.value()? else {
+                return Err("GraphBinary map keys must be strings".into());
+            };
+            if values.insert(key, self.value()?).is_some() {
+                return Err("Duplicate keys in GraphBinary map".into());
+            }
+        }
+        Ok(values)
+    }
+
+    fn value(&mut self) -> Result<Value, String> {
+        if self.depth >= 64 {
+            return Err("GraphBinary nesting exceeds the depth limit".into());
+        }
+        self.depth += 1;
+        let result = self.read_value();
+        self.depth -= 1;
+        result
+    }
+
+    fn read_value(&mut self) -> Result<Value, String> {
+        self.values_read += 1;
+        if self.values_read > MAX_COLLECTION * 4 {
+            return Err("GraphBinary request contains too many values".into());
+        }
+
+        let type_code = self.byte()?;
+        if type_code == TYPE_NULL {
+            if self.byte()? != 1 {
+                return Err("Unspecified null must have the null value flag".into());
+            }
+            return Ok(Value::Null);
+        }
+        let flag = self.byte()?;
+        if flag == 1 {
+            return Ok(Value::Null);
+        }
+        if flag != 0 {
+            return Err("Unsupported GraphBinary value flags".into());
+        }
+
+        match type_code {
+            TYPE_INT => Ok(Value::Int(i32::from_be_bytes(self.take()?))),
+            TYPE_LONG => Ok(Value::Long(i64::from_be_bytes(self.take()?))),
+            TYPE_STRING => Ok(Value::String(self.string_contents()?)),
+            TYPE_BOOLEAN => match self.byte()? {
+                0 => Ok(Value::Boolean(false)),
+                1 => Ok(Value::Boolean(true)),
+                _ => Err("Invalid GraphBinary boolean".into()),
+            },
+            TYPE_FLOAT => Ok(Value::Float(f32::from_bits(u32::from_be_bytes(
+                self.take()?,
+            )))),
+            TYPE_DOUBLE => Ok(Value::Double(f64::from_bits(u64::from_be_bytes(
+                self.take()?,
+            )))),
+            TYPE_LIST => {
+                let length = self.raw_length()?;
+                let mut values = Vec::with_capacity(length);
+                for _ in 0..length {
+                    values.push(self.value()?);
+                }
+                Ok(Value::List(values))
+            }
+            TYPE_MAP => Ok(Value::Map(self.map_contents()?)),
+            TYPE_BYTECODE => self.bytecode(),
+            unsupported => Err(format!("Unsupported GraphBinary type 0x{unsupported:02x}")),
+        }
+    }
+
+    fn bytecode(&mut self) -> Result<Value, String> {
+        let steps = self.instructions()?;
+        let sources = self.instructions()?;
+        Ok(Value::Bytecode { steps, sources })
+    }
+
+    fn instructions(&mut self) -> Result<Vec<Instruction>, String> {
+        let length = self.raw_length()?;
+        let mut instructions = Vec::with_capacity(length);
+        for _ in 0..length {
+            let operator = self.string_contents()?;
+            let argument_count = self.raw_length()?;
+            let mut args = Vec::with_capacity(argument_count);
+            for _ in 0..argument_count {
+                args.push(self.value()?);
+            }
+            instructions.push(Instruction { operator, args });
+        }
+        Ok(instructions)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Vertex;
+
+    fn string(value: &str, out: &mut Vec<u8>, typed: bool) {
+        if typed {
+            out.push(TYPE_STRING);
+            out.push(0);
+        }
+        out.extend_from_slice(&(value.len() as i32).to_be_bytes());
+        out.extend_from_slice(value.as_bytes());
+    }
+
+    fn request_bytes(op: &str, args: &[u8]) -> Vec<u8> {
+        let mut bytes = vec![MIME_LENGTH];
+        bytes.extend_from_slice(MIME_TYPE);
+        bytes.push(VERSION);
+        bytes.extend_from_slice(&[1; 16]);
+        string(op, &mut bytes, false);
+        string("", &mut bytes, false);
+        bytes.extend_from_slice(&(if args.is_empty() { 0_i32 } else { 1_i32 }).to_be_bytes());
+        if !args.is_empty() {
+            string("gremlin", &mut bytes, true);
+            bytes.extend_from_slice(args);
+        }
+        bytes
+    }
+
+    #[test]
+    fn decodes_graphbinary_bytecode() {
+        let mut bytecode = vec![TYPE_BYTECODE, 0];
+        bytecode.extend_from_slice(&1_i32.to_be_bytes());
+        bytecode.extend_from_slice(&1_i32.to_be_bytes());
+        bytecode.extend_from_slice(b"V");
+        bytecode.extend_from_slice(&0_i32.to_be_bytes());
+        bytecode.extend_from_slice(&0_i32.to_be_bytes());
+
+        let request = decode_request(&request_bytes("bytecode", &bytecode)).unwrap();
+        assert_eq!(request.id, [1; 16]);
+        assert_eq!(request.op, "bytecode");
+        assert!(matches!(
+            request.args.get("gremlin"),
+            Some(Value::Bytecode { steps, sources })
+                if steps.len() == 1 && steps[0].operator == "V" && sources.is_empty()
+        ));
+    }
+
+    #[test]
+    fn recovers_request_id_for_driver_readable_malformed_request_errors() {
+        let bytes = request_bytes("bytecode", &[]);
+        assert_eq!(request_id(&bytes), Some([1; 16]));
+        assert_eq!(request_id(&[VERSION, 1, 2]), None);
+        assert_eq!(request_id(&[0; 17]), None);
+    }
+
+    #[test]
+    fn rejects_truncated_and_oversized_messages() {
+        assert!(decode_request(&[MIME_LENGTH])
+            .unwrap_err()
+            .contains("Truncated"));
+        let mut bytes = vec![MIME_LENGTH];
+        bytes.extend_from_slice(MIME_TYPE);
+        bytes.push(VERSION);
+        bytes.extend_from_slice(&[0; 16]);
+        bytes.extend_from_slice(&8_i32.to_be_bytes());
+        bytes.extend_from_slice(b"bytecode");
+        bytes.extend_from_slice(&0_i32.to_be_bytes());
+        bytes.extend_from_slice(&i32::MAX.to_be_bytes());
+        assert!(decode_request(&bytes).unwrap_err().contains("size limit"));
+        assert!(decode_request(&vec![0; MAX_STRING_BYTES + 1])
+            .unwrap_err()
+            .contains("1 MiB"));
+    }
+
+    #[test]
+    fn rejects_unknown_flags_instead_of_treating_them_as_null() {
+        let mut bytes = vec![TYPE_INT, 3];
+        bytes.extend_from_slice(&0_i32.to_be_bytes());
+        assert!(Reader::new(&bytes)
+            .value()
+            .unwrap_err()
+            .contains("Unsupported GraphBinary value flags"));
+    }
+
+    #[test]
+    fn response_includes_graphbinary_traversers() {
+        let response = encode_success([7; 16], &[GraphValue::Long(9)]).unwrap();
+        assert_eq!(response[0], VERSION);
+        assert!(response
+            .windows(2)
+            .any(|window| window == [TYPE_TRAVERSER, 0]));
+        assert!(response
+            .windows(8)
+            .any(|window| window == 9_i64.to_be_bytes()));
+    }
+
+    #[test]
+    fn response_serializes_reference_vertex_and_edge_values() {
+        let vertex = GraphValue::Vertex(Vertex {
+            id: 1,
+            label: "Person".into(),
+        });
+        let edge = GraphValue::Edge {
+            id: 8,
+            label: "KNOWS".into(),
+            in_vertex: Vertex {
+                id: 2,
+                label: "Person".into(),
+            },
+            out_vertex: Vertex {
+                id: 1,
+                label: "Person".into(),
+            },
+        };
+        let response = encode_success([0; 16], &[vertex, edge]).unwrap();
+        assert!(response.contains(&TYPE_VERTEX));
+        assert!(response.contains(&TYPE_EDGE));
+    }
+
+    #[test]
+    fn authentication_challenge_uses_standard_status_code() {
+        let response = encode_authenticate([3; 16]);
+        assert!(response.windows(4).any(|window| window == [0, 0, 1, 0x97]));
+    }
+}

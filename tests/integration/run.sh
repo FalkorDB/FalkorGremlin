@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+MODULE="$ROOT/target/release/libfalkorgremlin_module.so"
+IMAGE=${FALKORGREMLIN_IMAGE:-falkordb/falkordb:edge}
+VALKEY_PORT=${FALKORGREMLIN_TEST_VALKEY_PORT:-16379}
+GREMLIN_PORT=${FALKORGREMLIN_TEST_GREMLIN_PORT:-18182}
+CONTAINER="falkorgremlin-integration-$$"
+TEMP_DIR=$(mktemp -d)
+
+cleanup() {
+  docker stop "$CONTAINER" >/dev/null 2>&1 || true
+  rm -rf "$TEMP_DIR"
+}
+trap cleanup EXIT
+
+cargo build --release --manifest-path "$ROOT/Cargo.toml" -p falkorgremlin-module
+docker run --detach --rm --name "$CONTAINER" --network host \
+  -e "VALKEY_ARGS=--port $VALKEY_PORT --requirepass secret" \
+  -e "FALKORDB_ARGS=--loadmodule /tmp/libfalkorgremlin_module.so graph social port $GREMLIN_PORT valkey-port $VALKEY_PORT" \
+  -v "$MODULE:/tmp/libfalkorgremlin_module.so:ro" \
+  "$IMAGE" >/dev/null
+
+FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
+FALKORGREMLIN_TEST_VALKEY_PORT="$VALKEY_PORT" python3 - <<'PY'
+import os
+import socket
+import time
+
+ports = [
+    int(os.environ["FALKORGREMLIN_TEST_GREMLIN_PORT"]),
+    int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]),
+]
+deadline = time.monotonic() + 60
+while time.monotonic() < deadline:
+    try:
+        for port in ports:
+            with socket.create_connection(("127.0.0.1", port), timeout=0.25):
+                pass
+        break
+    except OSError:
+        time.sleep(0.25)
+else:
+    raise SystemExit("Valkey or FalkorGremlin did not become ready")
+PY
+
+redis-cli -p "$VALKEY_PORT" -a secret --no-auth-warning GRAPH.QUERY social \
+  "CREATE (:Person {name:'Alice'}), (:Person {name:'Bob', age:37}), (:Person {name:'Carol'})" >/dev/null
+redis-cli -p "$VALKEY_PORT" -a secret --no-auth-warning GRAPH.QUERY social \
+  "MATCH (a:Person {name:'Alice'}), (b:Person {name:'Bob'}), (c:Person {name:'Carol'}) CREATE (a)-[:KNOWS]->(b), (a)-[:KNOWS]->(b), (b)-[:KNOWS]->(a), (b)-[:KNOWS]->(c)" >/dev/null
+redis-cli -p "$VALKEY_PORT" -a secret --no-auth-warning ACL SETUSER blocked on '>blockedpass' +ping >/dev/null
+
+python3 -m venv "$TEMP_DIR/python"
+"$TEMP_DIR/python/bin/pip" install --quiet -r "$ROOT/tests/integration/requirements.txt"
+FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
+  "$TEMP_DIR/python/bin/python" "$ROOT/tests/integration/python/driver_check.py"
+
+mvn -q -f "$ROOT/tests/integration/java/pom.xml" compile dependency:build-classpath \
+  -Dmdep.outputFile="$TEMP_DIR/java-classpath"
+FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
+java -cp "$ROOT/tests/integration/java/target/classes:$(cat "$TEMP_DIR/java-classpath")" \
+  org.falkordb.gremlin.DriverCheck
