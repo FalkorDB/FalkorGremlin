@@ -1,10 +1,9 @@
 # FalkorGremlin
 
-FalkorGremlin is a loadable Valkey module that exposes a read-only Gremlin
-endpoint for one existing FalkorDB graph. It accepts sessionless TinkerPop
-3.8 bytecode over WebSocket using GraphBinary v1, compiles supported
-traversals to parameterized Cypher, and executes each traversal with
-`GRAPH.RO_QUERY`.
+FalkorGremlin is a loadable Valkey module that exposes a Gremlin endpoint for
+one existing FalkorDB graph. It accepts sessionless TinkerPop 3.8 bytecode over
+WebSocket using GraphBinary v1 and compiles supported traversals to
+parameterized Cypher. It is read-only by default.
 
 ## Build and load
 
@@ -20,16 +19,16 @@ the remaining options shown below are defaults:
 
 ```text
 loadmodule /path/to/falkordb.so
-loadmodule /path/to/libfalkorgremlin_module.so graph social port 8182 valkey-port 6379 max-connections 64 max-results 10000 query-timeout-ms 5000
+loadmodule /path/to/libfalkorgremlin_module.so graph social port 8182 valkey-port 6379 max-connections 64 max-results 10000 query-timeout-ms 5000 allow-writes false
 ```
 
 The listener is always bound to `127.0.0.1`; `port` changes only its TCP port.
 Valkey's normal RESP listener remains available. A Gremlin connection must
-authenticate with a Valkey ACL username and password that is allowed to run
-`GRAPH.RO_QUERY` on the configured graph. The same credentials are used for
-the WebSocket SASL PLAIN handshake and the module's authenticated Valkey
-connection. Do not expose the listener through a non-loopback proxy: this
-initial release does not provide TLS.
+authenticate with a Valkey ACL username and password. Reads require permission
+to run `GRAPH.RO_QUERY` on the configured graph. The same credentials are used
+for the WebSocket SASL PLAIN handshake and the module's authenticated Valkey
+connection. Do not expose the listener through a non-loopback proxy: the
+endpoint does not provide TLS.
 
 Options are key/value pairs. Unknown options, invalid values, and an absent
 `graph` fail module initialization.
@@ -42,6 +41,7 @@ Options are key/value pairs. Unknown options, invalid values, and an absent
 | `max-connections` | `64` | `1`–`1024` simultaneous WebSocket connections |
 | `max-results` | `10000` | `1`–`100000` results per traversal |
 | `query-timeout-ms` | `5000` | `10`–`60000` per-traversal timeout |
+| `allow-writes` | `false` | Set to `true` to enable the supported write traversals; caller ACLs still apply |
 
 Requests are limited to 1 MiB; larger WebSocket messages are closed without a
 GraphBinary error because their request ID is not decoded. Authentication
@@ -99,8 +99,7 @@ run the Gremlin client in that namespace.
 
 The compiler accepts only bytecode requests using the `traversal` processor
 and the configured alias `g`. Each supported traversal is compiled into one
-read-only FalkorDB query. Unsupported requests fail rather than returning a
-partial result.
+FalkorDB query. Read traversals always use `GRAPH.RO_QUERY`.
 
 | Step | Support and restrictions |
 | --- | --- |
@@ -121,10 +120,32 @@ Multiple FalkorDB labels are all considered by `hasLabel()`, while a returned
 Gremlin vertex's single label is the first FalkorDB label. `V()` IDs must be
 integer graph IDs. `has()` does not support predicates or collections.
 Traversal strategies/source instructions, scripts, lambdas, sessions,
-transactions, mutations, other processors, aliases besides `g`, and all other
-steps or request arguments are unsupported. Step combinations not listed above
-are rejected when their semantics cannot be represented exactly by one Cypher
-query.
+transactions, other processors, aliases besides `g`, and unlisted steps and
+request arguments are unsupported.
+
+### Opt-in writes
+
+Set `allow-writes true` when loading the module. Each write runs as one
+`GRAPH.QUERY` under the caller's Valkey credentials, so the caller must have
+permission to run that command on the configured graph.
+
+| Traversal | Effect |
+| --- | --- |
+| `g.addV(label)` | Create one vertex |
+| `g.V(id).addE(label).to(__.V(targetId))` | Create one directed edge between the two vertices |
+| `g.V(id).property(key, value)` | Set or replace a property on one vertex |
+| `g.E(id).property(key, value)` | Set or replace a property on one edge |
+
+Creation can end with `property(key, value)` steps, and updates can set
+multiple distinct keys. Labels and property keys must start with an ASCII
+letter or underscore and contain only ASCII letters, digits, or underscores.
+Values must be strings, booleans, or finite numbers. IDs must be non-negative
+integers. These traversals return the affected vertex or edge, or no result if
+a required ID does not exist. Bulk writes, deletes, property cardinality
+arguments, and additional traversal steps after a write are unsupported.
+
+A timeout or lost connection can leave the write outcome unknown. Check the
+graph before retrying; the module does not automatically retry writes.
 
 ## Tests
 

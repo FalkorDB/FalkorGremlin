@@ -77,3 +77,11 @@ fi
 FALKORGREMLIN_TEST_VALKEY_PORT="$VALKEY_PORT" \
 FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
   "$TEMP_DIR/python/bin/python" "$ROOT/tests/integration/python/wire_check.py"
+
+redis-cli -e -p "$VALKEY_PORT" -a secret --no-auth-warning ACL SETUSER writer on '>writerpass' '~social' +graph.query +graph.ro_query >/dev/null
+redis-cli -e -p "$VALKEY_PORT" -a secret --no-auth-warning ACL SETUSER wrongwriter on '>wrongwriterpass' '~other' +graph.query >/dev/null
+redis-cli -e -p "$VALKEY_PORT" -a secret --no-auth-warning MODULE LOAD \
+  /tmp/libfalkorgremlin_module.so graph social port "$GREMLIN_PORT" valkey-port "$VALKEY_PORT" allow-writes true >/dev/null
+FALKORGREMLIN_TEST_VALKEY_PORT="$VALKEY_PORT" \
+FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
+  "$TEMP_DIR/python/bin/python" "$ROOT/tests/integration/python/write_check.py"
