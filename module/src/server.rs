@@ -7,11 +7,10 @@ use gremlin_core::{
     request_id, Request, Value,
 };
 use redis::aio::MultiplexedConnection;
-use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::{watch, OwnedSemaphorePermit, Semaphore};
+use tokio::sync::{watch, Semaphore};
 use tokio::task::JoinSet;
 use tokio::time::timeout;
 use tokio_tungstenite::tungstenite::handshake::server::Request as WsRequest;
@@ -37,16 +36,17 @@ pub struct Config {
 
 impl Config {
     pub fn parse(args: &[valkey_module::ValkeyString]) -> Result<Self, String> {
-        if args.len() % 2 != 0 {
+        let (pairs, remainder) = args.as_chunks::<2>();
+        if !remainder.is_empty() {
             return Err("module options must be key/value pairs".into());
         }
-        let pairs = args
-            .chunks_exact(2)
-            .map(|pair| {
-                let key = pair[0]
+        let pairs = pairs
+            .iter()
+            .map(|[key, value]| {
+                let key = key
                     .try_as_str()
                     .map_err(|_| "module option names must be UTF-8".to_owned())?;
-                let value = pair[1]
+                let value = value
                     .try_as_str()
                     .map_err(|_| format!("value for '{key}' must be UTF-8"))?;
                 Ok((key.to_owned(), value.to_owned()))
@@ -132,7 +132,7 @@ pub async fn serve(listener: TcpListener, config: Config, shutdown: watch::Recei
             }
             Some(_) = tasks.join_next(), if !tasks.is_empty() => {}
             accepted = listener.accept() => {
-                let Ok((stream, address)) = accepted else {
+                let Ok((stream, _)) = accepted else {
                     continue;
                 };
                 let permit = match connections.clone().try_acquire_owned() {
@@ -142,13 +142,16 @@ pub async fn serve(listener: TcpListener, config: Config, shutdown: watch::Recei
                         continue;
                     }
                 };
-                tasks.spawn(serve_connection(
-                    stream,
-                    address,
-                    config.clone(),
-                    shutdown.clone(),
-                    permit,
-                ));
+                let mut connection_shutdown = shutdown.clone();
+                let config = config.clone();
+                tasks.spawn(async move {
+                    let _permit = permit;
+                    tokio::select! {
+                        biased;
+                        _ = connection_shutdown.changed() => {}
+                        _ = serve_connection(stream, config) => {}
+                    }
+                });
             }
         }
     }
@@ -156,13 +159,7 @@ pub async fn serve(listener: TcpListener, config: Config, shutdown: watch::Recei
     while tasks.join_next().await.is_some() {}
 }
 
-async fn serve_connection(
-    stream: TcpStream,
-    _address: SocketAddr,
-    config: Config,
-    mut shutdown: watch::Receiver<bool>,
-    _permit: OwnedSemaphorePermit,
-) {
+async fn serve_connection(stream: TcpStream, config: Config) {
     let mut socket = match timeout(Duration::from_secs(3), accept_websocket(stream)).await {
         Ok(Ok(socket)) => socket,
         _ => return,
@@ -171,17 +168,9 @@ async fn serve_connection(
     let mut backend = None;
 
     loop {
-        let message = tokio::select! {
-            changed = shutdown.changed() => {
-                let _ = changed;
-                return;
-            }
-            message = timeout(Duration::from_secs(30), socket.next()) => {
-                match message {
-                    Ok(Some(Ok(message))) => message,
-                    Ok(Some(Err(_))) | Ok(None) | Err(_) => return,
-                }
-            }
+        let message = match timeout(Duration::from_secs(30), socket.next()).await {
+            Ok(Some(Ok(message))) => message,
+            _ => return,
         };
 
         match message {
@@ -197,8 +186,7 @@ async fn serve_connection(
                     }
                 };
                 if let Some(connection) = backend.as_mut() {
-                    let response =
-                        execute_request(connection, &config, request, shutdown.clone()).await;
+                    let response = execute_request(connection, &config, request).await;
                     if send_response(&mut socket, response).await.is_err() {
                         return;
                     }
@@ -212,16 +200,11 @@ async fn serve_connection(
                         return;
                     }
                     let original_id = pending.as_ref().expect("pending request exists").id;
-                    let auth_result = tokio::select! {
-                        changed = shutdown.changed() => {
-                            let _ = changed;
-                            return;
-                        }
-                        result = timeout(
-                            Duration::from_secs(5),
-                            authenticate_connection(&request, &mut backend, &config),
-                        ) => result,
-                    };
+                    let auth_result = timeout(
+                        Duration::from_secs(5),
+                        authenticate_connection(&request, &mut backend, &config),
+                    )
+                    .await;
                     let auth_result = match auth_result {
                         Ok(result) => result,
                         Err(_) => Err("Valkey authentication timed out".into()),
@@ -237,7 +220,6 @@ async fn serve_connection(
                             backend.as_mut().expect("authenticated connection exists"),
                             &config,
                             original,
-                            shutdown.clone(),
                         )
                         .await;
                         if send_response(&mut socket, response).await.is_err() {
@@ -265,7 +247,10 @@ async fn serve_connection(
                 return;
             }
             Message::Ping(payload) => {
-                if socket.send(Message::Pong(payload)).await.is_err() {
+                if !matches!(
+                    timeout(Duration::from_secs(5), socket.send(Message::Pong(payload))).await,
+                    Ok(Ok(()))
+                ) {
                     return;
                 }
             }
@@ -356,7 +341,15 @@ async fn authenticate_connection(
     if username.is_empty() || password.is_empty() {
         return Err("SASL username and password are required".into());
     }
-    *backend = Some(backend::authenticate(config.valkey_port, username, password).await?);
+    *backend = Some(
+        backend::authenticate(
+            config.valkey_port,
+            username,
+            password,
+            config.query_timeout_ms,
+        )
+        .await?,
+    );
     Ok(())
 }
 
@@ -364,7 +357,6 @@ async fn execute_request(
     connection: &mut MultiplexedConnection,
     config: &Config,
     request: Request,
-    mut shutdown: watch::Receiver<bool>,
 ) -> Vec<u8> {
     let compiled = match compile_with_result_limit(&request, config.max_results) {
         Ok(compiled) => compiled,
@@ -376,13 +368,7 @@ async fn execute_request(
         &compiled,
         config.query_timeout_ms,
     );
-    let result = tokio::select! {
-        changed = shutdown.changed() => {
-            let _ = changed;
-            return encode_error(request.id, 500, "Server is shutting down");
-        }
-        result = timeout(Duration::from_millis(config.query_timeout_ms), query) => result,
-    };
+    let result = timeout(Duration::from_millis(config.query_timeout_ms), query).await;
     match result {
         Ok(Ok(values)) => match encode_success(request.id, &values) {
             Ok(response) => response,
@@ -397,7 +383,12 @@ async fn send_response(
     socket: &mut WebSocketStream<TcpStream>,
     bytes: Vec<u8>,
 ) -> Result<(), tokio_tungstenite::tungstenite::Error> {
-    socket.send(Message::Binary(bytes.into())).await
+    timeout(
+        Duration::from_secs(5),
+        socket.send(Message::Binary(bytes.into())),
+    )
+    .await
+    .map_err(|error| std::io::Error::new(std::io::ErrorKind::TimedOut, error))?
 }
 
 #[cfg(test)]

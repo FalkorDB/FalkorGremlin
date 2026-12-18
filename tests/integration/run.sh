@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 MODULE="$ROOT/target/release/libfalkorgremlin_module.so"
-IMAGE=${FALKORGREMLIN_IMAGE:-falkordb/falkordb:edge}
+IMAGE=${FALKORGREMLIN_IMAGE:-falkordb/falkordb@sha256:2238ee465bbbcb64dda0ae5c69ed597d0504ca625c5af247d18b531bb5302583}
 VALKEY_PORT=${FALKORGREMLIN_TEST_VALKEY_PORT:-16379}
 GREMLIN_PORT=${FALKORGREMLIN_TEST_GREMLIN_PORT:-18182}
 CONTAINER="falkorgremlin-integration-$$"
@@ -15,9 +15,9 @@ cleanup() {
 }
 trap cleanup EXIT
 
-cargo build --release --manifest-path "$ROOT/Cargo.toml" -p falkorgremlin-module
+cargo build --locked --release --manifest-path "$ROOT/Cargo.toml" -p falkorgremlin-module
 docker run --detach --rm --name "$CONTAINER" --network host \
-  -e "VALKEY_ARGS=--port $VALKEY_PORT --requirepass secret" \
+  -e "VALKEY_ARGS=--bind 127.0.0.1 --port $VALKEY_PORT --requirepass secret --enable-module-command local" \
   -e "FALKORDB_ARGS=--loadmodule /tmp/libfalkorgremlin_module.so graph social port $GREMLIN_PORT valkey-port $VALKEY_PORT" \
   -v "$MODULE:/tmp/libfalkorgremlin_module.so:ro" \
   "$IMAGE" >/dev/null
@@ -46,10 +46,12 @@ else:
 PY
 
 redis-cli -p "$VALKEY_PORT" -a secret --no-auth-warning GRAPH.QUERY social \
-  "CREATE (:Person {name:'Alice'}), (:Person {name:'Bob', age:37}), (:Person {name:'Carol'})" >/dev/null
+  "CREATE (:Person:Employee {name:'Alice', active:true, score:1.0000000000000002, samples:[1, 1.0000000000000002], wide:9.223372036854776e18, widened:0.10000000149011612}), (:Person {name:'Bob', age:37}), (:Person {name:'Carol'})" >/dev/null
 redis-cli -p "$VALKEY_PORT" -a secret --no-auth-warning GRAPH.QUERY social \
   "MATCH (a:Person {name:'Alice'}), (b:Person {name:'Bob'}), (c:Person {name:'Carol'}) CREATE (a)-[:KNOWS]->(b), (a)-[:KNOWS]->(b), (b)-[:KNOWS]->(a), (b)-[:KNOWS]->(c)" >/dev/null
 redis-cli -p "$VALKEY_PORT" -a secret --no-auth-warning ACL SETUSER blocked on '>blockedpass' +ping >/dev/null
+redis-cli -p "$VALKEY_PORT" -a secret --no-auth-warning ACL SETUSER wronggraph on '>wronggraphpass' '~other' +graph.ro_query >/dev/null
+redis-cli -p "$VALKEY_PORT" -a secret --no-auth-warning ACL SETUSER reader on '>readerpass' '~social' +graph.ro_query >/dev/null
 
 python3 -m venv "$TEMP_DIR/python"
 "$TEMP_DIR/python/bin/pip" install --quiet -r "$ROOT/tests/integration/requirements.txt"
@@ -61,3 +63,14 @@ mvn -q -f "$ROOT/tests/integration/java/pom.xml" compile dependency:build-classp
 FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
 java -cp "$ROOT/tests/integration/java/target/classes:$(cat "$TEMP_DIR/java-classpath")" \
   org.falkordb.gremlin.DriverCheck
+
+if [[ ${FALKORGREMLIN_BENCHMARK:-0} == 1 ]]; then
+  "$TEMP_DIR/python/bin/pip" install --quiet 'redis==6.4.0'
+  FALKORGREMLIN_TEST_VALKEY_PORT="$VALKEY_PORT" \
+  FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
+    "$TEMP_DIR/python/bin/python" "$ROOT/tests/integration/python/latency_check.py"
+fi
+
+FALKORGREMLIN_TEST_VALKEY_PORT="$VALKEY_PORT" \
+FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
+  "$TEMP_DIR/python/bin/python" "$ROOT/tests/integration/python/wire_check.py"
