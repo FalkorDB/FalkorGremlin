@@ -1,6 +1,9 @@
 use crate::protocol::{Instruction, Request, Value};
 use std::fmt;
 
+const VERTEX_COLUMNS: &str = "id(result), coalesce(head(labels(result)), '')";
+const EDGE_COLUMNS: &str = "id(result), type(result), id(in_vertex), coalesce(head(labels(in_vertex)), ''), id(out_vertex), coalesce(head(labels(out_vertex)), '')";
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Scalar {
     Boolean(bool),
@@ -35,6 +38,7 @@ pub struct CompiledQuery {
     pub text: String,
     pub kind: ResultKind,
     pub max_results: usize,
+    pub is_write: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -226,34 +230,129 @@ impl Compiler {
         } else if self.result_kind == ResultKind::Edge {
             let limit = self.limit.unwrap_or(self.max_results as i64 + 1);
             let parameter = self.parameter(Scalar::Long(limit));
-            query.push_str(&format!(
-                " RETURN id(result), type(result), id(in_vertex), coalesce(head(labels(in_vertex)), ''), id(out_vertex), coalesce(head(labels(out_vertex)), '') LIMIT {parameter}"
-            ));
+            query.push_str(&format!(" RETURN {EDGE_COLUMNS} LIMIT {parameter}"));
         } else {
             let limit = self.limit.unwrap_or(self.max_results as i64 + 1);
             let parameter = self.parameter(Scalar::Long(limit));
             let projection = match self.result_kind {
-                ResultKind::Vertex => "id(result), coalesce(head(labels(result)), '')",
+                ResultKind::Vertex => VERTEX_COLUMNS,
                 ResultKind::Property => "result, toJSON(result)",
                 _ => "result",
             };
             query.push_str(&format!(" RETURN {projection} LIMIT {parameter}"));
         }
 
+        let kind = if self.count {
+            ResultKind::Scalar
+        } else {
+            self.result_kind
+        };
+        Ok(self.finish(query, kind, false))
+    }
+
+    fn compile_write(mut self, instructions: &[Instruction]) -> Result<CompiledQuery, QueryError> {
+        let (mut query, kind, properties) = match instructions {
+            [add, properties @ ..] if add.operator == "addV" => {
+                let label = write_name(&add.args, "addV() requires one label")?;
+                (
+                    format!("CREATE (result:{label})"),
+                    ResultKind::Vertex,
+                    properties,
+                )
+            }
+            [source, add, to, properties @ ..]
+                if source.operator == "V" && add.operator == "addE" && to.operator == "to" =>
+            {
+                let label = write_name(&add.args, "addE() requires one label")?;
+                let [Value::Bytecode { steps, sources }] = to.args.as_slice() else {
+                    return Err(QueryError(
+                        "to() requires an anonymous V(id) traversal".into(),
+                    ));
+                };
+                let [target] = steps.as_slice() else {
+                    return Err(QueryError(
+                        "to() requires an anonymous V(id) traversal".into(),
+                    ));
+                };
+                if !sources.is_empty() || target.operator != "V" {
+                    return Err(QueryError(
+                        "to() requires an anonymous V(id) traversal".into(),
+                    ));
+                }
+                let from = self.parameter(write_id(source)?);
+                let to = self.parameter(write_id(target)?);
+                (
+                    format!(
+                        "MATCH (out_vertex), (in_vertex) WHERE id(out_vertex) = {from} AND id(in_vertex) = {to} CREATE (out_vertex)-[result:{label}]->(in_vertex)"
+                    ),
+                    ResultKind::Edge,
+                    properties,
+                )
+            }
+            [element, properties @ ..]
+                if matches!(element.operator.as_str(), "V" | "E") && !properties.is_empty() =>
+            {
+                let id = self.parameter(write_id(element)?);
+                if element.operator == "V" {
+                    (
+                        format!("MATCH (result) WHERE id(result) = {id}"),
+                        ResultKind::Vertex,
+                        properties,
+                    )
+                } else {
+                    (
+                        format!("MATCH (out_vertex)-[result]->(in_vertex) WHERE id(result) = {id}"),
+                        ResultKind::Edge,
+                        properties,
+                    )
+                }
+            }
+            _ => return Err(QueryError("Unsupported mutation traversal".into())),
+        };
+
+        let mut keys = std::collections::BTreeSet::new();
+        let mut assignments = Vec::new();
+        for property in properties {
+            let [Value::String(key), value] = property.args.as_slice() else {
+                return Err(QueryError(
+                    "property() requires a key and a scalar value".into(),
+                ));
+            };
+            if property.operator != "property" || !keys.insert(key) {
+                return Err(QueryError(
+                    "Only property() steps with distinct keys may follow a mutation".into(),
+                ));
+            }
+            let key = write_identifier(key)?;
+            let value = scalar(value)
+                .ok_or_else(|| QueryError("property() requires a non-null scalar value".into()))?;
+            assignments.push(format!("result.{key} = {}", self.parameter(value)));
+        }
+        if !assignments.is_empty() {
+            query.push_str(" SET ");
+            query.push_str(&assignments.join(", "));
+        }
+        let columns = if kind == ResultKind::Edge {
+            EDGE_COLUMNS
+        } else {
+            VERTEX_COLUMNS
+        };
+        query.push_str(" RETURN ");
+        query.push_str(columns);
+        Ok(self.finish(query, kind, true))
+    }
+
+    fn finish(&self, query: String, kind: ResultKind, is_write: bool) -> CompiledQuery {
         let mut params = String::new();
         for (index, value) in self.params.iter().enumerate() {
             params.push_str(&format!("p{index}={} ", cypher_literal(value)));
         }
-
-        Ok(CompiledQuery {
+        CompiledQuery {
             text: format!("CYPHER {params}{query}"),
-            kind: if self.count {
-                ResultKind::Scalar
-            } else {
-                self.result_kind
-            },
+            kind,
             max_results: self.max_results,
-        })
+            is_write,
+        }
     }
 
     fn has_label(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
@@ -543,7 +642,46 @@ pub fn compile_with_result_limit(
     }
     let mut compiler = Compiler::new();
     compiler.max_results = max_results;
-    compiler.compile(steps)
+    if steps
+        .iter()
+        .any(|step| matches!(step.operator.as_str(), "addV" | "addE" | "property"))
+    {
+        compiler.compile_write(steps)
+    } else {
+        compiler.compile(steps)
+    }
+}
+
+fn write_id(instruction: &Instruction) -> Result<Scalar, QueryError> {
+    match instruction.args.as_slice() {
+        [Value::Int(id)] if *id >= 0 => Ok(Scalar::Int(*id)),
+        [Value::Long(id)] if *id >= 0 => Ok(Scalar::Long(*id)),
+        _ => Err(QueryError(format!(
+            "{}() in a write traversal requires exactly one non-negative integer graph ID",
+            instruction.operator
+        ))),
+    }
+}
+
+fn write_name(args: &[Value], error: &str) -> Result<String, QueryError> {
+    match args {
+        [Value::String(name)] => write_identifier(name),
+        _ => Err(QueryError(error.into())),
+    }
+}
+
+fn write_identifier(name: &str) -> Result<String, QueryError> {
+    let mut bytes = name.bytes();
+    if !bytes
+        .next()
+        .is_some_and(|byte| byte.is_ascii_alphabetic() || byte == b'_')
+        || !bytes.all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+    {
+        return Err(QueryError(
+            "Mutation labels and property keys must start with an ASCII letter or underscore and contain only ASCII letters, digits, or underscores".into(),
+        ));
+    }
+    cypher_identifier(name)
 }
 
 fn scalar(value: &Value) -> Option<Scalar> {
@@ -707,6 +845,58 @@ mod tests {
         assert!(query
             .text
             .contains("WITH DISTINCT result RETURN result LIMIT $p0 } RETURN count(result)"));
+    }
+
+    #[test]
+    fn write_queries_bind_explicit_ids_and_property_values() {
+        let query = compile(&request(vec![
+            step("V", vec![Value::Long(17)]),
+            step("addE", vec![Value::String("KNOWS".into())]),
+            step(
+                "to",
+                vec![Value::Bytecode {
+                    steps: vec![step("V", vec![Value::Int(23)])],
+                    sources: vec![],
+                }],
+            ),
+            step(
+                "property",
+                vec![
+                    Value::String("note".into()),
+                    Value::String("a \"quote\"".into()),
+                ],
+            ),
+        ]))
+        .unwrap();
+        assert!(query.is_write);
+        assert_eq!(query.kind, ResultKind::Edge);
+        assert!(query
+            .text
+            .starts_with("CYPHER p0=17 p1=23 p2=\"a \\\"quote\\\"\" "));
+        assert!(query.text.contains(
+            "WHERE id(out_vertex) = $p0 AND id(in_vertex) = $p1 CREATE (out_vertex)-[result:`KNOWS`]->(in_vertex) SET result.`note` = $p2"
+        ));
+    }
+
+    #[test]
+    fn rejects_unbounded_and_unsupported_writes() {
+        let key = Value::String("name".into());
+        let property = step("property", vec![key.clone(), Value::String("Alice".into())]);
+        for traversal in [
+            vec![step("V", vec![]), property.clone()],
+            vec![
+                step("E", vec![Value::Int(1), Value::Int(2)]),
+                property.clone(),
+            ],
+            vec![step("V", vec![Value::Int(1)]), property.clone(), property],
+            vec![
+                step("V", vec![Value::Int(1)]),
+                step("property", vec![key, Value::Null]),
+            ],
+            vec![step("addV", vec![Value::String("bad`label".into())])],
+        ] {
+            assert!(compile(&request(traversal)).is_err());
+        }
     }
 
     #[test]
