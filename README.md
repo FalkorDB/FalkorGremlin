@@ -43,8 +43,10 @@ Options are key/value pairs. Unknown options, invalid values, and an absent
 | `max-results` | `10000` | `1`–`100000` results per traversal |
 | `query-timeout-ms` | `5000` | `10`–`60000` per-traversal timeout |
 
-Requests are limited to 1 MiB, authentication credentials to 4 KiB, and
-estimated GraphBinary responses to 16 MiB. The listener bounds concurrent
+Requests are limited to 1 MiB; larger WebSocket messages are closed without a
+GraphBinary error because their request ID is not decoded. Authentication
+credentials are limited to 4 KiB, and backend RESP replies are capped at 16 MiB
+before the response is materialized by the module. The listener bounds concurrent
 connections, applies both a client-side timeout and FalkorDB query timeout,
 and stops its connections during module unload.
 
@@ -145,10 +147,11 @@ tests/integration/run.sh
 ```
 
 The runner requires Docker with host-network support, `redis-cli`, Python 3.10+
-with `venv`, a JDK, and Maven. It builds the release module, downloads the
-pinned Python driver and Java dependencies, seeds the same graph for both
-drivers, compares supported traversals against TinkerGraph, and verifies that
-an ACL user without `GRAPH.RO_QUERY` permission is denied. Set
+with `venv`, a JDK, and Maven. It builds the release module, downloads pinned
+Python drivers and Java dependencies, seeds the same graph for both drivers,
+compares supported traversals against TinkerGraph, verifies command and
+graph-key ACL checks, tests oversized request closure and bounded large-result
+rejection/recovery, and checks safe module unload. Set
 `FALKORGREMLIN_IMAGE` to choose another FalkorDB image, or
 `FALKORGREMLIN_TEST_VALKEY_PORT` and `FALKORGREMLIN_TEST_GREMLIN_PORT` to
 override the default test ports.

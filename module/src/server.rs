@@ -6,7 +6,6 @@ use gremlin_core::{
     compile_with_result_limit, decode_request, encode_authenticate, encode_error, encode_success,
     request_id, Request, Value,
 };
-use redis::aio::MultiplexedConnection;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::{TcpListener, TcpStream};
@@ -165,7 +164,7 @@ async fn serve_connection(stream: TcpStream, config: Config) {
         _ => return,
     };
     let mut pending: Option<Request> = None;
-    let mut backend = None;
+    let mut backend: Option<backend::BackendConnection> = None;
 
     loop {
         let message = match timeout(Duration::from_secs(30), socket.next()).await {
@@ -303,7 +302,7 @@ fn is_loopback_origin(origin: &str) -> bool {
 
 async fn authenticate_connection(
     request: &Request,
-    backend: &mut Option<MultiplexedConnection>,
+    backend: &mut Option<backend::BackendConnection>,
     config: &Config,
 ) -> Result<(), String> {
     if !matches!(request.processor.as_str(), "" | "traversal")
@@ -341,20 +340,12 @@ async fn authenticate_connection(
     if username.is_empty() || password.is_empty() {
         return Err("SASL username and password are required".into());
     }
-    *backend = Some(
-        backend::authenticate(
-            config.valkey_port,
-            username,
-            password,
-            config.query_timeout_ms,
-        )
-        .await?,
-    );
+    *backend = Some(backend::authenticate(config.valkey_port, username, password).await?);
     Ok(())
 }
 
 async fn execute_request(
-    connection: &mut MultiplexedConnection,
+    connection: &mut backend::BackendConnection,
     config: &Config,
     request: Request,
 ) -> Vec<u8> {
@@ -375,7 +366,10 @@ async fn execute_request(
             Err(error) => encode_error(request.id, 500, &error),
         },
         Ok(Err(error)) => encode_error(request.id, 500, &error),
-        Err(_) => encode_error(request.id, 500, "Traversal exceeded the configured timeout"),
+        Err(_) => {
+            connection.reset();
+            encode_error(request.id, 500, "Traversal exceeded the configured timeout")
+        }
     }
 }
 

@@ -64,8 +64,11 @@ FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
 java -cp "$ROOT/tests/integration/java/target/classes:$(cat "$TEMP_DIR/java-classpath")" \
   org.falkordb.gremlin.DriverCheck
 
+FALKORGREMLIN_TEST_VALKEY_PORT="$VALKEY_PORT" \
+FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
+  "$TEMP_DIR/python/bin/python" "$ROOT/tests/integration/python/large_response_check.py"
+
 if [[ ${FALKORGREMLIN_BENCHMARK:-0} == 1 ]]; then
-  "$TEMP_DIR/python/bin/pip" install --quiet 'redis==6.4.0'
   FALKORGREMLIN_TEST_VALKEY_PORT="$VALKEY_PORT" \
   FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
     "$TEMP_DIR/python/bin/python" "$ROOT/tests/integration/python/latency_check.py"

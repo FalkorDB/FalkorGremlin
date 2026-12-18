@@ -12,7 +12,7 @@ repository = "https://github.com/FalkorDB/FalkorGremlin"
 base64 = "0.22"
 futures-util = "0.3"
 redis = { version = "1.2", default-features = false, features = ["tokio-comp"] }
-tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
 tokio-tungstenite = "0.30"
 gremlin-core = { path = "crates/gremlin-core" }
 valkey-module = { version = "0.2", default-features = false, features = ["use-redismodule-api", "min-redis-compatibility-version-6-0"] }

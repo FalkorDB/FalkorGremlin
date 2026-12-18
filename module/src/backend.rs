@@ -1,49 +1,77 @@
 use gremlin_core::{CompiledQuery, GraphValue, ResultKind, Vertex};
-use redis::{aio::MultiplexedConnection, AsyncConnectionConfig, Value as RedisValue};
+use redis::Value as RedisValue;
 use serde_json::Value as JsonValue;
+use std::io;
 use std::time::Duration;
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::net::TcpStream;
 
 const MAX_RESPONSE_BYTES: usize = 16 * 1024 * 1024;
+const MAX_RESPONSE_VALUES: usize = 2_500_000;
+const MAX_RESP_DEPTH: usize = 64;
+
+pub struct BackendConnection {
+    port: u16,
+    username: String,
+    password: String,
+    stream: Option<BufReader<TcpStream>>,
+}
 
 pub async fn authenticate(
     port: u16,
     username: &str,
     password: &str,
-    query_timeout_ms: u64,
-) -> Result<MultiplexedConnection, String> {
-    let client = redis::Client::open(format!("redis://127.0.0.1:{port}/"))
-        .map_err(|error| format!("Invalid Valkey endpoint: {error}"))?;
-    let mut connection = client
-        .get_multiplexed_async_connection_with_config(
-            &AsyncConnectionConfig::new().set_response_timeout(Some(Duration::from_secs(5))),
-        )
-        .await
-        .map_err(|_| "Could not authenticate with the local Valkey server".to_owned())?;
-    connection.set_response_timeout(Duration::from_millis(query_timeout_ms));
-    redis::cmd("AUTH")
-        .arg(username)
-        .arg(password)
-        .query_async::<RedisValue>(&mut connection)
-        .await
-        .map_err(|_| "Could not authenticate with the local Valkey server".to_owned())?;
+) -> Result<BackendConnection, String> {
+    let mut connection = BackendConnection {
+        port,
+        username: username.to_owned(),
+        password: password.to_owned(),
+        stream: None,
+    };
+    connection.connect().await?;
     Ok(connection)
 }
 
 pub async fn query(
-    connection: &mut MultiplexedConnection,
+    connection: &mut BackendConnection,
     graph: &str,
     compiled: &CompiledQuery,
     timeout_ms: u64,
 ) -> Result<Vec<GraphValue>, String> {
-    let response: RedisValue = redis::cmd("GRAPH.RO_QUERY")
-        .arg(graph)
-        .arg(&compiled.text)
-        .arg("TIMEOUT")
-        .arg(timeout_ms)
-        .arg("--compact")
-        .query_async(connection)
+    if connection.stream.is_none() {
+        connection.connect().await?;
+    }
+
+    let response = {
+        let stream = connection.stream.as_mut().expect("connection initialized");
+        if let Err(error) = write_command(
+            stream.get_mut(),
+            &[
+                b"GRAPH.RO_QUERY",
+                graph.as_bytes(),
+                compiled.text.as_bytes(),
+                b"TIMEOUT",
+                timeout_ms.to_string().as_bytes(),
+                b"--compact",
+            ],
+        )
         .await
-        .map_err(|error| format!("FalkorDB query failed: {error}"))?;
+        {
+            Err(format!("FalkorDB query failed: {error}"))
+        } else {
+            RespDecoder::new(stream, MAX_RESPONSE_BYTES)
+                .decode()
+                .await
+                .map_err(|error| format!("FalkorDB query failed: {error}"))
+        }
+    };
+    let response = match response {
+        Ok(response) => response,
+        Err(error) => {
+            connection.stream = None;
+            return Err(error);
+        }
+    };
 
     let mut outer = match response {
         RedisValue::Array(values) if values.len() >= 2 => values,
@@ -65,7 +93,198 @@ pub async fn query(
             compiled.max_results
         ));
     }
+    parse_rows(rows, compiled)
+}
 
+impl BackendConnection {
+    pub fn reset(&mut self) {
+        self.stream = None;
+    }
+
+    async fn connect(&mut self) -> Result<(), String> {
+        let socket = tokio::time::timeout(
+            Duration::from_secs(5),
+            TcpStream::connect(("127.0.0.1", self.port)),
+        )
+        .await
+        .map_err(|_| "Timed out connecting to the local Valkey server".to_owned())?
+        .map_err(|_| "Could not connect to the local Valkey server".to_owned())?;
+        socket
+            .set_nodelay(true)
+            .map_err(|error| format!("Could not configure the local Valkey connection: {error}"))?;
+        let mut stream = BufReader::new(socket);
+        write_command(
+            stream.get_mut(),
+            &[b"AUTH", self.username.as_bytes(), self.password.as_bytes()],
+        )
+        .await
+        .map_err(|_| "Could not authenticate with the local Valkey server".to_owned())?;
+        let result = RespDecoder::new(&mut stream, 4096)
+            .decode()
+            .await
+            .map_err(|_| "Could not authenticate with the local Valkey server".to_owned())?;
+        let authenticated = match result {
+            RedisValue::Okay => true,
+            RedisValue::SimpleString(value) => value == "OK",
+            _ => false,
+        };
+        if !authenticated {
+            return Err("Could not authenticate with the local Valkey server".into());
+        }
+        self.stream = Some(stream);
+        Ok(())
+    }
+}
+
+async fn write_command(stream: &mut TcpStream, arguments: &[&[u8]]) -> Result<(), io::Error> {
+    let mut command = Vec::new();
+    command.extend_from_slice(format!("*{}\r\n", arguments.len()).as_bytes());
+    for argument in arguments {
+        command.extend_from_slice(format!("${}\r\n", argument.len()).as_bytes());
+        command.extend_from_slice(argument);
+        command.extend_from_slice(b"\r\n");
+    }
+    stream.write_all(&command).await?;
+    stream.flush().await
+}
+
+struct RespDecoder<'a, R> {
+    reader: &'a mut R,
+    remaining: usize,
+    values_remaining: usize,
+}
+
+impl<'a, R> RespDecoder<'a, R>
+where
+    R: AsyncRead + Unpin,
+{
+    fn new(reader: &'a mut R, max_bytes: usize) -> Self {
+        Self {
+            reader,
+            remaining: max_bytes,
+            values_remaining: MAX_RESPONSE_VALUES,
+        }
+    }
+
+    async fn decode(&mut self) -> Result<RedisValue, String> {
+        self.value(0).await
+    }
+
+    async fn value(&mut self, depth: usize) -> Result<RedisValue, String> {
+        if depth > MAX_RESP_DEPTH {
+            return Err("FalkorDB response nesting exceeds the limit".into());
+        }
+        if self.values_remaining == 0 {
+            return Err("FalkorDB response contains too many values".into());
+        }
+        self.values_remaining -= 1;
+        match self.byte().await? {
+            b'+' => {
+                let line = self.line().await?;
+                let value = String::from_utf8(line)
+                    .map_err(|_| "FalkorDB returned an invalid RESP string")?;
+                if value == "OK" {
+                    Ok(RedisValue::Okay)
+                } else {
+                    Ok(RedisValue::SimpleString(value))
+                }
+            }
+            b'-' => {
+                let line = self.line().await?;
+                Err(format!(
+                    "Valkey command failed: {}",
+                    String::from_utf8_lossy(&line)
+                ))
+            }
+            b':' => {
+                let line = self.line().await?;
+                let value = std::str::from_utf8(&line)
+                    .map_err(|_| "FalkorDB returned an invalid RESP integer")?
+                    .parse::<i64>()
+                    .map_err(|_| "FalkorDB returned an invalid RESP integer")?;
+                Ok(RedisValue::Int(value))
+            }
+            b'$' => {
+                let length = self.length().await?;
+                if length == -1 {
+                    return Ok(RedisValue::Nil);
+                }
+                let length = usize::try_from(length)
+                    .map_err(|_| "FalkorDB returned an invalid RESP bulk length")?;
+                if length
+                    .checked_add(2)
+                    .is_none_or(|needed| needed > self.remaining)
+                {
+                    return Err("FalkorDB response exceeds the 16 MiB wire limit".into());
+                }
+                let mut bytes = vec![0; length];
+                self.reader
+                    .read_exact(&mut bytes)
+                    .await
+                    .map_err(|error| format!("Could not read FalkorDB response: {error}"))?;
+                self.remaining -= length;
+                if self.byte().await? != b'\r' || self.byte().await? != b'\n' {
+                    return Err("FalkorDB returned an invalid RESP bulk terminator".into());
+                }
+                Ok(RedisValue::BulkString(bytes))
+            }
+            b'*' => {
+                let length = self.length().await?;
+                if length == -1 {
+                    return Ok(RedisValue::Nil);
+                }
+                let length = usize::try_from(length)
+                    .map_err(|_| "FalkorDB returned an invalid RESP array length")?;
+                if length > self.values_remaining || length > self.remaining / 3 {
+                    return Err("FalkorDB response contains too many values".into());
+                }
+                let mut values = Vec::with_capacity(length);
+                for _ in 0..length {
+                    values.push(Box::pin(self.value(depth + 1)).await?);
+                }
+                Ok(RedisValue::Array(values))
+            }
+            _ => Err("FalkorDB returned an unsupported RESP value".into()),
+        }
+    }
+
+    async fn length(&mut self) -> Result<i64, String> {
+        let line = self.line().await?;
+        std::str::from_utf8(&line)
+            .map_err(|_| "FalkorDB returned an invalid RESP length")?
+            .parse::<i64>()
+            .map_err(|_| "FalkorDB returned an invalid RESP length".into())
+    }
+
+    async fn line(&mut self) -> Result<Vec<u8>, String> {
+        let mut line = Vec::new();
+        loop {
+            let byte = self.byte().await?;
+            if byte == b'\r' {
+                if self.byte().await? != b'\n' {
+                    return Err("FalkorDB returned an invalid RESP line".into());
+                }
+                return Ok(line);
+            }
+            line.push(byte);
+        }
+    }
+
+    async fn byte(&mut self) -> Result<u8, String> {
+        if self.remaining == 0 {
+            return Err("FalkorDB response exceeds the 16 MiB wire limit".into());
+        }
+        let byte = self
+            .reader
+            .read_u8()
+            .await
+            .map_err(|error| format!("Could not read FalkorDB response: {error}"))?;
+        self.remaining -= 1;
+        Ok(byte)
+    }
+}
+
+fn parse_rows(rows: Vec<RedisValue>, compiled: &CompiledQuery) -> Result<Vec<GraphValue>, String> {
     let mut values = Vec::with_capacity(rows.len());
     let mut estimated_bytes = 0usize;
     for row in rows {
@@ -226,6 +445,7 @@ fn redis_value_kind(value: &RedisValue) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Cursor;
 
     fn tagged(tag: i64, value: RedisValue) -> RedisValue {
         RedisValue::Array(vec![RedisValue::Int(tag), value])
@@ -289,6 +509,51 @@ mod tests {
                 GraphValue::Boolean(true),
                 GraphValue::String("true".into()),
             ])
+        );
+    }
+
+    #[tokio::test]
+    async fn bounds_resp_bytes_before_allocating_bulk_payloads() {
+        let reply = b"$2\r\nok\r\n";
+        assert_eq!(
+            RespDecoder::new(&mut Cursor::new(reply), reply.len())
+                .decode()
+                .await
+                .unwrap(),
+            text("ok")
+        );
+        assert!(RespDecoder::new(&mut Cursor::new(reply), reply.len() - 1)
+            .decode()
+            .await
+            .unwrap_err()
+            .contains("wire limit"));
+        assert!(RespDecoder::new(&mut Cursor::new(b"$1000000000\r\n"), 16)
+            .decode()
+            .await
+            .unwrap_err()
+            .contains("wire limit"));
+        let multiple_values = b"*2\r\n$4\r\n1234\r\n$4\r\n5678\r\n";
+        assert!(RespDecoder::new(&mut Cursor::new(multiple_values), 18)
+            .decode()
+            .await
+            .unwrap_err()
+            .contains("wire limit"));
+    }
+
+    #[tokio::test]
+    async fn bounds_resp_collection_count_and_nesting() {
+        assert!(RespDecoder::new(&mut Cursor::new(b"*1000000\r\n"), 128)
+            .decode()
+            .await
+            .unwrap_err()
+            .contains("too many values"));
+        let nested = format!("{}:1\r\n", "*1\r\n".repeat(MAX_RESP_DEPTH + 2));
+        assert!(
+            RespDecoder::new(&mut Cursor::new(nested.into_bytes()), 1024)
+                .decode()
+                .await
+                .unwrap_err()
+                .contains("nesting")
         );
     }
 }

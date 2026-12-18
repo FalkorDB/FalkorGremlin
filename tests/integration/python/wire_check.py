@@ -9,6 +9,11 @@ from gremlin_python.driver.serializer import GraphBinarySerializersV1
 async def main():
     url = f"ws://127.0.0.1:{os.environ['FALKORGREMLIN_TEST_GREMLIN_PORT']}/gremlin"
     async with ClientSession() as session:
+        async with session.ws_connect(url) as oversized:
+            await oversized.send_bytes(b"x" * (1024 * 1024 + 1))
+            result = await asyncio.wait_for(oversized.receive(), 5)
+            assert result.type in (WSMsgType.CLOSE, WSMsgType.CLOSED, WSMsgType.ERROR), result
+            assert result.type != WSMsgType.BINARY, result
         async with session.ws_connect(url) as socket:
             request_id = uuid4()
             await socket.send_bytes(
