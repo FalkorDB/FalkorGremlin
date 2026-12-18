@@ -8,7 +8,8 @@ traversals to parameterized Cypher, and executes each traversal with
 
 ## Build and load
 
-Build the module with a recent stable Rust toolchain:
+Build the module with a recent stable Rust toolchain and libclang (for the
+Valkey bindings):
 
 ```sh
 cargo build --release -p falkorgremlin-module
@@ -109,7 +110,7 @@ partial result.
 | `inV()`, `outV()` | Edge traversers only |
 | `id()` | Vertex or edge traversers; returns numeric IDs |
 | `label()` | Vertex or edge traversers; for multi-label vertices returns the first FalkorDB label |
-| `values(key)` | One property key; absent/null properties are omitted |
+| `values(key)` | One property key; supports strings, signed integers, booleans, finite doubles, and lists of supported values. Absent/null properties are omitted |
 | `dedup()` | May appear once after traversal/projection steps and before only `limit()` or `count()` |
 | `limit(n)` | One non-negative integer, at most `max-results`; final step or directly before `count()` |
 | `count()` | Terminal step; counts traversers, including duplicates unless preceded by `dedup()` |
@@ -143,7 +144,7 @@ FalkorDB container:
 tests/integration/run.sh
 ```
 
-The runner requires Docker with host-network support, `redis-cli`, Python 3
+The runner requires Docker with host-network support, `redis-cli`, Python 3.10+
 with `venv`, a JDK, and Maven. It builds the release module, downloads the
 pinned Python driver and Java dependencies, seeds the same graph for both
 drivers, compares supported traversals against TinkerGraph, and verifies that
@@ -151,3 +152,7 @@ an ACL user without `GRAPH.RO_QUERY` permission is denied. Set
 `FALKORGREMLIN_IMAGE` to choose another FalkorDB image, or
 `FALKORGREMLIN_TEST_VALKEY_PORT` and `FALKORGREMLIN_TEST_GREMLIN_PORT` to
 override the default test ports.
+
+On a quiet Linux host, run `FALKORGREMLIN_BENCHMARK=1 tests/integration/run.sh`
+to record RESP `PING` and Cypher read p95 latency before and during a
+continuous Gremlin traversal workload on the same graph.

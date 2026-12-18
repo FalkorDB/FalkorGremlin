@@ -33,6 +33,12 @@ public final class DriverCheck {
             compare("edge source references",
                     expected.V().has("name", "Alice").outE("KNOWS").outV().values("name").toList(),
                     actual.V().has("name", "Alice").outE("KNOWS").outV().values("name").toList());
+            compare("incoming edge sources",
+                    expected.V().has("name", "Bob").inE("KNOWS").outV().values("name").toList(),
+                    actual.V().has("name", "Bob").inE("KNOWS").outV().values("name").toList());
+            compare("incoming edge labels",
+                    expected.V().has("name", "Bob").inE().label().toList(),
+                    actual.V().has("name", "Bob").inE().label().toList());
             compare("revisiting parallel edges",
                     expected.V().has("name", "Alice").out("KNOWS").in("KNOWS").values("name").toList(),
                     actual.V().has("name", "Alice").out("KNOWS").in("KNOWS").values("name").toList());
@@ -48,7 +54,18 @@ public final class DriverCheck {
             equal("empty result count",
                     expected.V().hasLabel("Nobody").count().next(),
                     actual.V().hasLabel("Nobody").count().next());
-            equal("limit before count", 2L, actual.V().limit(2).count().next());
+            equal("limit before count", expected.V().limit(2).count().next(), actual.V().limit(2).count().next());
+            equal("zero limit", expected.V().limit(0).count().next(), actual.V().limit(0).count().next());
+            compare("terminal limit",
+                    expected.V().has("name", "Carol").values("name").limit(1).toList(),
+                    actual.V().has("name", "Carol").values("name").limit(1).toList());
+            equal("float widens exactly", 1L, actual.V().has("widened", 0.1f).count().next());
+            final Object alice = actual.V().has("name", "Alice").id().next();
+            final Object expectedAlice = expected.V().has("name", "Alice").id().next();
+            equal("duplicate IDs", expected.V(expectedAlice, expectedAlice).count().next(),
+                    actual.V(alice, alice).count().next());
+            equal("deduplicated IDs", expected.V(expectedAlice, expectedAlice).dedup().count().next(),
+                    actual.V(alice, alice).dedup().count().next());
 
             if (!(actual.V().next().id() instanceof Number)) {
                 throw new AssertionError("FalkorDB vertex ids should be numeric");

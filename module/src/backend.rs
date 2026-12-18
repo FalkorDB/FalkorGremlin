@@ -1,6 +1,7 @@
 use gremlin_core::{CompiledQuery, GraphValue, ResultKind, Vertex};
-use redis::{aio::MultiplexedConnection, Value as RedisValue};
-use std::collections::BTreeMap;
+use redis::{aio::MultiplexedConnection, AsyncConnectionConfig, Value as RedisValue};
+use serde_json::Value as JsonValue;
+use std::time::Duration;
 
 const MAX_RESPONSE_BYTES: usize = 16 * 1024 * 1024;
 
@@ -8,13 +9,17 @@ pub async fn authenticate(
     port: u16,
     username: &str,
     password: &str,
+    query_timeout_ms: u64,
 ) -> Result<MultiplexedConnection, String> {
     let client = redis::Client::open(format!("redis://127.0.0.1:{port}/"))
         .map_err(|error| format!("Invalid Valkey endpoint: {error}"))?;
     let mut connection = client
-        .get_multiplexed_async_connection()
+        .get_multiplexed_async_connection_with_config(
+            &AsyncConnectionConfig::new().set_response_timeout(Some(Duration::from_secs(5))),
+        )
         .await
         .map_err(|_| "Could not authenticate with the local Valkey server".to_owned())?;
+    connection.set_response_timeout(Duration::from_millis(query_timeout_ms));
     redis::cmd("AUTH")
         .arg(username)
         .arg(password)
@@ -35,6 +40,7 @@ pub async fn query(
         .arg(&compiled.text)
         .arg("TIMEOUT")
         .arg(timeout_ms)
+        .arg("--compact")
         .query_async(connection)
         .await
         .map_err(|error| format!("FalkorDB query failed: {error}"))?;
@@ -63,21 +69,10 @@ pub async fn query(
     let mut values = Vec::with_capacity(rows.len());
     let mut estimated_bytes = 0usize;
     for row in rows {
-        let RedisValue::Array(mut columns) = row else {
+        let RedisValue::Array(columns) = row else {
             return Err("FalkorDB returned a malformed row".into());
         };
-        let value = if compiled.kind == ResultKind::Edge {
-            if columns.len() != 6 {
-                return Err("FalkorDB returned an invalid edge projection".into());
-            }
-            RedisValue::Array(columns)
-        } else {
-            if columns.len() != 1 {
-                return Err("FalkorDB returned an unexpected number of columns".into());
-            }
-            columns.remove(0)
-        };
-        let value = parse_value(value, compiled.kind)?;
+        let value = parse_row(&columns, compiled.kind)?;
         estimated_bytes = estimated_bytes
             .checked_add(16usize.saturating_add(estimate_size(&value)))
             .ok_or("Traversal result is too large")?;
@@ -89,128 +84,82 @@ pub async fn query(
     Ok(values)
 }
 
-fn parse_value(value: RedisValue, kind: ResultKind) -> Result<GraphValue, String> {
-    match kind {
-        ResultKind::Scalar => parse_scalar(value),
-        ResultKind::Vertex => parse_vertex(value),
-        ResultKind::Edge => parse_edge(value),
-    }
-}
-
-fn parse_vertex(value: RedisValue) -> Result<GraphValue, String> {
-    let RedisValue::Array(fields) = value else {
-        return Err(format!(
-            "FalkorDB did not return a vertex (got {})",
-            redis_value_kind(&value)
-        ));
-    };
-    let mut id = None;
-    let mut label = None;
-    let mut has_properties = false;
-    for field in fields {
-        let RedisValue::Array(pair) = field else {
-            return Err("FalkorDB returned a malformed vertex field".into());
+fn parse_row(columns: &[RedisValue], kind: ResultKind) -> Result<GraphValue, String> {
+    let vertex = |id, label| -> Result<Vertex, String> {
+        let (3, RedisValue::Int(id)) = compact(id)? else {
+            return Err("FalkorDB returned an invalid element id".into());
         };
-        if pair.len() != 2 {
-            return Err("FalkorDB returned a malformed vertex field".into());
-        }
-        let key = string_value(&pair[0])?;
-        match key.as_str() {
-            "id" => id = integer(pair.get(1))?,
-            "labels" => {
-                let RedisValue::Array(labels) = &pair[1] else {
-                    return Err("FalkorDB returned invalid vertex labels".into());
-                };
-                label = labels.first().map(string_value).transpose()?;
-            }
-            "properties" => {
-                if !matches!(pair[1], RedisValue::Array(_)) {
-                    return Err("FalkorDB returned invalid vertex properties".into());
-                }
-                has_properties = true;
-            }
-            _ => {}
-        }
-    }
-    let id = id.ok_or("FalkorDB vertex has no id")?;
-    let label = label.unwrap_or_default();
-    if !has_properties {
-        return Err("FalkorDB vertex has no properties field".into());
-    }
-    Ok(GraphValue::Vertex(Vertex { id, label }))
-}
-
-fn parse_edge(value: RedisValue) -> Result<GraphValue, String> {
-    let RedisValue::Array(fields) = value else {
-        return Err("FalkorDB did not return an edge".into());
+        Ok(Vertex {
+            id: *id,
+            label: compact_string(label)?,
+        })
     };
-    if fields.len() != 6 {
-        return Err("FalkorDB returned an invalid edge projection".into());
-    }
-    Ok(GraphValue::Edge {
-        id: integer(fields.first())?.ok_or("FalkorDB edge has no id")?,
-        label: string_value(&fields[1])?,
-        in_vertex: Vertex {
-            id: integer(fields.get(2))?.ok_or("FalkorDB edge has no in-vertex id")?,
-            label: string_value(&fields[3])?,
-        },
-        out_vertex: Vertex {
-            id: integer(fields.get(4))?.ok_or("FalkorDB edge has no out-vertex id")?,
-            label: string_value(&fields[5])?,
-        },
-    })
-}
-
-fn parse_scalar(value: RedisValue) -> Result<GraphValue, String> {
-    match value {
-        RedisValue::Nil => Ok(GraphValue::Null),
-        RedisValue::Int(value) => Ok(GraphValue::Long(value)),
-        RedisValue::Double(value) => Ok(GraphValue::Double(value)),
-        RedisValue::Boolean(value) => Ok(GraphValue::Boolean(value)),
-        RedisValue::BulkString(value) => String::from_utf8(value)
-            .map(GraphValue::String)
-            .map_err(|_| "FalkorDB returned a non-UTF-8 string".into()),
-        RedisValue::SimpleString(value) => Ok(GraphValue::String(value)),
-        RedisValue::VerbatimString { text, .. } => Ok(GraphValue::String(text)),
-        RedisValue::Array(values) => values
-            .into_iter()
-            .map(parse_scalar)
-            .collect::<Result<Vec<_>, _>>()
-            .map(GraphValue::List),
-        RedisValue::Map(values) => {
-            let mut map = BTreeMap::new();
-            for (key, value) in values {
-                map.insert(string_value(&key)?, parse_scalar(value)?);
-            }
-            Ok(GraphValue::Map(map))
+    match (kind, columns) {
+        (ResultKind::Scalar, [value]) => parse_scalar(value, None),
+        (ResultKind::Property, [value, json]) => {
+            let json = compact_string(json)?;
+            let exact = serde_json::from_str(&json)
+                .map_err(|error| format!("FalkorDB returned invalid property JSON: {error}"))?;
+            parse_scalar(value, Some(&exact))
         }
-        RedisValue::Set(values) => values
-            .into_iter()
-            .map(parse_scalar)
-            .collect::<Result<Vec<_>, _>>()
-            .map(GraphValue::List),
-        RedisValue::Attribute { data, .. } => parse_scalar(*data),
-        RedisValue::ServerError(error) => Err(format!("FalkorDB query failed: {error}")),
-        RedisValue::Okay | RedisValue::Push { .. } | RedisValue::BigNumber(_) => {
-            Err("FalkorDB returned an unsupported value".into())
+        (ResultKind::Vertex, [id, label]) => Ok(GraphValue::Vertex(vertex(id, label)?)),
+        (ResultKind::Edge, [id, label, in_id, in_label, out_id, out_label]) => {
+            let edge = vertex(id, label)?;
+            Ok(GraphValue::Edge {
+                id: edge.id,
+                label: edge.label,
+                in_vertex: vertex(in_id, in_label)?,
+                out_vertex: vertex(out_id, out_label)?,
+            })
         }
-        _ => Err("FalkorDB returned an unsupported value".into()),
+        _ => Err("FalkorDB returned an unexpected number of columns".into()),
     }
 }
 
-fn integer(value: Option<&RedisValue>) -> Result<Option<i64>, String> {
-    match value {
-        Some(RedisValue::Int(value)) => Ok(Some(*value)),
-        Some(RedisValue::BulkString(value)) => std::str::from_utf8(value)
-            .map_err(|_| "FalkorDB returned an invalid integer".to_owned())?
-            .parse::<i64>()
-            .map(Some)
-            .map_err(|_| "FalkorDB returned an invalid integer".into()),
-        Some(RedisValue::SimpleString(value)) => value
-            .parse::<i64>()
-            .map(Some)
-            .map_err(|_| "FalkorDB returned an invalid integer".into()),
-        Some(_) | None => Ok(None),
+fn compact(value: &RedisValue) -> Result<(i64, &RedisValue), String> {
+    if let RedisValue::Array(pair) = value {
+        if let [RedisValue::Int(tag), payload] = pair.as_slice() {
+            return Ok((*tag, payload));
+        }
+    }
+    Err("FalkorDB returned a malformed compact value".into())
+}
+
+fn compact_string(value: &RedisValue) -> Result<String, String> {
+    match compact(value)? {
+        (2, payload) => string_value(payload),
+        _ => Err("FalkorDB returned an invalid compact string".into()),
+    }
+}
+
+fn parse_scalar(value: &RedisValue, exact: Option<&JsonValue>) -> Result<GraphValue, String> {
+    match compact(value)? {
+        (1, RedisValue::Nil) => Ok(GraphValue::Null),
+        (2, payload) => string_value(payload).map(GraphValue::String),
+        (3, RedisValue::Int(value)) => Ok(GraphValue::Long(*value)),
+        (4, payload) => match string_value(payload)?.as_str() {
+            "true" => Ok(GraphValue::Boolean(true)),
+            "false" => Ok(GraphValue::Boolean(false)),
+            _ => Err("FalkorDB returned an invalid boolean".into()),
+        },
+        // The compact Double payload is rounded; use the corresponding JSON number.
+        (5, _) => exact
+            .and_then(JsonValue::as_f64)
+            .map(GraphValue::Double)
+            .ok_or_else(|| "FalkorDB did not return a finite double".to_owned()),
+        (6, RedisValue::Array(values)) => {
+            let exact = exact
+                .and_then(JsonValue::as_array)
+                .filter(|exact| exact.len() == values.len())
+                .ok_or("FalkorDB returned inconsistent array values")?;
+            values
+                .iter()
+                .zip(exact)
+                .map(|(value, exact)| parse_scalar(value, Some(exact)))
+                .collect::<Result<Vec<_>, _>>()
+                .map(GraphValue::List)
+        }
+        (tag, _) => Err(format!("Unsupported FalkorDB compact value type {tag}")),
     }
 }
 
@@ -278,46 +227,26 @@ fn redis_value_kind(value: &RedisValue) -> &'static str {
 mod tests {
     use super::*;
 
-    #[test]
-    fn maps_multi_label_node_to_one_gremlin_label() {
-        let node = RedisValue::Array(vec![
-            RedisValue::Array(vec![
-                RedisValue::BulkString(b"id".to_vec()),
-                RedisValue::Int(12),
-            ]),
-            RedisValue::Array(vec![
-                RedisValue::BulkString(b"labels".to_vec()),
-                RedisValue::Array(vec![
-                    RedisValue::BulkString(b"Person".to_vec()),
-                    RedisValue::BulkString(b"Employee".to_vec()),
-                ]),
-            ]),
-            RedisValue::Array(vec![
-                RedisValue::BulkString(b"properties".to_vec()),
-                RedisValue::Array(vec![]),
-            ]),
-        ]);
-        assert_eq!(
-            parse_vertex(node).unwrap(),
-            GraphValue::Vertex(Vertex {
-                id: 12,
-                label: "Person".into()
-            })
-        );
+    fn tagged(tag: i64, value: RedisValue) -> RedisValue {
+        RedisValue::Array(vec![RedisValue::Int(tag), value])
+    }
+
+    fn text(value: &str) -> RedisValue {
+        RedisValue::BulkString(value.as_bytes().to_vec())
     }
 
     #[test]
     fn converts_edge_projection_to_native_edge() {
-        let edge = RedisValue::Array(vec![
-            RedisValue::Int(7),
-            RedisValue::BulkString(b"KNOWS".to_vec()),
-            RedisValue::Int(2),
-            RedisValue::BulkString(b"Person".to_vec()),
-            RedisValue::Int(1),
-            RedisValue::BulkString(b"Person".to_vec()),
-        ]);
+        let edge = [
+            tagged(3, RedisValue::Int(7)),
+            tagged(2, text("KNOWS")),
+            tagged(3, RedisValue::Int(2)),
+            tagged(2, text("Person")),
+            tagged(3, RedisValue::Int(1)),
+            tagged(2, text("Person")),
+        ];
         assert_eq!(
-            parse_edge(edge).unwrap(),
+            parse_row(&edge, ResultKind::Edge).unwrap(),
             GraphValue::Edge {
                 id: 7,
                 label: "KNOWS".into(),
@@ -334,11 +263,32 @@ mod tests {
     }
 
     #[test]
-    fn preserves_list_properties_even_when_the_first_value_looks_like_an_element_tag() {
-        let value = RedisValue::Array(vec![RedisValue::Int(1), RedisValue::Int(2)]);
+    fn preserves_compact_types_and_exact_nested_doubles() {
+        let value = tagged(
+            6,
+            RedisValue::Array(vec![
+                tagged(3, RedisValue::Int(1)),
+                tagged(5, text("1")),
+                tagged(4, text("true")),
+                tagged(2, text("true")),
+            ]),
+        );
+        assert!(parse_scalar(&value, Some(&serde_json::json!([]))).is_err());
         assert_eq!(
-            parse_scalar(value).unwrap(),
-            GraphValue::List(vec![GraphValue::Long(1), GraphValue::Long(2)])
+            parse_row(
+                &[
+                    value,
+                    tagged(2, text(r#"[1,1.0000000000000002,true,"true"]"#))
+                ],
+                ResultKind::Property
+            )
+            .unwrap(),
+            GraphValue::List(vec![
+                GraphValue::Long(1),
+                GraphValue::Double(1.0000000000000002),
+                GraphValue::Boolean(true),
+                GraphValue::String("true".into()),
+            ])
         );
     }
 }

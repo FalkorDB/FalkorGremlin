@@ -19,22 +19,37 @@ try:
         raise AssertionError(f"Unexpected Python results: {count}, {names}")
     if edge.label != "KNOWS":
         raise AssertionError(f"Expected a native KNOWS edge, got {edge}")
+    alice = g.V().has("name", "Alice")
+    assert alice.next().label == "Person"
+    assert g.V().hasLabel("Employee").label().next() == "Person"
+    assert g.V().has("name", "Alice").values("active").next() is True
+    score = g.V().has("name", "Alice").values("score").next()
+    assert type(score) is float and score == 1.0000000000000002
+    samples = g.V().has("name", "Alice").values("samples").next()
+    assert samples == [1, score] and type(samples[1]) is float
+    assert g.V().has("wide", float(2**63)).count().next() == 1
     print("Python Gremlin 3.8.1 checks passed")
 finally:
     remote.close()
 
-blocked = DriverRemoteConnection(
-    f"ws://127.0.0.1:{os.getenv('FALKORGREMLIN_TEST_GREMLIN_PORT', '18182')}/gremlin",
-    "g",
-    username="blocked",
-    password="blockedpass",
-)
-try:
+for user, denial in (
+    ("reader", None),
+    ("blocked", "graph.ro_query"),
+    ("wronggraph", "permissions to access a key"),
+):
+    remote = DriverRemoteConnection(
+        f"ws://127.0.0.1:{os.getenv('FALKORGREMLIN_TEST_GREMLIN_PORT', '18182')}/gremlin",
+        "g",
+        username=user,
+        password=f"{user}pass",
+    )
     try:
-        traversal().withRemote(blocked).V().count().next()
-    except GremlinServerError:
-        pass
-    else:
-        raise AssertionError("A Valkey user without GRAPH.RO_QUERY permission succeeded")
-finally:
-    blocked.close()
+        try:
+            count = traversal().withRemote(remote).V().count().next()
+        except GremlinServerError as error:
+            assert denial and error.status_code == 500, error
+            assert "noperm" in str(error).lower() and denial in str(error).lower(), error
+        else:
+            assert denial is None and count == 3, (user, count)
+    finally:
+        remote.close()

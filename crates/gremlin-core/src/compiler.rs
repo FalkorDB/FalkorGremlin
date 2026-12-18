@@ -14,6 +14,7 @@ pub enum Scalar {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ResultKind {
     Scalar,
+    Property,
     Vertex,
     Edge,
 }
@@ -125,6 +126,7 @@ impl Compiler {
         self.current = "v0".into();
         self.variable_index = 1;
         self.pattern = "(v0)".into();
+        let mut prefix = String::new();
         if !first.args.is_empty() {
             let mut ids = Vec::with_capacity(first.args.len());
             for id in &first.args {
@@ -135,8 +137,8 @@ impl Compiler {
                 };
                 ids.push(self.parameter(id));
             }
-            self.predicates
-                .push(format!("id(v0) IN [{}]", ids.join(", ")));
+            prefix = format!("UNWIND [{}] AS requested_id ", ids.join(", "));
+            self.predicates.push("id(v0) = requested_id".into());
         }
 
         for instruction in instructions.iter().skip(1) {
@@ -179,7 +181,7 @@ impl Compiler {
             }
         }
 
-        let mut query = format!("MATCH {} ", self.pattern);
+        let mut query = format!("{prefix}MATCH {} ", self.pattern);
         if !self.predicates.is_empty() {
             query.push_str("WHERE ");
             query.push_str(&self.predicates.join(" AND "));
@@ -215,9 +217,9 @@ impl Compiler {
         if self.count {
             if let Some(limit) = self.limit {
                 let parameter = self.parameter(Scalar::Long(limit));
-                query.push_str(&format!(
-                    " RETURN CASE WHEN count(result) > {parameter} THEN {parameter} ELSE count(result) END"
-                ));
+                query = format!(
+                    "CALL {{ {query} RETURN result LIMIT {parameter} }} RETURN count(result)"
+                );
             } else {
                 query.push_str(" RETURN count(result)");
             }
@@ -230,7 +232,12 @@ impl Compiler {
         } else {
             let limit = self.limit.unwrap_or(self.max_results as i64 + 1);
             let parameter = self.parameter(Scalar::Long(limit));
-            query.push_str(&format!(" RETURN result LIMIT {parameter}"));
+            let projection = match self.result_kind {
+                ResultKind::Vertex => "id(result), coalesce(head(labels(result)), '')",
+                ResultKind::Property => "result, toJSON(result)",
+                _ => "result",
+            };
+            query.push_str(&format!(" RETURN {projection} LIMIT {parameter}"));
         }
 
         let mut params = String::new();
@@ -411,7 +418,7 @@ impl Compiler {
         let key = cypher_identifier(key)?;
         self.projection = Some(format!("{variable}.{key}"));
         self.kind = Element::Value;
-        self.result_kind = ResultKind::Scalar;
+        self.result_kind = ResultKind::Property;
         self.drop_null = true;
         Ok(())
     }
@@ -556,8 +563,8 @@ fn cypher_literal(value: &Scalar) -> String {
         Scalar::Boolean(value) => value.to_string(),
         Scalar::Int(value) => value.to_string(),
         Scalar::Long(value) => value.to_string(),
-        Scalar::Float(value) if value.is_finite() => value.to_string(),
-        Scalar::Double(value) if value.is_finite() => value.to_string(),
+        Scalar::Float(value) if value.is_finite() => format!("{:e}", f64::from(*value)),
+        Scalar::Double(value) if value.is_finite() => format!("{value:e}"),
         Scalar::Float(_) | Scalar::Double(_) => "null".into(),
         Scalar::String(value) => {
             let mut encoded = String::with_capacity(value.len() + 2);
@@ -697,9 +704,9 @@ mod tests {
             step("count", vec![]),
         ]))
         .unwrap();
-        assert!(query.text.contains(
-            "WITH DISTINCT result RETURN CASE WHEN count(result) > $p0 THEN $p0 ELSE count(result) END"
-        ));
+        assert!(query
+            .text
+            .contains("WITH DISTINCT result RETURN result LIMIT $p0 } RETURN count(result)"));
     }
 
     #[test]
@@ -770,7 +777,7 @@ mod tests {
     #[test]
     fn caps_unbounded_results_and_rejects_larger_requested_limits() {
         let query = compile_with_result_limit(&request(vec![step("V", vec![])]), 5).unwrap();
-        assert!(query.text.ends_with("RETURN result LIMIT $p0"));
+        assert!(query.text.ends_with("LIMIT $p0"));
         assert!(query.text.contains("p0=6"));
 
         let request = request(vec![step("V", vec![]), step("limit", vec![Value::Int(6)])]);
@@ -792,5 +799,14 @@ mod tests {
         assert!(query
             .text
             .contains("WITH DISTINCT result RETURN count(result)"));
+    }
+
+    #[test]
+    fn preserves_float_and_double_parameters_as_floating_point_values() {
+        let float = cypher_literal(&Scalar::Float(0.1));
+        assert_eq!(float.parse::<f64>().unwrap(), f64::from(0.1_f32));
+        let double = cypher_literal(&Scalar::Double(2_f64.powi(63)));
+        assert!(double.contains('e'));
+        assert_eq!(double.parse::<f64>().unwrap(), 2_f64.powi(63));
     }
 }
