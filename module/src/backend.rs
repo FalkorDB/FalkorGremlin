@@ -42,12 +42,17 @@ pub async fn query(
         connection.connect().await?;
     }
 
+    let command: &[u8] = if compiled.is_write {
+        b"GRAPH.QUERY"
+    } else {
+        b"GRAPH.RO_QUERY"
+    };
     let response = {
         let stream = connection.stream.as_mut().expect("connection initialized");
         if let Err(error) = write_command(
             stream.get_mut(),
             &[
-                b"GRAPH.RO_QUERY",
+                command,
                 graph.as_bytes(),
                 compiled.text.as_bytes(),
                 b"TIMEOUT",
@@ -57,7 +62,12 @@ pub async fn query(
         )
         .await
         {
-            Err(format!("FalkorDB query failed: {error}"))
+            let detail = if compiled.is_write {
+                "; the write may have been applied"
+            } else {
+                ""
+            };
+            Err(format!("FalkorDB query failed: {error}{detail}"))
         } else {
             RespDecoder::new(stream, MAX_RESPONSE_BYTES)
                 .decode()
@@ -78,7 +88,7 @@ pub async fn query(
         RedisValue::ServerError(error) => return Err(format!("FalkorDB query failed: {error}")),
         other => {
             return Err(format!(
-                "Unexpected GRAPH.RO_QUERY response: {}",
+                "Unexpected FalkorDB query response: {}",
                 redis_value_kind(&other)
             ));
         }

@@ -31,6 +31,7 @@ pub struct Config {
     pub max_connections: usize,
     pub max_results: usize,
     pub query_timeout_ms: u64,
+    pub allow_writes: bool,
 }
 
 impl Config {
@@ -61,6 +62,7 @@ impl Config {
         let mut max_connections = 64;
         let mut max_results = 10_000;
         let mut query_timeout_ms = 5_000;
+        let mut allow_writes = false;
 
         for (key, value) in pairs {
             match key.to_ascii_lowercase().as_str() {
@@ -83,6 +85,11 @@ impl Config {
                         parse_bounded(key, value, MIN_TIMEOUT_MS as usize, MAX_TIMEOUT_MS as usize)?
                             as u64
                 }
+                "allow-writes" => {
+                    allow_writes = value
+                        .parse()
+                        .map_err(|_| "allow-writes must be true or false")?;
+                }
                 _ => return Err(format!("unknown module option '{key}'")),
             }
         }
@@ -94,6 +101,7 @@ impl Config {
             max_connections,
             max_results,
             query_timeout_ms,
+            allow_writes,
         })
     }
 }
@@ -353,6 +361,9 @@ async fn execute_request(
         Ok(compiled) => compiled,
         Err(error) => return encode_error(request.id, 498, &error.to_string()),
     };
+    if compiled.is_write && !config.allow_writes {
+        return encode_error(request.id, 498, "Gremlin writes are disabled");
+    }
     let query = backend::query(
         connection,
         &config.graph,
@@ -368,7 +379,12 @@ async fn execute_request(
         Ok(Err(error)) => encode_error(request.id, 500, &error),
         Err(_) => {
             connection.reset();
-            encode_error(request.id, 500, "Traversal exceeded the configured timeout")
+            let message = if compiled.is_write {
+                "Traversal timed out; the write may have been applied"
+            } else {
+                "Traversal exceeded the configured timeout"
+            };
+            encode_error(request.id, 500, message)
         }
     }
 }
