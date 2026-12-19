@@ -62,30 +62,44 @@ pub async fn query(
         )
         .await
         {
-            let detail = if compiled.is_write {
-                "; the write may have been applied"
-            } else {
-                ""
-            };
-            Err(format!("FalkorDB query failed: {error}{detail}"))
+            Err(error.to_string())
         } else {
-            RespDecoder::new(stream, MAX_RESPONSE_BYTES)
-                .decode()
-                .await
-                .map_err(|error| format!("FalkorDB query failed: {error}"))
+            RespDecoder::new(stream, MAX_RESPONSE_BYTES).decode().await
         }
     };
     let response = match response {
-        Ok(response) => response,
+        Ok(RespReply::Value(response)) => response,
+        Ok(RespReply::Rejected(error)) => {
+            return Err(format!(
+                "FalkorDB query failed: Valkey command failed: {error}"
+            ));
+        }
         Err(error) => {
             connection.stream = None;
-            return Err(error);
+            return Err(result_error(
+                compiled,
+                format!("FalkorDB query failed: {error}"),
+            ));
         }
     };
 
+    parse_query_response(response, compiled).map_err(|error| result_error(compiled, error))
+}
+
+pub fn result_error(compiled: &CompiledQuery, error: String) -> String {
+    if compiled.is_write {
+        format!("{error}; the write may have been applied")
+    } else {
+        error
+    }
+}
+
+fn parse_query_response(
+    response: RedisValue,
+    compiled: &CompiledQuery,
+) -> Result<Vec<GraphValue>, String> {
     let mut outer = match response {
         RedisValue::Array(values) if values.len() >= 2 => values,
-        RedisValue::ServerError(error) => return Err(format!("FalkorDB query failed: {error}")),
         other => {
             return Err(format!(
                 "Unexpected FalkorDB query response: {}",
@@ -133,12 +147,7 @@ impl BackendConnection {
             .decode()
             .await
             .map_err(|_| "Could not authenticate with the local Valkey server".to_owned())?;
-        let authenticated = match result {
-            RedisValue::Okay => true,
-            RedisValue::SimpleString(value) => value == "OK",
-            _ => false,
-        };
-        if !authenticated {
+        if !matches!(result, RespReply::Value(RedisValue::Okay)) {
             return Err("Could not authenticate with the local Valkey server".into());
         }
         self.stream = Some(stream);
@@ -164,6 +173,12 @@ struct RespDecoder<'a, R> {
     values_remaining: usize,
 }
 
+#[derive(Debug, PartialEq)]
+enum RespReply {
+    Value(RedisValue),
+    Rejected(String),
+}
+
 impl<'a, R> RespDecoder<'a, R>
 where
     R: AsyncRead + Unpin,
@@ -176,11 +191,18 @@ where
         }
     }
 
-    async fn decode(&mut self) -> Result<RedisValue, String> {
-        self.value(0).await
+    async fn decode(&mut self) -> Result<RespReply, String> {
+        let prefix = self.byte().await?;
+        if prefix == b'-' {
+            let line = self.line().await?;
+            return Ok(RespReply::Rejected(
+                String::from_utf8_lossy(&line).into_owned(),
+            ));
+        }
+        self.value(prefix, 0).await.map(RespReply::Value)
     }
 
-    async fn value(&mut self, depth: usize) -> Result<RedisValue, String> {
+    async fn value(&mut self, prefix: u8, depth: usize) -> Result<RedisValue, String> {
         if depth > MAX_RESP_DEPTH {
             return Err("FalkorDB response nesting exceeds the limit".into());
         }
@@ -188,7 +210,7 @@ where
             return Err("FalkorDB response contains too many values".into());
         }
         self.values_remaining -= 1;
-        match self.byte().await? {
+        match prefix {
             b'+' => {
                 let line = self.line().await?;
                 let value = String::from_utf8(line)
@@ -250,7 +272,8 @@ where
                 }
                 let mut values = Vec::with_capacity(length);
                 for _ in 0..length {
-                    values.push(Box::pin(self.value(depth + 1)).await?);
+                    let prefix = self.byte().await?;
+                    values.push(Box::pin(self.value(prefix, depth + 1)).await?);
                 }
                 Ok(RedisValue::Array(values))
             }
@@ -455,6 +478,54 @@ fn redis_value_kind(value: &RedisValue) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tokio::net::TcpListener;
+
+    #[tokio::test]
+    async fn distinguishes_lost_write_replies_from_server_rejections() {
+        for (is_write, reply, uncertain, reusable) in [
+            (true, &b"*3\r\n"[..], true, false),
+            (true, &b"-NOPERM"[..], true, false),
+            (true, &b"-NOPERM denied\r\n"[..], false, true),
+            (true, &b"*2\r\n*0\r\n*1\r\n:0\r\n"[..], true, true),
+            (false, &b"*3\r\n"[..], false, false),
+        ] {
+            let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+            let port = listener.local_addr().unwrap().port();
+            let server = tokio::spawn(async move {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                let command = RespDecoder::new(&mut socket, 1024).decode().await.unwrap();
+                assert!(matches!(command, RespReply::Value(RedisValue::Array(_))));
+                socket.write_all(reply).await.unwrap();
+            });
+            let mut connection = BackendConnection {
+                port,
+                username: String::new(),
+                password: String::new(),
+                stream: Some(BufReader::new(
+                    TcpStream::connect(("127.0.0.1", port)).await.unwrap(),
+                )),
+            };
+            let compiled = CompiledQuery {
+                text: "RETURN 1".into(),
+                kind: ResultKind::Scalar,
+                max_results: 1,
+                is_write,
+            };
+            let error = query(&mut connection, "test", &compiled, 1000)
+                .await
+                .unwrap_err();
+            server.await.unwrap();
+            assert_eq!(
+                error.contains("the write may have been applied"),
+                uncertain,
+                "{error}"
+            );
+            assert_eq!(connection.stream.is_some(), reusable);
+            if reply == b"-NOPERM denied\r\n" {
+                assert!(error.contains("NOPERM denied"), "{error}");
+            }
+        }
+    }
     use std::io::Cursor;
 
     fn tagged(tag: i64, value: RedisValue) -> RedisValue {
@@ -530,7 +601,7 @@ mod tests {
                 .decode()
                 .await
                 .unwrap(),
-            text("ok")
+            RespReply::Value(text("ok"))
         );
         assert!(RespDecoder::new(&mut Cursor::new(reply), reply.len() - 1)
             .decode()

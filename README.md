@@ -144,8 +144,9 @@ integers. These traversals return the affected vertex or edge, or no result if
 a required ID does not exist. Bulk writes, deletes, property cardinality
 arguments, and additional traversal steps after a write are unsupported.
 
-A timeout or lost connection can leave the write outcome unknown. Check the
-graph before retrying; the module does not automatically retry writes.
+A timeout, lost connection, or unreadable reply can leave the write outcome
+unknown. If the error says the write may have been applied, check the graph
+before retrying. The module does not automatically retry writes.
 
 ## Tests
 

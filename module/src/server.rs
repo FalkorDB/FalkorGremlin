@@ -374,7 +374,7 @@ async fn execute_request(
     match result {
         Ok(Ok(values)) => match encode_success(request.id, &values) {
             Ok(response) => response,
-            Err(error) => encode_error(request.id, 500, &error),
+            Err(error) => encode_error(request.id, 500, &backend::result_error(&compiled, error)),
         },
         Ok(Err(error)) => encode_error(request.id, 500, &error),
         Err(_) => {
