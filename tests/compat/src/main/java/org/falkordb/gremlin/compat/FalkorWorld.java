@@ -22,8 +22,8 @@ public final class FalkorWorld implements World {
     private static final FalkorWorld INSTANCE = new FalkorWorld();
     private static final String EMPTY = "EMPTY";
 
-    private final int gremlinPort = intEnv("FALKORGREMLIN_TEST_GREMLIN_PORT", 18182);
-    private final int valkeyPort = intEnv("FALKORGREMLIN_TEST_VALKEY_PORT", 16379);
+    private final int gremlinPort = intEnv("FALKORGREMLIN_TEST_GREMLIN_PORT", 19182);
+    private final int valkeyPort = intEnv("FALKORGREMLIN_TEST_VALKEY_PORT", 17379);
     private final String password = System.getenv().getOrDefault("FALKORGREMLIN_TEST_PASSWORD", "secret");
     private final String graph = System.getenv().getOrDefault("FALKORGREMLIN_TEST_GRAPH", "social");
 

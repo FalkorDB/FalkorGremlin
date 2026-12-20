@@ -211,5 +211,6 @@ any other change, including a new pass, must be committed with `--update`. Featu
 paths in `FILE` are relative to `org/apache/tinkerpop/gremlin/test/features`, for
 example `filter/Has.feature`; `--update` with `--features` replaces only those
 features' rows. The runner has the same requirements and port variables as the
-integration runner, loads the module with `allow-writes true`, and writes the
+integration runner but defaults to ports 17379 (Valkey) and 19182 (Gremlin) so
+both runners can run concurrently. It loads the module with `allow-writes true`, and writes the
 latest results and Cucumber log to `target/compat/`.
