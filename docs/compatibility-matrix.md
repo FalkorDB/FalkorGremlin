@@ -8,7 +8,7 @@ Results of running the upstream Apache TinkerPop 3.8.1 Gherkin feature suite (`g
 | --- | --- |
 | `pass` | The upstream assertions succeed. For expected-error scenarios the reason notes whether the error came from the Java client or from FalkorGremlin. |
 | `unsupported` | FalkorGremlin rejects the traversal (status 498), or the scenario's graph cannot be represented in FalkorDB (multi/meta-properties, unsupported value types). Expected-error scenarios that are rejected are counted here, not as passes. |
-| `mismatch` | FalkorGremlin accepts the traversal but returns a different result, or fails at runtime (status 500) where a result is expected. These are semantic gaps. |
+| `mismatch` | FalkorGremlin accepts the traversal but returns a different result, or fails at runtime (status 500) where a result is expected. These are semantic gaps; a reason prefixed `known:` records a documented cause. |
 | `skipped` | Upstream marks the scenario as not runnable from Gherkin. |
 | `error` | Harness failure, or a transport failure with no server response. |
 

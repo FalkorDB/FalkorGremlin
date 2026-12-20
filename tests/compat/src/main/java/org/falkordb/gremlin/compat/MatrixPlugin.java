@@ -16,12 +16,21 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /** Classifies every finished scenario and writes the per-scenario results as TSV. */
 public final class MatrixPlugin implements ConcurrentEventListener {
     private static final String INITIALIZER_STEP = "the graph initializer of";
     private static final String TRAVERSAL_STEP = "the traversal of";
     private static final String FEATURE_ROOT = "org/apache/tinkerpop/gremlin/test/features/";
+
+    private static final String INT64 = "FalkorDB int64: Integer properties returned as Long";
+    /** Documented causes for accepted-but-different results; the status stays {@code mismatch}. */
+    static final Map<String, String> KNOWN_MISMATCHES = Map.of(
+            "map/ValueMap.feature\tg_V_valueMap", INT64,
+            "map/ValueMap.feature\tg_V_valueMapXname_ageX", INT64,
+            "map/ElementMap.feature\tg_V_elementMap", INT64,
+            "map/ElementMap.feature\tg_V_elementMapXname_ageX", INT64);
 
     private final File output;
     private final List<Matrix.Row> rows = new ArrayList<>();
@@ -60,7 +69,13 @@ public final class MatrixPlugin implements ConcurrentEventListener {
         final String uri = testCase.getUri().toString();
         final int root = uri.indexOf(FEATURE_ROOT);
         final String feature = root < 0 ? uri : uri.substring(root + FEATURE_ROOT.length());
-        rows.add(classify(feature, testCase.getName(), event.getResult()));
+        rows.add(annotate(classify(feature, testCase.getName(), event.getResult())));
+    }
+
+    static Matrix.Row annotate(final Matrix.Row row) {
+        final String known = KNOWN_MISMATCHES.get(row.key());
+        if (known == null || !Matrix.MISMATCH.equals(row.status)) return row;
+        return new Matrix.Row(row.feature, row.scenario, row.status, "known: " + known + "; " + row.reason);
     }
 
     static Matrix.Row classify(final String feature, final String scenario, final Result result) {
