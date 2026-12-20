@@ -140,6 +140,13 @@ an error, `TextP` predicates skip non-string property values. Within one element
 the order of `values(keys...)` results and map entries may differ from
 TinkerGraph.
 
+FalkorDB stores every integer as a 64-bit value, so integer properties are
+returned as GraphBinary `Long` in `values()`, `valueMap()`, and `elementMap()`.
+That includes values written as Java `Integer`, `Short`, or `Byte`. Results are
+numerically equal to TinkerGraph's, but a client that compares boxed types
+sees, for example, `29L` instead of `29`. FalkorDB does not record the original
+width, so FalkorGremlin does not narrow results.
+
 Other predicates (`lt`, `gt`, `between`, `inside`, `outside`, `not*` and regex
 `TextP` variants, `P.and`/`P.or`/`P.not`), `has(label, key, value)`, `has(key)`,
 `hasNot()`, `is()`, `values()` without keys, `valueMap(true)` and `with()`
