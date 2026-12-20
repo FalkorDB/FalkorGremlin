@@ -1,0 +1,145 @@
+package org.falkordb.gremlin.compat;
+
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Runs upstream TinkerPop feature files against FalkorGremlin and compares each scenario's status with the committed
+ * capability matrix.
+ *
+ * <pre>
+ * CompatMain --baseline FILE --results FILE --log FILE [--markdown FILE] [--update] (--all | --features LIST)
+ * </pre>
+ */
+public final class CompatMain {
+    private static final String FEATURES = "classpath:org/apache/tinkerpop/gremlin/test/features";
+
+    private CompatMain() {
+    }
+
+    public static void main(final String[] args) throws Exception {
+        Path baseline = null;
+        Path results = null;
+        Path log = null;
+        Path markdown = null;
+        Path featureList = null;
+        boolean all = false;
+        boolean update = false;
+        for (int i = 0; i < args.length; i++) {
+            switch (args[i]) {
+                case "--baseline": baseline = Paths.get(args[++i]); break;
+                case "--results": results = Paths.get(args[++i]); break;
+                case "--log": log = Paths.get(args[++i]); break;
+                case "--markdown": markdown = Paths.get(args[++i]); break;
+                case "--features": featureList = Paths.get(args[++i]); break;
+                case "--all": all = true; break;
+                case "--update": update = true; break;
+                default: throw new IllegalArgumentException("Unknown argument " + args[i]);
+            }
+        }
+        if (baseline == null || results == null || log == null || (!all && featureList == null)) {
+            throw new IllegalArgumentException("--baseline, --results, --log and --all or --features are required");
+        }
+
+        final List<String> features = new ArrayList<>();
+        if (all) {
+            features.add(FEATURES);
+        } else {
+            for (String line : Files.readAllLines(featureList, StandardCharsets.UTF_8)) {
+                final String feature = line.replaceAll("#.*", "").trim();
+                if (!feature.isEmpty()) features.add(FEATURES + "/" + feature);
+            }
+        }
+        runCucumber(features, results, log);
+
+        final List<Matrix.Row> actual = Matrix.read(results);
+        final Map<String, Integer> counts = Matrix.counts(actual);
+        System.out.println("Ran " + actual.size() + " scenarios: " + counts);
+        if (actual.isEmpty()) {
+            System.err.println("No scenarios ran; see " + log);
+            System.exit(1);
+        }
+
+        final Set<String> ranFeatures = new HashSet<>();
+        for (Matrix.Row row : actual) ranFeatures.add(row.feature);
+        final List<Matrix.Row> expected = Matrix.read(baseline);
+
+        if (update) {
+            final List<Matrix.Row> merged = new ArrayList<>();
+            for (Matrix.Row row : expected) if (!all && !ranFeatures.contains(row.feature)) merged.add(row);
+            merged.addAll(actual);
+            Matrix.write(baseline, merged);
+            if (markdown != null) {
+                Files.write(markdown, Matrix.markdown(merged).getBytes(StandardCharsets.UTF_8));
+            }
+            System.out.println("Updated " + baseline + (markdown == null ? "" : " and " + markdown));
+            return;
+        }
+
+        final Map<String, Matrix.Row> byKey = new HashMap<>();
+        for (Matrix.Row row : expected) byKey.put(row.key(), row);
+        final List<String> differences = new ArrayList<>();
+        final Set<String> seen = new HashSet<>();
+        for (Matrix.Row row : Matrix.sorted(actual)) {
+            seen.add(row.key());
+            final Matrix.Row base = byKey.get(row.key());
+            if (base == null) {
+                differences.add("NEW       " + row.feature + " " + row.scenario + ": " + row.status
+                        + " (" + row.reason + ")");
+            } else if (!base.status.equals(row.status)) {
+                final String kind = Matrix.PASS.equals(base.status) ? "REGRESSED" : "CHANGED  ";
+                differences.add(kind + " " + row.feature + " " + row.scenario + ": " + base.status + " -> "
+                        + row.status + (row.reason.isEmpty() ? "" : " (" + row.reason + ")"));
+            }
+        }
+        for (Matrix.Row row : Matrix.sorted(expected)) {
+            if ((all || ranFeatures.contains(row.feature)) && !seen.contains(row.key())) {
+                differences.add("MISSING   " + row.feature + " " + row.scenario);
+            }
+        }
+        if (!differences.isEmpty()) {
+            System.err.println(differences.size() + " scenario(s) differ from " + baseline + ":");
+            differences.forEach(d -> System.err.println("  " + d));
+            System.err.println("Fix regressions, or refresh the matrix with tests/compat/run.sh --update "
+                    + "if a change is intended.");
+            System.exit(1);
+        }
+        System.out.println("All scenarios match " + baseline);
+    }
+
+    private static void runCucumber(final List<String> features, final Path results, final Path log)
+            throws IOException {
+        final List<String> argv = new ArrayList<>(List.of(
+                "--glue", "org.apache.tinkerpop.gremlin.features",
+                "--object-factory", FalkorObjectFactory.class.getName(),
+                "--plugin", MatrixPlugin.class.getName() + ":" + results.toAbsolutePath(),
+                "--plugin", "summary",
+                "--monochrome"));
+        argv.addAll(features);
+
+        final PrintStream out = System.out;
+        final PrintStream err = System.err;
+        try (PrintStream logStream = new PrintStream(new FileOutputStream(log.toFile()), true,
+                StandardCharsets.UTF_8.name())) {
+            // Upstream step definitions print stack traces for every rejected traversal; keep them out of CI output.
+            System.setOut(logStream);
+            System.setErr(logStream);
+            io.cucumber.core.cli.Main.run(argv.toArray(new String[0]), Thread.currentThread().getContextClassLoader());
+        } finally {
+            System.setOut(out);
+            System.setErr(err);
+            FalkorWorld.instance().close();
+        }
+    }
+}
