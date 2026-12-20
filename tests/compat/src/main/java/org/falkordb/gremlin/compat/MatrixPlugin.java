@@ -81,6 +81,9 @@ public final class MatrixPlugin implements ConcurrentEventListener {
         }
         final Status status = result.getStatus();
         // Expected-error scenarios accept any exception, so a transport failure must not count as a pass.
+        if (ScenarioState.unexpectedStatus != null) {
+            return new Matrix.Row(feature, scenario, Matrix.ERROR, "unexpected status: " + ScenarioState.unexpectedStatus);
+        }
         if (ScenarioState.transportError != null) {
             return new Matrix.Row(feature, scenario, Matrix.ERROR, "transport: " + ScenarioState.transportError);
         }

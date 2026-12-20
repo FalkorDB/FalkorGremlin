@@ -25,6 +25,7 @@ import org.apache.tinkerpop.gremlin.structure.io.binary.DataType;
  */
 final class RecordingRemoteConnection implements RemoteConnection {
     static final int REJECTED = 498;
+    static final int SERVER_ERROR = 500;
     private static final Pattern GRAPHBINARY_TYPE = Pattern.compile("GraphBinary type 0x([0-9a-fA-F]{2})");
     private static final Set<String> MUTATING_STEPS =
             Set.of("addV", "addE", "property", "drop", "mergeV", "mergeE", "io", "call");
@@ -83,10 +84,14 @@ final class RecordingRemoteConnection implements RemoteConnection {
                 final ResponseException response = (ResponseException) cause;
                 final String message = response.getResponseStatusCode().getValue() + " "
                         + nameGraphBinaryType(response.getMessage());
-                if (response.getResponseStatusCode().getValue() == REJECTED) {
+                final int status = response.getResponseStatusCode().getValue();
+                if (status == REJECTED) {
                     ScenarioState.recordRejection(message);
-                } else {
+                } else if (status == SERVER_ERROR) {
                     ScenarioState.recordServerError(message);
+                } else {
+                    // e.g. 401: a harness/configuration failure, not a traversal outcome.
+                    ScenarioState.recordUnexpectedStatus(message);
                 }
                 return error instanceof RuntimeException ? (RuntimeException) error : new IllegalStateException(error);
             }

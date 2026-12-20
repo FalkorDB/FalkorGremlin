@@ -7,7 +7,7 @@
 #   tests/compat/run.sh --update           # regenerate the matrix TSV and docs/compatibility-matrix.md
 set -euo pipefail
 
-ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 COMPAT="$ROOT/tests/compat"
 MODULE="$ROOT/target/release/libfalkorgremlin_module.so"
 IMAGE=${FALKORGREMLIN_IMAGE:-falkordb/falkordb@sha256:2238ee465bbbcb64dda0ae5c69ed597d0504ca625c5af247d18b531bb5302583}
@@ -22,7 +22,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --features)
       [[ $# -ge 2 ]] || { echo "--features requires a file" >&2; exit 2; }
-      SCOPE=(--features "$(cd "$(dirname "$2")" && pwd)/$(basename "$2")")
+      SCOPE=(--features "$(CDPATH= cd -- "$(dirname -- "$2")" && pwd)/$(basename -- "$2")")
       shift
       ;;
     --update) UPDATE=(--update --markdown "$ROOT/docs/compatibility-matrix.md") ;;
@@ -37,7 +37,7 @@ cleanup() {
 trap cleanup EXIT
 
 mkdir -p "$OUT_DIR"
-OUT_DIR=$(cd "$OUT_DIR" && pwd)
+OUT_DIR=$(CDPATH= cd -- "$OUT_DIR" && pwd)
 cargo build --locked --release --manifest-path "$ROOT/Cargo.toml" -p falkorgremlin-module
 docker run --detach --rm --name "$CONTAINER" --network host \
   -e "VALKEY_ARGS=--bind 127.0.0.1 --port $VALKEY_PORT --requirepass secret" \

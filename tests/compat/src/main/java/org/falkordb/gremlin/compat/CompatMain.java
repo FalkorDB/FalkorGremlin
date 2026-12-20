@@ -53,12 +53,16 @@ public final class CompatMain {
         }
 
         final List<String> features = new ArrayList<>();
+        final Set<String> requested = new HashSet<>();
         if (all) {
             features.add(FEATURES);
         } else {
             for (String line : Files.readAllLines(featureList, StandardCharsets.UTF_8)) {
                 final String feature = line.replaceAll("#.*", "").trim();
-                if (!feature.isEmpty()) features.add(FEATURES + "/" + feature);
+                if (!feature.isEmpty()) {
+                    features.add(FEATURES + "/" + feature);
+                    requested.add(feature);
+                }
             }
             // Cucumber would otherwise fall back to running (and, with --update, rewriting) every feature.
             if (features.isEmpty()) throw new IllegalArgumentException(featureList + " lists no feature files");
@@ -75,6 +79,13 @@ public final class CompatMain {
 
         final Set<String> ranFeatures = new HashSet<>();
         for (Matrix.Row row : actual) ranFeatures.add(row.feature);
+        // A requested feature with no results would otherwise skip both comparison and --update.
+        final Set<String> empty = new HashSet<>(requested);
+        empty.removeAll(ranFeatures);
+        if (!empty.isEmpty()) {
+            System.err.println("Requested feature(s) produced no scenarios: " + empty + "; see " + log);
+            System.exit(1);
+        }
         final List<Matrix.Row> expected = Matrix.read(baseline);
 
         if (update) {

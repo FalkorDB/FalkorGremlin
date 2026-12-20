@@ -13,6 +13,7 @@ final class ScenarioState {
     static int requests;
     static String harnessError;
     static String transportError;
+    static String unexpectedStatus;
     /** Survives {@link #reset()} so the World can replace a connection pool an error response may have closed. */
     static boolean connectionTainted;
 
@@ -28,6 +29,7 @@ final class ScenarioState {
         requests = 0;
         harnessError = null;
         transportError = null;
+        unexpectedStatus = null;
     }
 
     static void recordRejection(final String message) {
@@ -38,6 +40,11 @@ final class ScenarioState {
     static void recordTransportError(final String message) {
         connectionTainted = true;
         if (transportError == null) transportError = message;
+    }
+
+    static void recordUnexpectedStatus(final String message) {
+        connectionTainted = true;
+        if (unexpectedStatus == null) unexpectedStatus = message;
     }
 
     static void recordServerError(final String message) {
