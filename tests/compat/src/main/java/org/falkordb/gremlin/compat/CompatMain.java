@@ -60,6 +60,8 @@ public final class CompatMain {
                 final String feature = line.replaceAll("#.*", "").trim();
                 if (!feature.isEmpty()) features.add(FEATURES + "/" + feature);
             }
+            // Cucumber would otherwise fall back to running (and, with --update, rewriting) every feature.
+            if (features.isEmpty()) throw new IllegalArgumentException(featureList + " lists no feature files");
         }
         runCucumber(features, results, log);
 

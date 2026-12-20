@@ -50,7 +50,12 @@ final class RecordingRemoteConnection implements RemoteConnection {
         world.syncInitializer();
         if (mutates(bytecode)) world.markDirty();
         ScenarioState.requests++;
-        final CompletableFuture<RemoteTraversal<?, E>> future = delegate.submitAsync(bytecode);
+        final CompletableFuture<RemoteTraversal<?, E>> future;
+        try {
+            future = delegate.submitAsync(bytecode);
+        } catch (RemoteConnectionException | RuntimeException e) {
+            throw record(e);
+        }
         return future.handle((traversal, error) -> {
             if (error != null) throw record(error);
             return new Recorded<>(traversal);

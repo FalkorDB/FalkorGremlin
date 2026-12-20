@@ -37,6 +37,7 @@ cleanup() {
 trap cleanup EXIT
 
 mkdir -p "$OUT_DIR"
+OUT_DIR=$(cd "$OUT_DIR" && pwd)
 cargo build --locked --release --manifest-path "$ROOT/Cargo.toml" -p falkorgremlin-module
 docker run --detach --rm --name "$CONTAINER" --network host \
   -e "VALKEY_ARGS=--bind 127.0.0.1 --port $VALKEY_PORT --requirepass secret" \
