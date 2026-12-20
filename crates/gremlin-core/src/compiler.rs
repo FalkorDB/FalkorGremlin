@@ -240,7 +240,18 @@ impl Compiler {
         }
         self.predicates
             .push(format!("id({}) = requested_id", self.current));
-        Ok(format!("UNWIND [{}] AS requested_id ", ids.join(", ")))
+        self.clauses = format!(
+            "UNWIND [{}] AS requested_id {}",
+            ids.join(", "),
+            self.clauses
+        );
+        // FalkorDB drops the UNWIND input when a later MATCH follows the anchored one, so close
+        // the ID lookup with WITH before any traversal.
+        self.flush_predicates();
+        self.clauses
+            .push_str(&format!("WITH {} ", self.bound.join(", ")));
+        self.project_edges = false;
+        Ok(String::new())
     }
 
     fn compile(mut self, instructions: &[Instruction]) -> Result<CompiledQuery, QueryError> {
@@ -1414,6 +1425,16 @@ mod tests {
         assert!(other
             .text
             .contains("MATCH (v1)-[e2]->(v0) WITH v0, e2, v1 WITH v1 AS result"));
+
+        // FalkorDB loses UNWIND rows when another MATCH follows the anchored ID lookup.
+        let anchored = compile(&request(vec![
+            step("V", vec![Value::Long(1), Value::Long(1)]),
+            step("out", vec![]),
+        ]))
+        .unwrap();
+        assert!(anchored.text.contains(
+            "UNWIND [$p0, $p1] AS requested_id MATCH (v0) WHERE id(v0) = requested_id WITH v0 MATCH (v0)-[e2]->(v1) WITH v0, e2, v1 WITH v1 AS result"
+        ));
 
         // Unreferenced edge aliases would let FalkorDB collapse parallel edges.
         let out = compile(&request(vec![step("V", vec![]), step("out", vec![])])).unwrap();

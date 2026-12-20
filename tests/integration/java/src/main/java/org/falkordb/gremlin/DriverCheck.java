@@ -67,6 +67,16 @@ public final class DriverCheck {
         final Object alice = id("Alice");
         same("duplicate IDs", g -> g.V(alice, alice).count());
         same("deduplicated IDs", g -> g.V(alice, alice).dedup().count());
+        final Object bob = id("Bob");
+        same("V(id).out parallel edges", g -> g.V(alice).out().values("name"));
+        same("V(id).in", g -> g.V(bob).in().values("name"));
+        same("V(id).outE", g -> g.V(alice).outE().label());
+        same("V(id).inE", g -> g.V(bob).inE("KNOWS").outV().values("name"));
+        same("V(id, id).out duplicates", g -> g.V(alice, alice).out("KNOWS").values("name"));
+        same("V(ids).in duplicates", g -> g.V(bob, alice, bob).in().values("name"));
+        same("V(ids).outE duplicates", g -> g.V(alice, bob, alice).outE().id());
+        same("V(id).inE count", g -> g.V(bob, bob).inE().count());
+        same("V(id).out.in", g -> g.V(alice).out("KNOWS").in("KNOWS").values("name"));
 
         if (!(actual.V().next().id() instanceof Number)) {
             throw new AssertionError("FalkorDB vertex ids should be numeric");
