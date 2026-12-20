@@ -28,7 +28,8 @@ pub enum GraphValue {
     Double(f64),
     String(String),
     List(Vec<GraphValue>),
-    /// Ordered map; keys may be strings, tokens, or directions.
+    /// Ordered map; keys may be strings, tokens, or directions. Producers must supply unique
+    /// keys, because drivers materialize results as native maps.
     Map(Vec<(GraphValue, GraphValue)>),
     Token(Token),
     Direction(Direction),
