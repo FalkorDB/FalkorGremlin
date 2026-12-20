@@ -9,4 +9,4 @@ pub use protocol::{
     decode_request, encode_authenticate, encode_error, encode_success, request_id, Instruction,
     Request, Value,
 };
-pub use value::{GraphValue, Vertex};
+pub use value::{Direction, GraphValue, Token, Vertex};

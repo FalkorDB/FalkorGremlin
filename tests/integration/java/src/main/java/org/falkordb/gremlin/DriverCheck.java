@@ -1,113 +1,203 @@
 package org.falkordb.gremlin;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import org.apache.commons.configuration2.BaseConfiguration;
 import org.apache.tinkerpop.gremlin.driver.Cluster;
 import org.apache.tinkerpop.gremlin.driver.remote.DriverRemoteConnection;
+import org.apache.tinkerpop.gremlin.process.traversal.P;
+import org.apache.tinkerpop.gremlin.process.traversal.TextP;
+import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversal;
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversalSource;
 import org.apache.tinkerpop.gremlin.structure.Edge;
 import org.apache.tinkerpop.gremlin.structure.Graph;
 import org.apache.tinkerpop.gremlin.structure.T;
+import org.apache.tinkerpop.gremlin.structure.Vertex;
 import org.apache.tinkerpop.gremlin.tinkergraph.structure.TinkerGraph;
 import static org.apache.tinkerpop.gremlin.process.traversal.AnonymousTraversalSource.traversal;
 
 public final class DriverCheck {
+    private static GraphTraversalSource expected;
+    private static GraphTraversalSource actual;
+
     public static void main(String[] args) throws Exception {
-        final Graph graph = fixture();
         final Cluster cluster = Cluster.build("127.0.0.1")
                 .port(Integer.parseInt(System.getenv().getOrDefault("FALKORGREMLIN_TEST_GREMLIN_PORT", "18182")))
                 .credentials("default", "secret")
                 .create();
-
-        try (GraphTraversalSource expected = graph.traversal();
-             GraphTraversalSource actual =
-                     traversal().withRemote(DriverRemoteConnection.using(cluster))) {
-            equal("vertex count", expected.V().count().next(), actual.V().count().next());
-            compare("out values",
-                    expected.V().hasLabel("Person").out("KNOWS").values("name").toList(),
-                    actual.V().hasLabel("Person").out("KNOWS").values("name").toList());
-            compare("parallel edge destinations",
-                    expected.V().has("name", "Alice").outE("KNOWS").inV().values("name").toList(),
-                    actual.V().has("name", "Alice").outE("KNOWS").inV().values("name").toList());
-            compare("edge source references",
-                    expected.V().has("name", "Alice").outE("KNOWS").outV().values("name").toList(),
-                    actual.V().has("name", "Alice").outE("KNOWS").outV().values("name").toList());
-            compare("incoming edge sources",
-                    expected.V().has("name", "Bob").inE("KNOWS").outV().values("name").toList(),
-                    actual.V().has("name", "Bob").inE("KNOWS").outV().values("name").toList());
-            compare("incoming edge labels",
-                    expected.V().has("name", "Bob").inE().label().toList(),
-                    actual.V().has("name", "Bob").inE().label().toList());
-            compare("revisiting parallel edges",
-                    expected.V().has("name", "Alice").out("KNOWS").in("KNOWS").values("name").toList(),
-                    actual.V().has("name", "Alice").out("KNOWS").in("KNOWS").values("name").toList());
-            compare("scalar equality",
-                    expected.V().has("age", 37).values("name").toList(),
-                    actual.V().has("age", 37).values("name").toList());
-            compare("deduplicated values",
-                    expected.V().hasLabel("Person").out("KNOWS").values("name").dedup().toList(),
-                    actual.V().hasLabel("Person").out("KNOWS").values("name").dedup().toList());
-            compare("missing properties",
-                    expected.V().values("missing").toList(),
-                    actual.V().values("missing").toList());
-            equal("empty result count",
-                    expected.V().hasLabel("Nobody").count().next(),
-                    actual.V().hasLabel("Nobody").count().next());
-            equal("limit before count", expected.V().limit(2).count().next(), actual.V().limit(2).count().next());
-            equal("zero limit", expected.V().limit(0).count().next(), actual.V().limit(0).count().next());
-            compare("terminal limit",
-                    expected.V().has("name", "Carol").values("name").limit(1).toList(),
-                    actual.V().has("name", "Carol").values("name").limit(1).toList());
-            equal("float widens exactly", 1L, actual.V().has("widened", 0.1f).count().next());
-            final Object alice = actual.V().has("name", "Alice").id().next();
-            final Object expectedAlice = expected.V().has("name", "Alice").id().next();
-            equal("duplicate IDs", expected.V(expectedAlice, expectedAlice).count().next(),
-                    actual.V(alice, alice).count().next());
-            equal("deduplicated IDs", expected.V(expectedAlice, expectedAlice).dedup().count().next(),
-                    actual.V(alice, alice).dedup().count().next());
-
-            if (!(actual.V().next().id() instanceof Number)) {
-                throw new AssertionError("FalkorDB vertex ids should be numeric");
-            }
-            final Edge edge = actual.V().has("name", "Alice").outE("KNOWS").next();
-            if (!"KNOWS".equals(edge.label())) {
-                throw new AssertionError("Expected a native KNOWS edge, got " + edge);
-            }
-
-            try {
-                actual.V().drop().iterate();
-                throw new AssertionError("Unsupported mutation unexpectedly succeeded");
-            } catch (RuntimeException expectedFailure) {
-                equal("read-only vertex count", 3L, actual.V().count().next());
-            }
+        Graph graph = null;
+        try (GraphTraversalSource remote = traversal().withRemote(DriverRemoteConnection.using(cluster))) {
+            actual = remote;
+            graph = fixture(remote);
+            expected = graph.traversal();
+            checkExistingSubset();
+            checkEdgeStartsAndUndirectedSteps();
+            checkPredicates();
+            checkProjections();
         } finally {
             cluster.close();
-            graph.close();
+            if (graph != null) {
+                graph.close();
+            }
         }
 
         System.out.println("Java Gremlin 3.8.1 differential checks passed");
     }
 
-    private static Graph fixture() {
-        final Graph graph = TinkerGraph.open();
-        final org.apache.tinkerpop.gremlin.structure.Vertex alice =
-                graph.addVertex(T.label, "Person", "name", "Alice");
-        final org.apache.tinkerpop.gremlin.structure.Vertex bob =
-                graph.addVertex(T.label, "Person", "name", "Bob", "age", 37);
-        final org.apache.tinkerpop.gremlin.structure.Vertex carol =
-                graph.addVertex(T.label, "Person", "name", "Carol");
+    private static void checkExistingSubset() {
+        same("vertex count", g -> g.V().count());
+        same("out values", g -> g.V().hasLabel("Person").out("KNOWS").values("name"));
+        same("parallel edge destinations", g -> g.V().has("name", "Alice").outE("KNOWS").inV().values("name"));
+        same("edge source references", g -> g.V().has("name", "Alice").outE("KNOWS").outV().values("name"));
+        same("incoming edge sources", g -> g.V().has("name", "Bob").inE("KNOWS").outV().values("name"));
+        same("incoming edge labels", g -> g.V().has("name", "Bob").inE().label());
+        same("revisiting parallel edges", g -> g.V().has("name", "Alice").out("KNOWS").in("KNOWS").values("name"));
+        same("scalar equality", g -> g.V().has("age", 37).values("name"));
+        same("deduplicated values", g -> g.V().hasLabel("Person").out("KNOWS").values("name").dedup());
+        same("missing properties", g -> g.V().values("missing"));
+        same("empty result count", g -> g.V().hasLabel("Nobody").count());
+        same("limit before count", g -> g.V().limit(2).count());
+        same("zero limit", g -> g.V().limit(0).count());
+        same("terminal limit", g -> g.V().has("name", "Carol").values("name").limit(1));
+        equal("float widens exactly", 1L, actual.V().has("widened", 0.1f).count().next());
+        final Object alice = id("Alice");
+        same("duplicate IDs", g -> g.V(alice, alice).count());
+        same("deduplicated IDs", g -> g.V(alice, alice).dedup().count());
 
-        alice.addEdge("KNOWS", bob);
-        alice.addEdge("KNOWS", bob);
-        bob.addEdge("KNOWS", alice);
-        bob.addEdge("KNOWS", carol);
+        if (!(actual.V().next().id() instanceof Number)) {
+            throw new AssertionError("FalkorDB vertex ids should be numeric");
+        }
+        final Edge edge = actual.V().has("name", "Alice").outE("KNOWS").next();
+        if (!"KNOWS".equals(edge.label())) {
+            throw new AssertionError("Expected a native KNOWS edge, got " + edge);
+        }
+
+        try {
+            actual.V().drop().iterate();
+            throw new AssertionError("Unsupported mutation unexpectedly succeeded");
+        } catch (RuntimeException expectedFailure) {
+            equal("read-only vertex count", 3L, actual.V().count().next());
+        }
+    }
+
+    private static void checkEdgeStartsAndUndirectedSteps() {
+        final Object likes = actual.V().has("name", "Alice").outE("LIKES").id().next();
+        same("edge count", g -> g.E().count());
+        same("edge labels", g -> g.E().label());
+        same("edge ids", g -> g.E().id());
+        same("edge endpoints", g -> g.E().outV().values("name"));
+        same("edge in endpoints", g -> g.E().inV().values("name"));
+        same("edge by id with duplicates", g -> g.E(likes, likes).inV().values("name"));
+        same("missing edge id", g -> g.E(987654321L).count());
+        same("edge property filter", g -> g.E().has("weight", 0.5).label());
+        same("both", g -> g.V().both().values("name"));
+        same("both with label", g -> g.V().both("KNOWS").values("name"));
+        same("self-loop both", g -> g.V().has("name", "Carol").both("LIKES").values("name"));
+        same("self-loop bothE", g -> g.V().has("name", "Carol").bothE().label());
+        same("self-loop bothE count", g -> g.V().has("name", "Carol").bothE("LIKES").count());
+        same("bothE otherV", g -> g.V().bothE().otherV().values("name"));
+        same("bothE inV", g -> g.V().bothE().inV().values("name"));
+        same("bothE outV", g -> g.V().bothE().outV().values("name"));
+        same("bothE then traversal", g -> g.V().has("name", "Bob").bothE("KNOWS").otherV().out("LIKES").values("name"));
+        same("outE otherV", g -> g.V().has("name", "Alice").outE().otherV().values("name"));
+        same("inE otherV", g -> g.V().has("name", "Carol").inE().otherV().values("name"));
+        same("deduplicated bothE", g -> g.V().bothE().dedup().count());
+        same("bothE edge references", g -> g.V().has("name", "Carol").bothE().id());
+    }
+
+    private static void checkPredicates() {
+        final Object alice = id("Alice");
+        final Object bob = id("Bob");
+        final Object likes = actual.V().has("name", "Alice").outE("LIKES").id().next();
+        same("hasId", g -> g.V().hasId(alice).values("name"));
+        same("hasId varargs", g -> g.V().hasId(alice, bob).values("name"));
+        same("hasId within", g -> g.V().hasId(P.within(alice, bob)).values("name"));
+        same("hasId without", g -> g.V().hasId(P.without(alice)).values("name"));
+        same("hasId neq", g -> g.V().hasId(P.neq(alice)).values("name"));
+        same("hasId missing", g -> g.V().hasId(987654321L).count());
+        same("edge hasId", g -> g.E().hasId(P.eq(likes)).label());
+        same("traversed edge hasId", g -> g.V().outE().hasId(likes).inV().values("name"));
+        same("eq", g -> g.V().has("name", P.eq("Bob")).values("name"));
+        same("neq skips missing", g -> g.V().has("age", P.neq(1)).values("name"));
+        same("neq across types", g -> g.V().has("name", P.neq(1)).values("name"));
+        same("eq across numeric types", g -> g.V().has("age", P.eq(37.0)).values("name"));
+        same("within", g -> g.V().has("name", P.within("Alice", "Carol", "Nobody")).values("name"));
+        same("within collection", g -> g.V().has("name", P.within(Arrays.asList("Bob"))).values("name"));
+        same("within mixed types", g -> g.V().has("age", P.within(37, "37")).values("name"));
+        same("empty within", g -> g.V().has("name", P.within()).count());
+        same("without", g -> g.V().has("name", P.without("Alice")).values("name"));
+        same("without skips missing", g -> g.V().has("age", P.without(1)).values("name"));
+        same("empty without", g -> g.V().has("name", P.without()).count());
+        same("empty without skips missing", g -> g.V().has("age", P.without()).values("name"));
+        same("empty within on missing", g -> g.V().has("age", P.within()).count());
+        same("startingWith", g -> g.V().has("name", TextP.startingWith("A")).values("name"));
+        same("endingWith", g -> g.V().has("name", TextP.endingWith("ol")).values("name"));
+        same("containing", g -> g.V().has("name", TextP.containing("o")).values("name"));
+        same("empty containing", g -> g.V().has("name", TextP.containing("")).count());
+        same("case-sensitive text", g -> g.V().has("name", TextP.startingWith("a")).count());
+        // TinkerGraph throws ClassCastException here; FalkorGremlin filters non-string values out.
+        equal("text on non-string", 0L, actual.V().has("age", TextP.containing("3")).count().next());
+        same("text on missing", g -> g.V().has("missing", TextP.startingWith("")).count());
+    }
+
+    private static void checkProjections() {
+        same("multi-key values", g -> g.V().values("name", "age"));
+        same("repeated and missing keys", g -> g.V().values("name", "name", "missing"));
+        same("typed values", g -> g.V().has("name", "Alice").values("score", "samples", "active"));
+        same("edge values", g -> g.E().values("weight", "since"));
+        same("multi-key value count", g -> g.V().values("name", "age").count());
+        same("multi-key value dedup", g -> g.V().out().values("name", "age").dedup());
+        same("valueMap", g -> g.V().valueMap());
+        same("valueMap keys", g -> g.V().valueMap("name", "missing", "name"));
+        same("valueMap typed", g -> g.V().has("name", "Alice").valueMap("score", "samples"));
+        same("edge valueMap", g -> g.E().valueMap());
+        same("elementMap", g -> g.V().elementMap());
+        same("elementMap keys", g -> g.V().elementMap("age"));
+        same("edge elementMap", g -> g.E().elementMap());
+        same("undirected edge elementMap", g -> g.V().bothE().elementMap());
+        same("traversed edge elementMap keys", g -> g.V().has("name", "Alice").outE("LIKES").elementMap("since"));
+        same("deduplicated valueMap", g -> g.V().out("KNOWS").valueMap("name").dedup());
+        same("elementMap count", g -> g.V().bothE().elementMap().count());
+        same("limited elementMap", g -> g.V().has("name", "Bob").elementMap().limit(1));
+    }
+
+    private static Object id(String name) {
+        return actual.V().has("name", name).id().next();
+    }
+
+    private static Graph fixture(GraphTraversalSource remote) {
+        final BaseConfiguration configuration = new BaseConfiguration();
+        configuration.setProperty("gremlin.tinkergraph.vertexIdManager", "LONG");
+        configuration.setProperty("gremlin.tinkergraph.edgeIdManager", "LONG");
+        final Graph graph = TinkerGraph.open(configuration);
+        // Mirror FalkorDB's ids so id(), hasId(), and elementMap() compare exactly.
+        graph.addVertex(T.id, id("Alice"), T.label, "Person", "name", "Alice", "active", true,
+                "score", 1.0000000000000002, "samples", Arrays.asList(1, 1.0000000000000002),
+                "wide", 9.223372036854776e18, "widened", 0.10000000149011612);
+        graph.addVertex(T.id, id("Bob"), T.label, "Person", "name", "Bob", "age", 37);
+        graph.addVertex(T.id, id("Carol"), T.label, "Person", "name", "Carol");
+        for (Edge edge : remote.E().toList()) {
+            final Vertex out = graph.vertices(edge.outVertex().id()).next();
+            final Vertex in = graph.vertices(edge.inVertex().id()).next();
+            if ("LIKES".equals(edge.label()) && !out.equals(in)) {
+                out.addEdge(edge.label(), in, T.id, edge.id(), "weight", 0.5, "since", 2020);
+            } else {
+                out.addEdge(edge.label(), in, T.id, edge.id());
+            }
+        }
+        if (!graph.traversal().E().count().next().equals(6L)) {
+            throw new AssertionError("Unexpected FalkorDB edge fixture");
+        }
         return graph;
     }
 
-    private static void compare(String name, List<?> expected, List<?> actual) {
-        final List<String> expectedValues = canonicalize(expected);
-        final List<String> actualValues = canonicalize(actual);
+    private static void same(String name, Function<GraphTraversalSource, GraphTraversal<?, ?>> traversal) {
+        final List<String> expectedValues = canonicalize(traversal.apply(expected).toList());
+        final List<String> actualValues = canonicalize(traversal.apply(actual).toList());
         if (!expectedValues.equals(actualValues)) {
             throw new AssertionError(name + " differs: expected " + expectedValues + ", got " + actualValues);
         }
@@ -116,10 +206,40 @@ public final class DriverCheck {
     private static List<String> canonicalize(List<?> values) {
         final List<String> result = new ArrayList<>();
         for (Object value : values) {
-            result.add(String.valueOf(value));
+            result.add(canonical(value));
         }
         Collections.sort(result);
         return result;
+    }
+
+    // Maps are compared by entries regardless of iteration order; numbers by value.
+    private static String canonical(Object value) {
+        if (value instanceof Map) {
+            final List<String> entries = new ArrayList<>();
+            for (Map.Entry<?, ?> entry : ((Map<?, ?>) value).entrySet()) {
+                entries.add(canonical(entry.getKey()) + "=" + canonical(entry.getValue()));
+            }
+            Collections.sort(entries);
+            return "{" + String.join(", ", entries) + "}";
+        }
+        if (value instanceof List) {
+            final List<String> items = new ArrayList<>();
+            for (Object item : (List<?>) value) {
+                items.add(canonical(item));
+            }
+            return "[" + String.join(", ", items) + "]";
+        }
+        if (value instanceof Integer || value instanceof Long) {
+            return Long.toString(((Number) value).longValue());
+        }
+        if (value instanceof Edge) {
+            final Edge edge = (Edge) value;
+            return "e[" + edge.id() + "][" + edge.outVertex().id() + "-" + edge.label() + "->" + edge.inVertex().id() + "]";
+        }
+        if (value instanceof Vertex) {
+            return "v[" + ((Vertex) value).id() + "]";
+        }
+        return String.valueOf(value);
     }
 
     private static void equal(String name, Object expected, Object actual) {

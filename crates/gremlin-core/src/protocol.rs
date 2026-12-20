@@ -1,4 +1,4 @@
-use crate::GraphValue;
+use crate::{Direction, GraphValue, Token};
 use std::collections::BTreeMap;
 
 const VERSION: u8 = 0x81;
@@ -16,6 +16,10 @@ const TYPE_LIST: u8 = 0x09;
 const TYPE_MAP: u8 = 0x0a;
 const TYPE_EDGE: u8 = 0x0d;
 const TYPE_VERTEX: u8 = 0x11;
+const TYPE_DIRECTION: u8 = 0x18;
+const TYPE_P: u8 = 0x1e;
+const TYPE_T: u8 = 0x20;
+const TYPE_TEXT_P: u8 = 0x28;
 const TYPE_BYTECODE: u8 = 0x15;
 const TYPE_BOOLEAN: u8 = 0x27;
 const TYPE_TRAVERSER: u8 = 0x21;
@@ -35,6 +39,12 @@ pub enum Value {
     Bytecode {
         steps: Vec<Instruction>,
         sources: Vec<Instruction>,
+    },
+    /// A `P` or `TextP` predicate argument.
+    Predicate {
+        text: bool,
+        name: String,
+        args: Vec<Value>,
     },
 }
 
@@ -184,9 +194,25 @@ fn write_graph_value(value: &GraphValue, out: &mut Vec<u8>) -> Result<(), String
             out.extend_from_slice(&[TYPE_MAP, 0]);
             write_length(values.len(), out)?;
             for (key, value) in values {
-                write_string(key, out, true)?;
+                write_graph_value(key, out)?;
                 write_graph_value(value, out)?;
             }
+        }
+        GraphValue::Token(token) => {
+            out.extend_from_slice(&[TYPE_T, 0]);
+            let name = match token {
+                Token::Id => "id",
+                Token::Label => "label",
+            };
+            write_string(name, out, true)?;
+        }
+        GraphValue::Direction(direction) => {
+            out.extend_from_slice(&[TYPE_DIRECTION, 0]);
+            let name = match direction {
+                Direction::In => "IN",
+                Direction::Out => "OUT",
+            };
+            write_string(name, out, true)?;
         }
         GraphValue::Vertex(vertex) => {
             out.extend_from_slice(&[TYPE_VERTEX, 0, TYPE_LONG, 0]);
@@ -379,6 +405,19 @@ impl<'a> Reader<'a> {
             }
             TYPE_MAP => Ok(Value::Map(self.map_contents()?)),
             TYPE_BYTECODE => self.bytecode(),
+            TYPE_P | TYPE_TEXT_P => {
+                let name = self.string_contents()?;
+                let length = self.raw_length()?;
+                let mut args = Vec::with_capacity(length);
+                for _ in 0..length {
+                    args.push(self.value()?);
+                }
+                Ok(Value::Predicate {
+                    text: type_code == TYPE_TEXT_P,
+                    name,
+                    args,
+                })
+            }
             unsupported => Err(format!("Unsupported GraphBinary type 0x{unsupported:02x}")),
         }
     }
@@ -408,7 +447,7 @@ impl<'a> Reader<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Vertex;
+    use crate::{Direction, Token, Vertex};
 
     fn string(value: &str, out: &mut Vec<u8>, typed: bool) {
         if typed {
@@ -523,6 +562,73 @@ mod tests {
         let response = encode_success([0; 16], &[vertex, edge]).unwrap();
         assert!(response.contains(&TYPE_VERTEX));
         assert!(response.contains(&TYPE_EDGE));
+    }
+
+    #[test]
+    fn decodes_p_and_text_p_arguments() {
+        let mut bytes = vec![TYPE_P, 0];
+        string("within", &mut bytes, false);
+        bytes.extend_from_slice(&1_i32.to_be_bytes());
+        bytes.extend_from_slice(&[TYPE_LIST, 0]);
+        bytes.extend_from_slice(&2_i32.to_be_bytes());
+        bytes.extend_from_slice(&[TYPE_INT, 0]);
+        bytes.extend_from_slice(&1_i32.to_be_bytes());
+        string("a", &mut bytes, true);
+        bytes.extend_from_slice(&[TYPE_TEXT_P, 0]);
+        string("containing", &mut bytes, false);
+        bytes.extend_from_slice(&1_i32.to_be_bytes());
+        string("b", &mut bytes, true);
+
+        let mut reader = Reader::new(&bytes);
+        assert_eq!(
+            reader.value().unwrap(),
+            Value::Predicate {
+                text: false,
+                name: "within".into(),
+                args: vec![Value::List(vec![Value::Int(1), Value::String("a".into())])],
+            }
+        );
+        assert_eq!(
+            reader.value().unwrap(),
+            Value::Predicate {
+                text: true,
+                name: "containing".into(),
+                args: vec![Value::String("b".into())],
+            }
+        );
+        assert!(reader.is_empty());
+
+        let mut oversized = vec![TYPE_P, 0];
+        string("within", &mut oversized, false);
+        oversized.extend_from_slice(&(MAX_COLLECTION as i32 + 1).to_be_bytes());
+        assert!(Reader::new(&oversized)
+            .value()
+            .unwrap_err()
+            .contains("size limit"));
+    }
+
+    #[test]
+    fn response_serializes_enum_map_keys() {
+        let map = GraphValue::Map(vec![
+            (GraphValue::Token(Token::Id), GraphValue::Long(1)),
+            (GraphValue::Direction(Direction::In), GraphValue::Null),
+            (GraphValue::String("k".into()), GraphValue::Int(2)),
+        ]);
+        let mut out = Vec::new();
+        write_graph_value(&map, &mut out).unwrap();
+        let mut expected = vec![TYPE_MAP, 0];
+        expected.extend_from_slice(&3_i32.to_be_bytes());
+        expected.extend_from_slice(&[TYPE_T, 0]);
+        string("id", &mut expected, true);
+        expected.extend_from_slice(&[TYPE_LONG, 0]);
+        expected.extend_from_slice(&1_i64.to_be_bytes());
+        expected.extend_from_slice(&[TYPE_DIRECTION, 0]);
+        string("IN", &mut expected, true);
+        expected.extend_from_slice(&[TYPE_NULL, 1]);
+        string("k", &mut expected, true);
+        expected.extend_from_slice(&[TYPE_INT, 0]);
+        expected.extend_from_slice(&2_i32.to_be_bytes());
+        assert_eq!(out, expected);
     }
 
     #[test]
