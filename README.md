@@ -161,6 +161,11 @@ cargo check --workspace
 The compiler and GraphBinary codec are independent of Valkey. Module unit
 tests cover configuration, origin checks, and FalkorDB result conversion.
 
+CI uploads Rust workspace test coverage to Codecov. Add the repository's
+Codecov upload token as the `CODECOV_TOKEN` GitHub Actions secret for uploads
+from `main` and same-repository pull requests. Public fork pull requests can
+upload without the secret.
+
 Run the Java and Python TinkerPop 3.8.1 integration checks against a temporary
 FalkorDB container:
 
