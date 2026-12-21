@@ -88,7 +88,23 @@ public final class CompatMain {
         }
         final List<Matrix.Row> expected = Matrix.read(baseline);
 
+        final Set<String> actualKeys = new HashSet<>();
+        for (Matrix.Row row : actual) actualKeys.add(row.key());
+        final List<String> missing = new ArrayList<>();
+        for (Matrix.Row row : Matrix.sorted(expected)) {
+            if ((all || ranFeatures.contains(row.feature)) && !actualKeys.contains(row.key())) {
+                missing.add(row.feature + " " + row.scenario);
+            }
+        }
+
         if (update) {
+            // An inherited Cucumber filter could otherwise silently drop baseline rows.
+            if (!missing.isEmpty()) {
+                System.err.println(missing.size() + " baseline scenario(s) did not run; refusing to update:");
+                missing.forEach(m -> System.err.println("  " + m));
+                System.err.println("Check CUCUMBER_* filters, or delete rows removed upstream from " + baseline);
+                System.exit(1);
+            }
             final List<Matrix.Row> merged = new ArrayList<>();
             for (Matrix.Row row : expected) if (!all && !ranFeatures.contains(row.feature)) merged.add(row);
             merged.addAll(actual);
@@ -103,9 +119,7 @@ public final class CompatMain {
         final Map<String, Matrix.Row> byKey = new HashMap<>();
         for (Matrix.Row row : expected) byKey.put(row.key(), row);
         final List<String> differences = new ArrayList<>();
-        final Set<String> seen = new HashSet<>();
         for (Matrix.Row row : Matrix.sorted(actual)) {
-            seen.add(row.key());
             final Matrix.Row base = byKey.get(row.key());
             if (base == null) {
                 differences.add("NEW       " + row.feature + " " + row.scenario + ": " + row.status
@@ -116,11 +130,7 @@ public final class CompatMain {
                         + row.status + (row.reason.isEmpty() ? "" : " (" + row.reason + ")"));
             }
         }
-        for (Matrix.Row row : Matrix.sorted(expected)) {
-            if ((all || ranFeatures.contains(row.feature)) && !seen.contains(row.key())) {
-                differences.add("MISSING   " + row.feature + " " + row.scenario);
-            }
-        }
+        missing.forEach(m -> differences.add("MISSING   " + m));
         if (!differences.isEmpty()) {
             System.err.println(differences.size() + " scenario(s) differ from " + baseline + ":");
             differences.forEach(d -> System.err.println("  " + d));
@@ -138,6 +148,8 @@ public final class CompatMain {
                 "--object-factory", FalkorObjectFactory.class.getName(),
                 "--plugin", MatrixPlugin.class.getName() + ":" + results.toAbsolutePath(),
                 "--plugin", "summary",
+                // Dry-run would report every step as passed without executing it.
+                "--no-dry-run",
                 "--monochrome"));
         argv.addAll(features);
 

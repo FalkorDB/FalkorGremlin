@@ -74,8 +74,9 @@ public final class MatrixPlugin implements ConcurrentEventListener {
 
     static Matrix.Row annotate(final Matrix.Row row) {
         final String known = KNOWN_MISMATCHES.get(row.key());
-        if (known == null || !Matrix.MISMATCH.equals(row.status)) return row;
-        return new Matrix.Row(row.feature, row.scenario, row.status, "known: " + known + "; " + row.reason);
+        // Only result-assertion mismatches carry the documented cause; server errors keep their own reason.
+        if (known == null || !Matrix.MISMATCH.equals(row.status) || !row.reason.startsWith("result: ")) return row;
+        return new Matrix.Row(row.feature, row.scenario, row.status, "known: " + known + "; ", row.reason);
     }
 
     static Matrix.Row classify(final String feature, final String scenario, final Result result) {

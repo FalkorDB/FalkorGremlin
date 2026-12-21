@@ -30,10 +30,16 @@ final class Matrix {
         final String reason;
 
         Row(final String feature, final String scenario, final String status, final String reason) {
+            this(feature, scenario, status, "", reason);
+        }
+
+        /** The prefix is kept outside the reason's length budget so annotations do not hide diagnostics. */
+        Row(final String feature, final String scenario, final String status, final String prefix,
+            final String reason) {
             this.feature = feature;
             this.scenario = scenario;
             this.status = status;
-            this.reason = clean(reason);
+            this.reason = prefix + clean(reason);
         }
 
         String key() {
