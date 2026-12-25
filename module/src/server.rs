@@ -185,11 +185,17 @@ async fn serve_connection(stream: TcpStream, config: Config) {
                 let request = match decode_request(bytes.as_ref()) {
                     Ok(request) => request,
                     Err(error) => {
-                        if let Some(id) = request_id(bytes.as_ref()) {
-                            let response = encode_error(id, 498, &error);
-                            let _ = send_response(&mut socket, response).await;
+                        // WebSocket messages delimit requests, so a rejected one does not
+                        // affect the next. Closing here would fail requests that a pooled
+                        // driver connection has already sent.
+                        let Some(id) = request_id(bytes.as_ref()) else {
+                            return;
+                        };
+                        let response = encode_error(id, 498, &error);
+                        if send_response(&mut socket, response).await.is_err() {
+                            return;
                         }
-                        return;
+                        continue;
                     }
                 };
                 if let Some(connection) = backend.as_mut() {
