@@ -54,6 +54,8 @@ pub struct CompiledQuery {
     pub kind: ResultKind,
     pub max_results: usize,
     pub is_write: bool,
+    /// Deletes every vertex or edge because nothing narrows the traversal.
+    pub drops_all: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1249,6 +1251,7 @@ impl Compiler {
             kind,
             max_results: self.max_results,
             is_write,
+            drops_all: false,
         }
     }
 
@@ -2054,6 +2057,7 @@ pub fn compile_with_result_limit(
     if discard {
         compiled.kind = ResultKind::Empty;
     }
+    compiled.drops_all = drops_all(steps);
     Ok(compiled)
 }
 
@@ -2089,6 +2093,22 @@ fn merge_entries<'a>(
 fn merge_scalar(value: &Value, step: &str) -> Result<Scalar, QueryError> {
     scalar(value)
         .ok_or_else(|| QueryError(format!("{step}() property values must be non-null scalars")))
+}
+
+/// `V()` or `E()` without IDs that reaches `drop()` through steps that keep every element.
+fn drops_all(steps: &[Instruction]) -> bool {
+    let [source, middle @ .., last] = steps else {
+        return false;
+    };
+    last.operator == "drop"
+        && matches!(source.operator.as_str(), "V" | "E")
+        && source.args.is_empty()
+        && middle.iter().all(|step| {
+            matches!(
+                step.operator.as_str(),
+                "identity" | "as" | "dedup" | "order" | "by"
+            )
+        })
 }
 
 /// `V(id)` or `E(id)` followed directly by `property()`. Bare `V()` and `E()` also take this path,
@@ -2934,6 +2954,43 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn detects_drops_of_every_element() {
+        let drops_all = |mut steps: Vec<Instruction>| {
+            steps.push(step("drop", vec![]));
+            let plain = compile(&request(steps.clone())).unwrap().drops_all;
+            steps.push(step("discard", vec![]));
+            assert_eq!(compile(&request(steps)).unwrap().drops_all, plain);
+            plain
+        };
+        for source in ["V", "E"] {
+            assert!(drops_all(vec![step(source, vec![])]));
+            assert!(!drops_all(vec![step(source, vec![Value::Int(1)])]));
+            assert!(!drops_all(vec![
+                step(source, vec![]),
+                step("has", vec![string("k"), Value::Int(1)]),
+            ]));
+        }
+        assert!(drops_all(vec![
+            step("V", vec![]),
+            step("identity", vec![]),
+            step("as", vec![string("a")]),
+            step("order", vec![]),
+            step("by", vec![string("k")]),
+        ]));
+        assert!(drops_all(vec![step("V", vec![]), step("dedup", vec![])]));
+        assert!(!drops_all(vec![
+            step("V", vec![]),
+            step("limit", vec![Value::Int(1)]),
+        ]));
+        assert!(!drops_all(vec![step("V", vec![]), step("outE", vec![])]));
+        assert!(
+            !compile(&request(vec![step("V", vec![])]))
+                .unwrap()
+                .drops_all
+        );
     }
 
     #[test]

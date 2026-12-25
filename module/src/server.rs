@@ -32,6 +32,7 @@ pub struct Config {
     pub max_results: usize,
     pub query_timeout_ms: u64,
     pub allow_writes: bool,
+    pub allow_drop_all: bool,
 }
 
 impl Config {
@@ -63,6 +64,7 @@ impl Config {
         let mut max_results = 10_000;
         let mut query_timeout_ms = 5_000;
         let mut allow_writes = false;
+        let mut allow_drop_all = false;
 
         for (key, value) in pairs {
             match key.to_ascii_lowercase().as_str() {
@@ -90,6 +92,11 @@ impl Config {
                         .parse()
                         .map_err(|_| "allow-writes must be true or false")?;
                 }
+                "allow-drop-all" => {
+                    allow_drop_all = value
+                        .parse()
+                        .map_err(|_| "allow-drop-all must be true or false")?;
+                }
                 _ => return Err(format!("unknown module option '{key}'")),
             }
         }
@@ -102,6 +109,7 @@ impl Config {
             max_results,
             query_timeout_ms,
             allow_writes,
+            allow_drop_all,
         })
     }
 }
@@ -379,6 +387,13 @@ async fn execute_request(
     if compiled.is_write && !config.allow_writes {
         return encode_error(request.id, 498, "Gremlin writes are disabled");
     }
+    if compiled.drops_all && !config.allow_drop_all {
+        return encode_error(
+            request.id,
+            498,
+            "Dropping every vertex or edge requires the allow-drop-all module option",
+        );
+    }
     let query = backend::query(
         connection,
         &config.graph,
@@ -425,6 +440,25 @@ mod tests {
             .iter()
             .map(|(key, value)| ((*key).into(), (*value).into()))
             .collect()
+    }
+
+    #[test]
+    fn dropping_every_element_is_opt_in() {
+        let parse = |options: &[(&str, &str)]| {
+            let pairs = options
+                .iter()
+                .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
+                .collect::<Vec<_>>();
+            Config::parse_pairs(&pairs)
+        };
+        let writable = parse(&[("graph", "g"), ("allow-writes", "true")]).unwrap();
+        assert!(writable.allow_writes && !writable.allow_drop_all);
+        assert!(
+            parse(&[("graph", "g"), ("allow-drop-all", "true")])
+                .unwrap()
+                .allow_drop_all
+        );
+        assert!(parse(&[("graph", "g"), ("allow-drop-all", "yes")]).is_err());
     }
 
     #[test]

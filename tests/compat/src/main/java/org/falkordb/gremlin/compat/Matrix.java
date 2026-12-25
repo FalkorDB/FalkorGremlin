@@ -113,7 +113,7 @@ final class Matrix {
                 .append("rejected with status 498 |\n")
                 .append("| GraphSON, scripts, sessions, transactions | Unsupported (not exercised by the suite) |\n")
                 .append("| Traversal strategies and source instructions | Unsupported (rejected with status 498) |\n")
-                .append("| Writes | `allow-writes true`; only the README's write subset |\n\n")
+                .append("| Writes | `allow-writes true` and `allow-drop-all true`; only the README's write subset |\n\n")
                 .append("Datasets are copied from TinkerGraph into the single FalkorDB graph the module serves. ")
                 .append("Empty-graph initializers run on a local TinkerGraph and are copied the same way, so ")
                 .append("only the scenario's traversal is sent to FalkorGremlin. FalkorDB assigns its own element ")
