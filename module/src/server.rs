@@ -155,6 +155,9 @@ pub async fn serve(listener: TcpListener, config: Config, shutdown: watch::Recei
             Some(_) = tasks.join_next(), if !tasks.is_empty() => {}
             accepted = listener.accept() => {
                 let Ok((stream, _)) = accepted else {
+                    // Errors such as running out of file descriptors repeat until a connection
+                    // closes, so retrying at once would keep a CPU core busy.
+                    tokio::time::sleep(Duration::from_millis(100)).await;
                     continue;
                 };
                 let permit = match connections.clone().try_acquire_owned() {
