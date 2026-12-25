@@ -56,6 +56,8 @@ pub struct CompiledQuery {
     pub is_write: bool,
     /// Deletes every vertex or edge because nothing narrows the traversal.
     pub drops_all: bool,
+    /// The last row is all nulls. Without it, FalkorDB truncated the result.
+    pub has_end_marker: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -96,6 +98,9 @@ struct Window {
 }
 
 const MAX_ARGUMENTS: usize = 128;
+/// Precedes every SKIP and LIMIT. FalkorDB 6 applies them to the first of several MATCH hops, which
+/// loses rows (FalkorDB/FalkorDB#2957); it does not push them below UNWIND.
+const WINDOW_BARRIER: &str = "UNWIND [0] AS barrier";
 /// Total steps in all nested traversals of a request, which bounds the generated query.
 const MAX_NESTED_STEPS: usize = 64;
 /// Steps that keep their meaning when compiled into a per-traverser subquery.
@@ -405,7 +410,9 @@ impl Compiler {
         if self.count {
             if let Some(window) = self.window {
                 let window = self.window_clause(window);
-                query = format!("CALL {{ {query} RETURN result{window} }} RETURN count(result)");
+                query = format!(
+                    "CALL {{ {query} {WINDOW_BARRIER} WITH result{window} RETURN result }} RETURN count(result)"
+                );
             } else {
                 query.push_str(" RETURN count(result)");
             }
@@ -419,17 +426,38 @@ impl Compiler {
                 limit: Some(window.limit.map_or(cap, |limit| limit.min(cap))),
                 ..window
             });
-            let projection = match self.result_kind {
-                ResultKind::Edge => EDGE_COLUMNS,
-                ResultKind::Vertex => VERTEX_COLUMNS,
+            let columns: &[&str] = match self.result_kind {
+                ResultKind::Edge => &[
+                    "id(result)",
+                    "type(result)",
+                    "id(in_vertex)",
+                    "coalesce(head(labels(in_vertex)), '')",
+                    "id(out_vertex)",
+                    "coalesce(head(labels(out_vertex)), '')",
+                ],
+                ResultKind::Vertex => &["id(result)", "coalesce(head(labels(result)), '')"],
                 ResultKind::Property
                 | ResultKind::ValueMap { .. }
                 | ResultKind::ElementMap { .. }
                 | ResultKind::Select
-                | ResultKind::Path => "result, toJSON(result)",
-                ResultKind::Scalar | ResultKind::Empty => "result",
+                | ResultKind::Path => &["result", "toJSON(result)"],
+                ResultKind::Scalar | ResultKind::Empty => &["result"],
             };
-            query.push_str(&format!(" RETURN {projection}{window}"));
+            let aliased = |values: &[&str]| {
+                values
+                    .iter()
+                    .enumerate()
+                    .map(|(index, value)| format!("{value} AS c{index}"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            };
+            // FalkorDB cuts results at RESULTSET_SIZE without an error, which removes this last row.
+            query.push_str(&format!(
+                " {WINDOW_BARRIER} WITH {}{window} RETURN {} UNION ALL RETURN {}",
+                self.result_columns(),
+                aliased(columns),
+                aliased(&vec!["null"; columns.len()])
+            ));
         }
 
         let kind = if self.count {
@@ -437,7 +465,9 @@ impl Compiler {
         } else {
             self.result_kind
         };
-        Ok(self.finish(query, kind, false))
+        let mut compiled = self.finish(query, kind, false);
+        compiled.has_end_marker = !self.count;
+        Ok(compiled)
     }
 
     fn apply(
@@ -749,7 +779,7 @@ impl Compiler {
         self.join(branch);
         let matches = self.fresh('w');
         self.clauses.push_str(&format!(
-            "CALL {{ {body}WITH 1 AS {value} LIMIT 1 RETURN count(*) AS {matches} }} WITH {}, {matches} ",
+            "CALL {{ {body}WITH 1 AS {value} {WINDOW_BARRIER} WITH {value} LIMIT 1 RETURN count(*) AS {matches} }} WITH {}, {matches} ",
             self.bound.join(", ")
         ));
         self.bound.push(matches.clone());
@@ -1252,6 +1282,7 @@ impl Compiler {
             max_results: self.max_results,
             is_write,
             drops_all: false,
+            has_end_marker: false,
         }
     }
 
@@ -1743,6 +1774,14 @@ impl Compiler {
     fn flush_window(&mut self) {
         if let Some(window) = self.window.take() {
             let clause = self.window_clause(window);
+            if self.in_tail() {
+                self.tail.push_str(&format!(" {WINDOW_BARRIER}"));
+            } else {
+                self.flush_predicates();
+                let bound = self.bound.join(", ");
+                self.clauses
+                    .push_str(&format!("WITH {bound} {WINDOW_BARRIER} "));
+            }
             self.sequence(&clause);
         }
     }
@@ -2355,7 +2394,7 @@ mod tests {
         .unwrap();
         assert!(query
             .text
-            .contains("WITH DISTINCT result RETURN result LIMIT $p0 } RETURN count(result)"));
+            .contains("WITH DISTINCT result UNWIND [0] AS barrier WITH result LIMIT $p0 RETURN result } RETURN count(result)"));
     }
 
     #[test]
@@ -2372,7 +2411,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             query.text,
-            "CYPHER p0=1 p1=2 MATCH (v0) WHERE v0.`a``ge` IS NOT NULL WITH v0 ORDER BY CASE typeOf(v0.`a``ge`) WHEN 'Boolean' THEN 0 WHEN 'Integer' THEN 1 WHEN 'Float' THEN 1 WHEN 'String' THEN 2 ELSE 3 END DESC, v0.`a``ge` DESC, coalesce(head(labels(v0)), ''), id(v0) WITH v0 WITH v0 SKIP $p0 WITH v0 WITH v0.`name` AS result WHERE result IS NOT NULL RETURN result, toJSON(result) LIMIT $p1"
+            "CYPHER p0=1 p1=2 MATCH (v0) WHERE v0.`a``ge` IS NOT NULL WITH v0 ORDER BY CASE typeOf(v0.`a``ge`) WHEN 'Boolean' THEN 0 WHEN 'Integer' THEN 1 WHEN 'Float' THEN 1 WHEN 'String' THEN 2 ELSE 3 END DESC, v0.`a``ge` DESC, coalesce(head(labels(v0)), ''), id(v0) WITH v0 WITH v0 UNWIND [0] AS barrier WITH v0 SKIP $p0 WITH v0 WITH v0.`name` AS result WHERE result IS NOT NULL UNWIND [0] AS barrier WITH result LIMIT $p1 RETURN result AS c0, toJSON(result) AS c1 UNION ALL RETURN null AS c0, null AS c1"
         );
 
         // A later order() is primary; the earlier one only breaks ties.
@@ -2424,7 +2463,7 @@ mod tests {
         .unwrap();
         assert!(
             deduplicated.text.contains(
-                "ORDER BY coalesce(head(labels(result)), ''), id(result) DESC, id(result) RETURN"
+                "ORDER BY coalesce(head(labels(result)), ''), id(result) DESC, id(result) UNWIND"
             ),
             "{}",
             deduplicated.text
@@ -2443,7 +2482,7 @@ mod tests {
         ]))
         .unwrap();
         assert!(query.text.contains(
-            "WHERE result IS NOT NULL WITH result ORDER BY CASE typeOf(result) WHEN 'Boolean' THEN 0 WHEN 'Integer' THEN 1 WHEN 'Float' THEN 1 WHEN 'String' THEN 2 ELSE 3 END DESC, result DESC RETURN"
+            "WHERE result IS NOT NULL WITH result ORDER BY CASE typeOf(result) WHEN 'Boolean' THEN 0 WHEN 'Integer' THEN 1 WHEN 'Float' THEN 1 WHEN 'String' THEN 2 ELSE 3 END DESC, result DESC UNWIND [0] AS barrier WITH result LIMIT"
         ));
 
         let edges = compile(&request(vec![
@@ -2513,7 +2552,9 @@ mod tests {
                 query.text
             );
             assert!(
-                query.text.ends_with(&format!(" {clause}")),
+                query.text.contains(&format!(
+                    "UNWIND [0] AS barrier WITH result {clause} RETURN "
+                )),
                 "{}",
                 query.text
             );
@@ -2527,7 +2568,7 @@ mod tests {
         .unwrap();
         assert!(count
             .text
-            .ends_with("RETURN result SKIP $p0 LIMIT $p1 } RETURN count(result)"));
+            .ends_with("UNWIND [0] AS barrier WITH result SKIP $p0 LIMIT $p1 RETURN result } RETURN count(result)"));
     }
 
     #[test]
@@ -2646,7 +2687,7 @@ mod tests {
         ]))
         .unwrap();
         assert!(filtered.text.contains(
-            "MATCH (v0) WITH v0 CALL { WITH v0 WITH v0 MATCH (v0)-[e2]->(v1) WHERE type(e2) = $p0 WITH v0, e2, v1 WITH 1 AS u3 LIMIT 1 RETURN count(*) AS w4 } WITH v0, w4 WHERE w4 > 0 WITH v0, w4 CALL {"
+            "MATCH (v0) WITH v0 CALL { WITH v0 WITH v0 MATCH (v0)-[e2]->(v1) WHERE type(e2) = $p0 WITH v0, e2, v1 WITH 1 AS u3 UNWIND [0] AS barrier WITH u3 LIMIT 1 RETURN count(*) AS w4 } WITH v0, w4 WHERE w4 > 0 WITH v0, w4 CALL {"
         ), "{}", filtered.text);
 
         let edge_values = compile(&request(vec![
@@ -2675,7 +2716,8 @@ mod tests {
         ]))
         .unwrap();
         assert_eq!(choose.kind, ResultKind::Property);
-        assert_eq!(choose.text.matches(" UNION ALL ").count(), 1);
+        // One between the branches and one before the end marker.
+        assert_eq!(choose.text.matches(" UNION ALL ").count(), 2);
         assert!(choose.text.contains("WHERE w4 > 0") && choose.text.contains("WHERE w4 = 0"));
     }
 
@@ -3024,9 +3066,9 @@ mod tests {
         ]))
         .unwrap();
         assert_eq!(discarded.kind, ResultKind::Empty);
-        assert!(discarded
-            .text
-            .ends_with("RETURN result LIMIT $p0 } RETURN count(result)"));
+        assert!(discarded.text.ends_with(
+            "UNWIND [0] AS barrier WITH result LIMIT $p0 RETURN result } RETURN count(result)"
+        ));
 
         for (steps, is_write) in [
             (vec![step("V", vec![]), step("count", vec![])], false),
@@ -3073,7 +3115,7 @@ mod tests {
         assert_eq!(vertices.kind, ResultKind::Empty);
         assert_eq!(
             vertices.text,
-            "CYPHER p0=\"x\" p1=2 MATCH (v0) WHERE v0.`name` = $p0 WITH v0 LIMIT $p1 WITH v0 WITH v0 AS result DELETE result"
+            "CYPHER p0=\"x\" p1=2 MATCH (v0) WHERE v0.`name` = $p0 WITH v0 UNWIND [0] AS barrier WITH v0 LIMIT $p1 WITH v0 WITH v0 AS result DELETE result"
         );
 
         let edges = compile(&request(vec![
@@ -3221,7 +3263,10 @@ mod tests {
     #[test]
     fn caps_unbounded_results_and_rejects_larger_requested_limits() {
         let query = compile_with_result_limit(&request(vec![step("V", vec![])]), 5).unwrap();
-        assert!(query.text.ends_with("LIMIT $p0"));
+        assert!(query.has_end_marker);
+        assert!(query.text.ends_with(
+            "LIMIT $p0 RETURN id(result) AS c0, coalesce(head(labels(result)), '') AS c1 UNION ALL RETURN null AS c0, null AS c1"
+        ));
         assert!(query.text.contains("p0=6"));
 
         let request = request(vec![step("V", vec![]), step("limit", vec![Value::Int(6)])]);
@@ -3451,7 +3496,7 @@ mod tests {
         .unwrap();
         assert!(values.text.starts_with("CYPHER p0=\"name\" p1=\"age\" "));
         assert!(values.text.contains(
-            "UNWIND [property_key IN [$p0, $p1] | v0[property_key]] AS result WITH result WHERE result IS NOT NULL RETURN result, toJSON(result)"
+            "UNWIND [property_key IN [$p0, $p1] | v0[property_key]] AS result WITH result WHERE result IS NOT NULL UNWIND [0] AS barrier"
         ));
         assert_eq!(values.kind, ResultKind::Property);
 
