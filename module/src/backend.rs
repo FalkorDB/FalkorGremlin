@@ -115,7 +115,8 @@ fn parse_query_response(
     let RedisValue::Array(rows) = rows else {
         return Err("FalkorDB returned an invalid result table".into());
     };
-    if rows.len() > compiled.max_results {
+    // A write is already applied, so rejecting its rows would misreport it as failed.
+    if !compiled.is_write && rows.len() > compiled.max_results {
         return Err(format!(
             "Traversal result exceeds the {} result limit",
             compiled.max_results
@@ -619,6 +620,29 @@ mod tests {
         }
         compiled.kind = ResultKind::Scalar;
         assert!(parse_query_response(RedisValue::Array(vec![statistics()]), &compiled).is_err());
+    }
+
+    #[test]
+    fn result_limit_does_not_fail_applied_writes() {
+        let mut compiled = CompiledQuery {
+            text: String::new(),
+            kind: ResultKind::Scalar,
+            max_results: 1,
+            is_write: true,
+        };
+        let row = || RedisValue::Array(vec![tagged(3, RedisValue::Int(1))]);
+        let reply = || {
+            RedisValue::Array(vec![
+                RedisValue::Array(vec![]),
+                RedisValue::Array(vec![row(), row()]),
+                RedisValue::Array(vec![]),
+            ])
+        };
+        assert_eq!(parse_query_response(reply(), &compiled).unwrap().len(), 2);
+        compiled.is_write = false;
+        assert!(parse_query_response(reply(), &compiled)
+            .unwrap_err()
+            .contains("result limit"));
     }
 
     fn tagged(tag: i64, value: RedisValue) -> RedisValue {

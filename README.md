@@ -226,6 +226,11 @@ rejected because FalkorDB properties hold one value. These traversals return the
 a required ID does not exist. Bulk creates and updates, property deletion,
 and additional traversal steps after a write are unsupported.
 
+`max-results` does not apply to writes, because the change is already made when
+results are returned. A reply over 16 MiB is still reported as an error that
+says the write may have been applied; use `iterate()` for large writes, which
+returns no elements.
+
 A timeout, lost connection, or unreadable reply can leave the write outcome
 unknown. If the error says the write may have been applied, check the graph
 before retrying. The module does not automatically retry writes.
