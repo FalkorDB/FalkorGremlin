@@ -127,6 +127,7 @@ FalkorDB query. Read traversals always use `GRAPH.RO_QUERY`.
 | `skip(n)` | One non-negative integer; same as `range(n, -1)` |
 | `limit(n)` | One non-negative integer, at most `max-results`; same as `range(0, n)` |
 | `count()` | Terminal step; counts traversers, including duplicates unless preceded by `dedup()` |
+| `discard()` | Final step only; runs the traversal and returns nothing. Drivers add it for `iterate()` |
 
 Supported predicates:
 
@@ -195,18 +196,31 @@ permission to run that command on the configured graph.
 | `g.V(id).addE(label).to(__.V(targetId))` | Create one directed edge between the two vertices |
 | `g.V(id).property(key, value)` | Set or replace a property on one vertex |
 | `g.E(id).property(key, value)` | Set or replace a property on one edge |
+| `<element traversal>.drop()` | Delete every selected vertex or edge; returns no results |
+
+`drop()` may end any supported traversal that yields vertices or edges, such as
+`g.V().hasLabel("Tmp").drop()` or `g.V(id).outE("KNOWS").drop()`. Deleting a
+vertex also deletes its edges. Missing IDs are ignored and duplicate matches are
+deleted once. FalkorDB can reuse the ID of a deleted element, so check the graph
+before retrying an ID-based drop: after other writes it could delete a new
+element. `max-results` does not limit `drop()`: **`g.V().drop()` deletes every vertex and edge
+in the graph.** `drop()` after `values()` or another projection is unsupported.
 
 Creation can end with `property(key, value)` steps, and updates can set
 multiple distinct keys. Labels and property keys must start with an ASCII
 letter or underscore and contain only ASCII letters, digits, or underscores.
 Values must be strings, booleans, or finite numbers. IDs must be non-negative
 integers. These traversals return the affected vertex or edge, or no result if
-a required ID does not exist. Bulk writes, deletes, property cardinality
-arguments, and additional traversal steps after a write are unsupported.
+a required ID does not exist. Bulk creates and updates, property deletion,
+`mergeV()`/`mergeE()`, property cardinality arguments, and additional traversal
+steps after a write are unsupported.
 
 A timeout, lost connection, or unreadable reply can leave the write outcome
 unknown. If the error says the write may have been applied, check the graph
 before retrying. The module does not automatically retry writes.
+
+Each write request is one FalkorDB query. There are no multi-request
+transactions: `tx()`, sessions, commit, and rollback are unsupported.
 
 ## Tests
 

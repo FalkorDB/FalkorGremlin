@@ -53,6 +53,13 @@ try:
     else:
         raise AssertionError("Gremlin writes must be opt-in")
     try:
+        g.V().drop().iterate()
+    except GremlinServerError as error:
+        assert error.status_code == 498 and "writes are disabled" in str(error), error
+    else:
+        raise AssertionError("drop() must be opt-in")
+    g.V().iterate()
+    try:
         g.V().range_(2, 1).to_list()
     except GremlinServerError as error:
         assert error.status_code == 498 and "range() requires" in str(error), error

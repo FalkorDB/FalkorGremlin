@@ -29,7 +29,7 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 
 | Scenarios | pass | unsupported | mismatch | skipped | error |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2061 | 123 | 1920 | 4 | 14 | 0 |
+| 2061 | 129 | 1914 | 4 | 14 | 0 |
 
 ## By feature
 
@@ -61,8 +61,8 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `filter/Coin.feature` | 4 | 0 | 4 | 0 | 0 | 0 |
 | `filter/CyclicPath.feature` | 5 | 0 | 5 | 0 | 0 | 0 |
 | `filter/Dedup.feature` | 28 | 3 | 25 | 0 | 0 | 0 |
-| `filter/Discard.feature` | 9 | 0 | 9 | 0 | 0 | 0 |
-| `filter/Drop.feature` | 5 | 0 | 5 | 0 | 0 | 0 |
+| `filter/Discard.feature` | 9 | 4 | 5 | 0 | 0 | 0 |
+| `filter/Drop.feature` | 5 | 2 | 3 | 0 | 0 | 0 |
 | `filter/Filter.feature` | 9 | 0 | 9 | 0 | 0 | 0 |
 | `filter/Has.feature` | 51 | 14 | 37 | 0 | 0 | 0 |
 | `filter/HasId.feature` | 20 | 13 | 7 | 0 | 0 | 0 |
@@ -240,10 +240,10 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | 8 | rejected: 498 Unsupported GraphBinary type 0x16 (CARDINALITY) |
 | 8 | rejected: 498 Unsupported traversal step 'pageRank' |
 
-## Passing scenarios (123)
+## Passing scenarios (129)
 
 <details>
-<summary>Show 123 scenarios</summary>
+<summary>Show 129 scenarios</summary>
 
 | Feature | Scenario | Reason |
 | --- | --- | --- |
@@ -253,6 +253,12 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `filter/Dedup.feature` | `g_V_both_both_dedup` |  |
 | `filter/Dedup.feature` | `g_V_both_both_name_dedup` |  |
 | `filter/Dedup.feature` | `g_V_both_hasXlabel_softwareX_dedup_byXlangX_byXnameX_name` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `filter/Discard.feature` | `g_VX1X_outXcreatedX_discard` |  |
+| `filter/Discard.feature` | `g_V_count_discard` |  |
+| `filter/Discard.feature` | `g_V_discard` |  |
+| `filter/Discard.feature` | `g_V_hasLabelXpersonX_discard` |  |
+| `filter/Drop.feature` | `g_V_drop` |  |
+| `filter/Drop.feature` | `g_V_outE_drop` |  |
 | `filter/Has.feature` | `g_VX1X_hasXname_markoX` |  |
 | `filter/Has.feature` | `g_VX1X_hasXname_markovarX` |  |
 | `filter/Has.feature` | `g_VX2X_hasXname_markoX` |  |

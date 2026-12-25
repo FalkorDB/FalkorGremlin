@@ -30,6 +30,7 @@ def main():
             assert "16 MiB wire limit" in str(error), error
         else:
             raise AssertionError("A result larger than the response limit was returned")
+        g.V().hasLabel("Large").values("payload").iterate()
         assert g.V().count().next() == 4, "Backend connection did not recover after an oversized reply"
     finally:
         remote.close()
