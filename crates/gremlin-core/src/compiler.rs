@@ -734,7 +734,7 @@ impl Compiler {
         Ok(())
     }
 
-    /// Binds the number of results that a nested traversal yields for each traverser.
+    /// Binds 1 for each traverser with a nested result and 0 for the others, stopping at the first.
     fn condition(&mut self, traversal: &Value, step: &str) -> Result<String, QueryError> {
         self.require_unsequenced(step)?;
         self.close_clause();
@@ -744,7 +744,7 @@ impl Compiler {
         self.join(branch);
         let matches = self.fresh('w');
         self.clauses.push_str(&format!(
-            "CALL {{ {body}RETURN count(*) AS {matches} }} WITH {}, {matches} ",
+            "CALL {{ {body}WITH 1 AS {value} LIMIT 1 RETURN count(*) AS {matches} }} WITH {}, {matches} ",
             self.bound.join(", ")
         ));
         self.bound.push(matches.clone());
@@ -883,6 +883,7 @@ impl Compiler {
     ) -> Result<(), QueryError> {
         let value = self.fresh('u');
         let (out_vertex, in_vertex) = (format!("{value}_out"), format!("{value}_in"));
+        let other_vertex = format!("{value}_other");
         let mut kind = None;
         let mut bodies = Vec::with_capacity(branches.len());
         for (traversal, guard) in branches {
@@ -901,21 +902,34 @@ impl Compiler {
                 ),
                 _ => format!("{} AS {value}", branch.current),
             };
-            bodies.push(format!("{rows}RETURN {columns}"));
+            let other = branch.edge.as_ref().and_then(|edge| edge.other.clone());
+            bodies.push((format!("{rows}RETURN {columns}"), other));
             self.join(branch);
         }
         let kind = kind.expect("at least one branch");
+        // otherV() stays available when every branch knows which vertex it came from.
+        let has_other = bodies.iter().all(|(_, other)| other.is_some());
+        let bodies = bodies
+            .into_iter()
+            .map(|(body, other)| match other {
+                Some(other) if has_other => format!("{body}, {other} AS {other_vertex}"),
+                _ => body,
+            })
+            .collect::<Vec<_>>();
         let mut columns = vec![value.clone()];
         self.edge = None;
         match kind {
             Element::Vertex => self.result_kind = ResultKind::Vertex,
             Element::Edge => {
                 columns.extend([out_vertex.clone(), in_vertex.clone()]);
+                if has_other {
+                    columns.push(other_vertex.clone());
+                }
                 self.result_kind = ResultKind::Edge;
                 self.edge = Some(EdgeContext {
                     out_vertex,
                     in_vertex,
-                    other: None,
+                    other: has_other.then_some(other_vertex),
                 });
             }
             Element::Value => {
@@ -2598,7 +2612,7 @@ mod tests {
         ]))
         .unwrap();
         assert!(filtered.text.contains(
-            "MATCH (v0) WITH v0 CALL { WITH v0 WITH v0 MATCH (v0)-[e2]->(v1) WHERE type(e2) = $p0 WITH v0, e2, v1 RETURN count(*) AS w4 } WITH v0, w4 WHERE w4 > 0 WITH v0, w4 CALL {"
+            "MATCH (v0) WITH v0 CALL { WITH v0 WITH v0 MATCH (v0)-[e2]->(v1) WHERE type(e2) = $p0 WITH v0, e2, v1 WITH 1 AS u3 LIMIT 1 RETURN count(*) AS w4 } WITH v0, w4 WHERE w4 > 0 WITH v0, w4 CALL {"
         ), "{}", filtered.text);
 
         let choose = compile(&request(vec![
