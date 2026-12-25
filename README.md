@@ -371,3 +371,23 @@ features' rows. The runner has the same requirements and port variables as the
 integration runner but defaults to ports 17379 (Valkey) and 19182 (Gremlin) so
 both runners can run concurrently. It loads the module with `allow-writes true allow-drop-all true`, and writes the
 latest results and Cucumber log to `target/compat/`.
+
+### Fuzzing
+
+`fuzz/` checks that no request can crash or hang the decoder or compiler, that memory
+stays in proportion to the request size, and that client text stays inside quotes in
+the generated query. CI fuzzes changes to `gremlin-core` for one minute and the main
+branch for 20 minutes each week. To run it, install a nightly Rust toolchain,
+`cargo-fuzz`, and the packages in `tests/integration/requirements.txt`:
+
+```sh
+python3 fuzz/seeds.py fuzz/seeds fuzz/seeds.dict
+mkdir -p fuzz/corpus/request
+cargo +nightly fuzz run request fuzz/corpus/request fuzz/seeds -- \
+  -dict=fuzz/seeds.dict -max_total_time=60
+```
+
+## Security
+
+Report vulnerabilities privately, as described in the
+[FalkorDB security policy](https://github.com/FalkorDB/.github/blob/main/SECURITY.md).

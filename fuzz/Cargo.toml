@@ -1,0 +1,22 @@
+[package]
+name = "gremlin-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+gremlin-core = { path = "../crates/gremlin-core" }
+libfuzzer-sys = "0.4"
+
+[[bin]]
+name = "request"
+path = "fuzz_targets/request.rs"
+test = false
+doc = false
+bench = false
+
+# Keeps the nightly-only fuzz build out of the main workspace.
+[workspace]

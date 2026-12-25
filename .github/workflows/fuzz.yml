@@ -1,0 +1,55 @@
+name: Fuzz
+
+on:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/fuzz.yml
+      - crates/gremlin-core/**
+      - fuzz/**
+
+permissions:
+  contents: read
+
+env:
+  FUZZ_TOOLCHAIN: nightly-2026-12-01
+
+jobs:
+  request:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        env:
+          GIT_DEFAULT_HASH: sha256
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: rustup toolchain install "$FUZZ_TOOLCHAIN" --profile minimal
+      - run: cargo "+$FUZZ_TOOLCHAIN" install cargo-fuzz --version 0.13.2 --locked
+      - run: pip install -r tests/integration/requirements.txt
+      - run: python fuzz/seeds.py fuzz/seeds fuzz/seeds.dict
+      # Inputs found by earlier scheduled runs, so that each run continues from the last one.
+      - uses: actions/cache@v4
+        with:
+          path: fuzz/corpus
+          key: fuzz-corpus-${{ github.run_id }}
+          restore-keys: fuzz-corpus-
+      - name: Fuzz for one minute on pull requests and 20 minutes otherwise
+        env:
+          SECONDS_TO_RUN: ${{ github.event_name == 'pull_request' && 60 || 1200 }}
+        run: |
+          mkdir -p fuzz/corpus/request
+          cargo "+$FUZZ_TOOLCHAIN" fuzz run request fuzz/corpus/request fuzz/seeds -- \
+            -dict=fuzz/seeds.dict -max_len=16384 -timeout=5 -rss_limit_mb=2048 \
+            -max_total_time="$SECONDS_TO_RUN" -print_final_stats=1
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: fuzz-artifacts
+          path: fuzz/artifacts
+          if-no-files-found: ignore

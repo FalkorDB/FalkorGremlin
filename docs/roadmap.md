@@ -44,7 +44,7 @@ unsupported.
 
 ### 1. First release (0.1)
 
-- **Focused AI review.** Review the query compiler, authentication, and writes as
+- **Focused AI review.** Done in #21. Review the query compiler, authentication, and writes as
   a whole, beyond the per-change reviews they already had.
 - **Network access.** The listener accepts only loopback connections, so it is
   unreachable through a published container port. Add an opt-in bind address with
@@ -53,8 +53,8 @@ unsupported.
   container image that includes FalkorDB.
 - **Supported versions.** Done: FalkorDB 6.4 and later only. CI tests 6.4.0 on
   Valkey and Redis, with TinkerPop 3.8.3 and a pinned Rust version.
-- **Security.** Fuzz the GraphBinary decoder, which reads input before
-  authentication, and add a security policy.
+- **Security.** Done: CI fuzzes the GraphBinary decoder, which reads input before
+  authentication, and the compiler. The FalkorDB security policy applies.
 - **Whole-graph deletes.** Reject `g.V().drop()` unless a separate module option
   allows it. `property()` directly after `V()` is already rejected.
 
