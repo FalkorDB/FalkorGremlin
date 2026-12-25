@@ -259,7 +259,8 @@ and additional traversal steps after a write are unsupported.
 
 Updates need a filter, a traversal, or IDs:
 `property()` directly after `V()` or `E()` is rejected, because it would change
-the whole graph. `max-results` does not apply to writes, because the change is already made when
+the whole graph. `max-results` does not apply to writes, including
+`limit()` and `range()` before `drop()` or `property()`, because the change is already made when
 results are returned. A reply over 16 MiB is still reported as an error that
 says the write may have been applied; use `iterate()` for large writes, which
 returns no elements.

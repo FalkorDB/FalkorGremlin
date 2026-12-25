@@ -130,6 +130,8 @@ struct Compiler {
     nested_steps: usize,
     count: bool,
     drop: bool,
+    /// Writes are exempt from the result limit, so their windows are too.
+    is_write: bool,
     /// `property()` keys and values to set on every result.
     updates: Vec<(String, String)>,
     terminal: bool,
@@ -165,6 +167,7 @@ impl Compiler {
             nested_steps: 0,
             count: false,
             drop: false,
+            is_write: false,
             updates: Vec::new(),
             terminal: false,
             drop_null: false,
@@ -1879,7 +1882,7 @@ impl Compiler {
         };
         let limit = window_bound(limit)
             .ok_or_else(|| QueryError("limit() requires one non-negative integer".into()))?;
-        if limit > self.max_results as i64 {
+        if !self.is_write && limit > self.max_results as i64 {
             return Err(QueryError(format!(
                 "limit({limit}) exceeds the configured maximum of {} results",
                 self.max_results
@@ -1915,7 +1918,7 @@ impl Compiler {
         let high = window_bound(high).ok_or_else(invalid)?;
         let limit = high.checked_sub(low).filter(|limit| *limit >= 0);
         let limit = limit.ok_or_else(invalid)?;
-        if limit > self.max_results as i64 {
+        if !self.is_write && limit > self.max_results as i64 {
             return Err(QueryError(format!(
                 "range({low}, {high}) exceeds the configured maximum of {} results",
                 self.max_results
@@ -2029,6 +2032,9 @@ pub fn compile_with_result_limit(
     };
     let mut compiler = Compiler::new();
     compiler.max_results = max_results;
+    compiler.is_write = steps
+        .iter()
+        .any(|step| matches!(step.operator.as_str(), "drop" | "property"));
     // Evaluate without transferring discarded rows: reads return a count, writes nothing.
     compiler.count = discard;
     let mut compiled = if steps
@@ -2906,6 +2912,27 @@ mod tests {
             let mut traversal = vec![step("V", vec![]), step("hasLabel", vec![string("P")])];
             traversal.extend(steps);
             assert!(compile(&request(traversal)).is_err());
+        }
+    }
+
+    #[test]
+    fn result_limit_does_not_cap_write_windows() {
+        let limit = step("limit", vec![Value::Int(6)]);
+        let range = step("range", vec![Value::Int(1), Value::Int(7)]);
+        let update = step("property", vec![string("k"), Value::Int(1)]);
+        for window in [limit, range] {
+            for (last, allowed) in [
+                (update.clone(), true),
+                (step("drop", vec![]), true),
+                (step("count", vec![]), false),
+            ] {
+                let steps = vec![step("V", vec![]), window.clone(), last];
+                let compiled = compile_with_result_limit(&request(steps), 5);
+                assert_eq!(compiled.is_ok(), allowed);
+                if let Ok(compiled) = compiled {
+                    assert!(compiled.text.contains("LIMIT $p"), "{}", compiled.text);
+                }
+            }
         }
     }
 
