@@ -15,7 +15,7 @@ implementation starts.
 | Request form | `bytecode` op on the `traversal` processor | `eval` scripts, sessions, and other processors are rejected |
 | Authentication | SASL PLAIN with a Valkey ACL user | No other mechanism |
 | Request arguments | `gremlin` and `aliases` (`g` only) | `batchSize`, `evaluationTimeout`, `materializeProperties`, `userAgent`, and others are rejected |
-| Responses | One message per request, with status `200` and all results, or an error | No partial (`206`) responses |
+| Responses | A `407` challenge before the first request on a connection is answered, then one message per request: status `200` with all results, or an error | No partial (`206`) responses |
 
 ## Decisions
 
@@ -70,6 +70,14 @@ the same size, depth, and value-count limits as GraphBinary.
 - **`eval` scripts** need a Gremlin parser. Embedding one makes sense only as
   part of TinkerPop 4, where text is the request language.
 
+**Scope.** No decoder, encoder, or parser is added to the 3.8 endpoint for these.
+
+**Tests to keep.** Wire checks that a GraphSON 1 or 2 message, as a text or a
+binary frame, returns no results and closes the connection or fails with an
+error; that an `eval` request fails with status `498`; and that the listener
+still serves a valid GraphBinary request afterwards. Any of these not covered by
+the current suites is added with the first change to the 3.8 endpoint.
+
 ### TinkerPop 4
 
 TinkerPop 4 is a different protocol and request language, not a newer 3.8. As of
@@ -82,7 +90,7 @@ TinkerPop 4 is a different protocol and request language, not a newer 3.8. As of
 | Request body | GraphBinary or GraphSON | JSON by default |
 | Response format | GraphBinary v1 or GraphSON | Chosen by the `Accept` header; language drivers use GraphBinary v4 |
 | Authentication | SASL | HTTP Basic |
-| Transactions | Sessions | Explicit transactions over HTTP; sessions are removed |
+| Transactions | Sessions (protocol feature; FalkorGremlin rejects them) | Explicit transactions over HTTP; sessions are removed |
 
 **Scope.**
 
