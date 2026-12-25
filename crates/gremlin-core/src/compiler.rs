@@ -1,4 +1,5 @@
-use crate::protocol::{Instruction, Request, Value};
+use crate::protocol::{Instruction, Order, Request, Value};
+use crate::Token;
 use std::fmt;
 
 const VERTEX_COLUMNS: &str = "id(result), coalesce(head(labels(result)), '')";
@@ -71,6 +72,13 @@ enum Projection {
     Unwind(String),
 }
 
+/// Half-open window over the current traversers, not yet written to the query.
+#[derive(Clone, Copy, Debug)]
+struct Window {
+    skip: i64,
+    limit: Option<i64>,
+}
+
 const MAX_ARGUMENTS: usize = 128;
 
 struct Compiler {
@@ -84,7 +92,15 @@ struct Compiler {
     projection: Option<Projection>,
     result_kind: ResultKind,
     dedup: bool,
-    limit: Option<i64>,
+    window: Option<Window>,
+    /// Clauses applied to `result` after the projection, in traversal order.
+    tail: String,
+    /// Sort keys of earlier order() steps, which break ties in later ones.
+    order_keys: Vec<String>,
+    /// dedup() followed an order(), whose element keys are then out of scope.
+    dedup_dropped_keys: bool,
+    /// An order() or range step has fixed the traverser sequence.
+    sequenced: bool,
     count: bool,
     terminal: bool,
     drop_null: bool,
@@ -108,7 +124,11 @@ impl Compiler {
             projection: None,
             result_kind: ResultKind::Vertex,
             dedup: false,
-            limit: None,
+            window: None,
+            tail: String::new(),
+            order_keys: Vec::new(),
+            dedup_dropped_keys: false,
+            sequenced: false,
             count: false,
             terminal: false,
             drop_null: false,
@@ -260,23 +280,24 @@ impl Compiler {
         };
         let prefix = self.start(first)?;
 
-        for instruction in instructions.iter().skip(1) {
+        let mut remaining = instructions[1..].iter().peekable();
+        while let Some(instruction) = remaining.next() {
             if self.terminal {
                 return Err(QueryError(format!(
                     "Traversal step '{}' cannot follow count()",
                     instruction.operator
                 )));
             }
-            if self.limit.is_some() && instruction.operator != "count" {
+            let operator = instruction.operator.as_str();
+            let window_step = matches!(operator, "limit" | "range" | "skip");
+            if self.dedup && !window_step && !matches!(operator, "order" | "count") {
                 return Err(QueryError(
-                    "limit() must be the final traversal step before count()".into(),
-                ));
-            }
-            if self.dedup && !matches!(instruction.operator.as_str(), "limit" | "count") {
-                return Err(QueryError(
-                    "dedup() must follow traversal steps and precede only limit() or count()"
+                    "dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), or count()"
                         .into(),
                 ));
+            }
+            if !window_step && operator != "count" {
+                self.flush_window();
             }
 
             match instruction.operator.as_str() {
@@ -294,7 +315,16 @@ impl Compiler {
                 "valueMap" => self.property_map(instruction, false)?,
                 "elementMap" => self.property_map(instruction, true)?,
                 "dedup" => self.dedup(instruction)?,
+                "order" => {
+                    let mut modulators = Vec::new();
+                    while let Some(modulator) = remaining.next_if(|next| next.operator == "by") {
+                        modulators.push(modulator);
+                    }
+                    self.order(instruction, &modulators)?;
+                }
                 "limit" => self.limit(instruction)?,
+                "range" => self.range(instruction)?,
+                "skip" => self.skip(instruction)?,
                 "count" => self.count(instruction)?,
                 unsupported => {
                     return Err(QueryError(format!(
@@ -330,25 +360,24 @@ impl Compiler {
         if self.drop_null {
             query.push_str(" WHERE result IS NOT NULL");
         }
-        if self.dedup {
-            if self.result_kind == ResultKind::Edge {
-                query.push_str(" WITH DISTINCT result, in_vertex, out_vertex");
-            } else {
-                query.push_str(" WITH DISTINCT result");
-            }
-        }
+        query.push_str(&self.tail);
         if self.count {
-            if let Some(limit) = self.limit {
-                let parameter = self.parameter(Scalar::Long(limit));
-                query = format!(
-                    "CALL {{ {query} RETURN result LIMIT {parameter} }} RETURN count(result)"
-                );
+            if let Some(window) = self.window {
+                let window = self.window_clause(window);
+                query = format!("CALL {{ {query} RETURN result{window} }} RETURN count(result)");
             } else {
                 query.push_str(" RETURN count(result)");
             }
         } else {
-            let limit = self.limit.unwrap_or(self.max_results as i64 + 1);
-            let parameter = self.parameter(Scalar::Long(limit));
+            let cap = self.max_results as i64 + 1;
+            let window = self.window.unwrap_or(Window {
+                skip: 0,
+                limit: None,
+            });
+            let window = self.window_clause(Window {
+                limit: Some(window.limit.map_or(cap, |limit| limit.min(cap))),
+                ..window
+            });
             let projection = match self.result_kind {
                 ResultKind::Edge => EDGE_COLUMNS,
                 ResultKind::Vertex => VERTEX_COLUMNS,
@@ -357,7 +386,7 @@ impl Compiler {
                 | ResultKind::ElementMap { .. } => "result, toJSON(result)",
                 ResultKind::Scalar => "result",
             };
-            query.push_str(&format!(" RETURN {projection} LIMIT {parameter}"));
+            query.push_str(&format!(" RETURN {projection}{window}"));
         }
 
         let kind = if self.count {
@@ -625,6 +654,12 @@ impl Compiler {
 
     fn traverse(&mut self, instruction: &Instruction, edge_result: bool) -> Result<(), QueryError> {
         let from = self.require_vertex(&instruction.operator)?.to_owned();
+        if self.sequenced {
+            return Err(QueryError(format!(
+                "{}() cannot follow order(), range(), skip(), or limit()",
+                instruction.operator
+            )));
+        }
         if instruction.args.len() > MAX_ARGUMENTS {
             return Err(QueryError(format!(
                 "{} accepts at most {MAX_ARGUMENTS} labels",
@@ -897,29 +932,260 @@ impl Compiler {
             return Err(QueryError("dedup() does not accept arguments".into()));
         }
         self.dedup = true;
+        self.dedup_dropped_keys = !self.order_keys.is_empty();
+        let columns = self.result_columns();
+        self.tail.push_str(&format!(" WITH DISTINCT {columns}"));
+        Ok(())
+    }
+
+    fn result_columns(&self) -> &'static str {
+        if self.result_kind == ResultKind::Edge {
+            "result, in_vertex, out_vertex"
+        } else {
+            "result"
+        }
+    }
+
+    /// Whether the next clause applies to the projected `result` instead of the bound variables.
+    fn in_tail(&self) -> bool {
+        self.projection.is_some() || self.dedup
+    }
+
+    /// Applies ordering or pagination to the current traversers.
+    ///
+    /// Later filters, projections, and DISTINCT rely on FalkorDB streaming rows in order. Cypher
+    /// does not guarantee that, so the integration suite checks it against the pinned image.
+    fn sequence(&mut self, suffix: &str) {
+        self.sequenced = true;
+        if self.in_tail() {
+            let columns = self.result_columns();
+            self.tail.push_str(&format!(" WITH {columns}{suffix}"));
+        } else {
+            self.flush_predicates();
+            self.project_edges = false;
+            let bound = self.bound.join(", ");
+            // The second WITH keeps later filters from binding to this clause.
+            self.clauses
+                .push_str(&format!("WITH {bound}{suffix} WITH {bound} "));
+        }
+    }
+
+    fn window_clause(&mut self, window: Window) -> String {
+        let mut clause = String::new();
+        if window.skip > 0 {
+            clause.push_str(&format!(
+                " SKIP {}",
+                self.parameter(Scalar::Long(window.skip))
+            ));
+        }
+        if let Some(limit) = window.limit {
+            clause.push_str(&format!(" LIMIT {}", self.parameter(Scalar::Long(limit))));
+        }
+        clause
+    }
+
+    fn flush_window(&mut self) {
+        if let Some(window) = self.window.take() {
+            let clause = self.window_clause(window);
+            self.sequence(&clause);
+        }
+    }
+
+    fn order(
+        &mut self,
+        instruction: &Instruction,
+        modulators: &[&Instruction],
+    ) -> Result<(), QueryError> {
+        self.value()?;
+        if !instruction.args.is_empty() {
+            return Err(QueryError("order() does not accept arguments".into()));
+        }
+        if matches!(
+            self.result_kind,
+            ResultKind::ValueMap { .. } | ResultKind::ElementMap { .. }
+        ) {
+            return Err(QueryError(
+                "order() cannot follow valueMap() or elementMap()".into(),
+            ));
+        }
+        if self.dedup_dropped_keys && self.kind != Element::Value {
+            return Err(QueryError(
+                "order() cannot follow an earlier order() and dedup()".into(),
+            ));
+        }
+        let variable = if self.in_tail() {
+            "result".to_owned()
+        } else {
+            self.current.clone()
+        };
+        let mut keys = Vec::new();
+        let mut required = Vec::new();
+        if modulators.is_empty() {
+            self.order_key(&variable, &[], &mut keys, &mut required)?;
+        }
+        for modulator in modulators {
+            self.order_key(&variable, &modulator.args, &mut keys, &mut required)?;
+        }
+        if self.kind == Element::Value {
+            // Element sort keys are out of scope after a projection, and equal values are ties.
+            self.order_keys.clear();
+        }
+        // order() is stable, so earlier keys, including their id tie-breakers, break ties.
+        keys.append(&mut self.order_keys);
+        if self.kind != Element::Value {
+            // FalkorDB's sort is not stable; the id makes pagination deterministic.
+            let id = format!("id({variable})");
+            if !keys.contains(&id) {
+                keys.push(id);
+            }
+        }
+        self.order_keys.clone_from(&keys);
+        // Gremlin drops traversers for which a by() modulator produces nothing.
+        if !required.is_empty() {
+            if self.in_tail() {
+                let columns = self.result_columns();
+                self.tail
+                    .push_str(&format!(" WITH {columns} WHERE {}", required.join(" AND ")));
+            } else {
+                self.predicates.append(&mut required);
+            }
+        }
+        self.sequence(&format!(" ORDER BY {}", keys.join(", ")));
+        Ok(())
+    }
+
+    /// Adds the sort keys for one `by()` modulator, or for the traverser itself without arguments.
+    fn order_key(
+        &self,
+        variable: &str,
+        args: &[Value],
+        keys: &mut Vec<String>,
+        required: &mut Vec<String>,
+    ) -> Result<(), QueryError> {
+        let (projection, direction) = match args {
+            [Value::Order(order)] => (None, *order),
+            [] => (None, Order::Asc),
+            [projection] => (Some(projection), Order::Asc),
+            [projection, Value::Order(order)] => (Some(projection), *order),
+            _ => {
+                return Err(QueryError(
+                    "order().by() supports a property key, T.id, or T.label with Order.asc or Order.desc".into(),
+                ))
+            }
+        };
+        let direction = match direction {
+            Order::Asc => "",
+            Order::Desc => " DESC",
+        };
+        let is_value = self.kind == Element::Value;
+        let expression = match projection {
+            None if is_value => variable.to_owned(),
+            Some(_) if is_value => {
+                return Err(QueryError(
+                    "order().by() projections require an element traverser".into(),
+                ))
+            }
+            None | Some(Value::Token(Token::Id)) => {
+                keys.push(format!("id({variable}){direction}"));
+                return Ok(());
+            }
+            Some(Value::Token(Token::Label)) => {
+                let label = if self.kind == Element::Edge {
+                    format!("type({variable})")
+                } else {
+                    format!("coalesce(head(labels({variable})), '')")
+                };
+                keys.push(format!("{label}{direction}"));
+                return Ok(());
+            }
+            Some(Value::String(key)) => {
+                let expression = format!("{variable}.{}", cypher_identifier(key)?);
+                required.push(format!("{expression} IS NOT NULL"));
+                expression
+            }
+            Some(_) => {
+                return Err(QueryError(
+                    "order().by() supports a property key, T.id, or T.label with Order.asc or Order.desc".into(),
+                ))
+            }
+        };
+        // FalkorDB sorts strings before booleans before numbers; Gremlin sorts booleans, then
+        // numbers, then strings, so mixed-type values need an explicit rank.
+        keys.push(format!(
+            "CASE typeOf({expression}) WHEN 'Boolean' THEN 0 WHEN 'Integer' THEN 1 WHEN 'Float' THEN 1 WHEN 'String' THEN 2 ELSE 3 END{direction}"
+        ));
+        keys.push(format!("{expression}{direction}"));
         Ok(())
     }
 
     fn limit(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
-        self.value()?;
-        if instruction.args.len() != 1 {
+        let [limit] = instruction.args.as_slice() else {
             return Err(QueryError(
                 "limit() requires one non-negative integer".into(),
             ));
-        }
-        let limit = match instruction.args[0] {
-            Value::Int(limit) => i64::from(limit),
-            Value::Long(limit) => limit,
-            _ => {
-                return Err(QueryError(
-                    "limit() requires one non-negative integer".into(),
-                ))
-            }
         };
-        if limit < 0 {
-            return Err(QueryError("limit() must be non-negative".into()));
+        let limit = window_bound(limit)
+            .ok_or_else(|| QueryError("limit() requires one non-negative integer".into()))?;
+        if limit > self.max_results as i64 {
+            return Err(QueryError(format!(
+                "limit({limit}) exceeds the configured maximum of {} results",
+                self.max_results
+            )));
         }
-        self.limit = Some(self.limit.map_or(limit, |current| current.min(limit)));
+        self.window(0, Some(limit))
+    }
+
+    fn skip(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+        let [skip] = instruction.args.as_slice() else {
+            return Err(QueryError(
+                "skip() requires one non-negative integer".into(),
+            ));
+        };
+        let skip = window_bound(skip)
+            .ok_or_else(|| QueryError("skip() requires one non-negative integer".into()))?;
+        self.window(skip, None)
+    }
+
+    fn range(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+        let invalid = || {
+            QueryError(
+                "range() requires integers low and high with 0 <= low <= high, or high -1 for no upper bound".into(),
+            )
+        };
+        let [low, high] = instruction.args.as_slice() else {
+            return Err(invalid());
+        };
+        let low = window_bound(low).ok_or_else(invalid)?;
+        if matches!(high, Value::Int(-1) | Value::Long(-1)) {
+            return self.window(low, None);
+        }
+        let high = window_bound(high).ok_or_else(invalid)?;
+        let limit = high.checked_sub(low).filter(|limit| *limit >= 0);
+        let limit = limit.ok_or_else(invalid)?;
+        if limit > self.max_results as i64 {
+            return Err(QueryError(format!(
+                "range({low}, {high}) exceeds the configured maximum of {} results",
+                self.max_results
+            )));
+        }
+        self.window(low, Some(limit))
+    }
+
+    /// Narrows the pending window; consecutive range steps apply to each other's output.
+    fn window(&mut self, skip: i64, limit: Option<i64>) -> Result<(), QueryError> {
+        self.value()?;
+        let current = self.window.unwrap_or(Window {
+            skip: 0,
+            limit: None,
+        });
+        let available = current.limit.map(|limit| (limit - skip).max(0));
+        self.window = Some(Window {
+            skip: current.skip.saturating_add(skip),
+            limit: match (available, limit) {
+                (Some(available), Some(limit)) => Some(available.min(limit)),
+                (available, limit) => available.or(limit),
+            },
+        });
         Ok(())
     }
 
@@ -988,27 +1254,6 @@ pub fn compile_with_result_limit(
     if steps.len() > 32 {
         return Err(QueryError("Traversals are limited to 32 steps".into()));
     }
-    if let Some(Value::Long(limit)) = steps
-        .iter()
-        .find(|step| step.operator == "limit")
-        .and_then(|step| step.args.first())
-    {
-        if *limit > max_results as i64 {
-            return Err(QueryError(format!(
-                "limit({limit}) exceeds the configured maximum of {max_results} results"
-            )));
-        }
-    } else if let Some(Value::Int(limit)) = steps
-        .iter()
-        .find(|step| step.operator == "limit")
-        .and_then(|step| step.args.first())
-    {
-        if *limit >= 0 && *limit as usize > max_results {
-            return Err(QueryError(format!(
-                "limit({limit}) exceeds the configured maximum of {max_results} results"
-            )));
-        }
-    }
     let mut compiler = Compiler::new();
     compiler.max_results = max_results;
     if steps
@@ -1051,6 +1296,15 @@ fn write_identifier(name: &str) -> Result<String, QueryError> {
         ));
     }
     cypher_identifier(name)
+}
+
+fn window_bound(value: &Value) -> Option<i64> {
+    match value {
+        Value::Int(value) => Some(i64::from(*value)),
+        Value::Long(value) => Some(*value),
+        _ => None,
+    }
+    .filter(|value| *value >= 0)
 }
 
 fn integer_id(value: &Value) -> Option<Scalar> {
@@ -1222,6 +1476,235 @@ mod tests {
         assert!(query
             .text
             .contains("WITH DISTINCT result RETURN result LIMIT $p0 } RETURN count(result)"));
+    }
+
+    #[test]
+    fn orders_elements_before_projection_with_gremlin_semantics() {
+        let query = compile(&request(vec![
+            step("V", vec![]),
+            step("order", vec![]),
+            step("by", vec![string("a`ge"), Value::Order(Order::Desc)]),
+            step("by", vec![Value::Token(Token::Label)]),
+            step("skip", vec![Value::Int(1)]),
+            step("values", vec![string("name")]),
+            step("limit", vec![Value::Int(2)]),
+        ]))
+        .unwrap();
+        assert_eq!(
+            query.text,
+            "CYPHER p0=1 p1=2 MATCH (v0) WHERE v0.`a``ge` IS NOT NULL WITH v0 ORDER BY CASE typeOf(v0.`a``ge`) WHEN 'Boolean' THEN 0 WHEN 'Integer' THEN 1 WHEN 'Float' THEN 1 WHEN 'String' THEN 2 ELSE 3 END DESC, v0.`a``ge` DESC, coalesce(head(labels(v0)), ''), id(v0) WITH v0 WITH v0 SKIP $p0 WITH v0 WITH v0.`name` AS result WHERE result IS NOT NULL RETURN result, toJSON(result) LIMIT $p1"
+        );
+
+        // A later order() is primary; the earlier one only breaks ties.
+        let stable = compile(&request(vec![
+            step("V", vec![]),
+            step("order", vec![]),
+            step("by", vec![Value::Token(Token::Label)]),
+            step("order", vec![]),
+            step(
+                "by",
+                vec![Value::Token(Token::Id), Value::Order(Order::Desc)],
+            ),
+        ]))
+        .unwrap();
+        assert!(stable
+            .text
+            .contains("ORDER BY id(v0) DESC, coalesce(head(labels(v0)), ''), id(v0) "));
+
+        // The earlier tie-breaker survives a move to another element.
+        let label = || step("by", vec![Value::Token(Token::Label)]);
+        let moved = compile(&request(vec![
+            step("E", vec![]),
+            step("order", vec![]),
+            label(),
+            step("inV", vec![]),
+            step("order", vec![]),
+            label(),
+        ]))
+        .unwrap();
+        assert!(
+            moved
+                .text
+                .contains("ORDER BY coalesce(head(labels(v2)), ''), type(e1), id(e1), id(v2) "),
+            "{}",
+            moved.text
+        );
+
+        let deduplicated = compile(&request(vec![
+            step("V", vec![]),
+            step("dedup", vec![]),
+            step("order", vec![]),
+            step(
+                "by",
+                vec![Value::Token(Token::Id), Value::Order(Order::Desc)],
+            ),
+            step("order", vec![]),
+            label(),
+        ]))
+        .unwrap();
+        assert!(
+            deduplicated.text.contains(
+                "ORDER BY coalesce(head(labels(result)), ''), id(result) DESC, id(result) RETURN"
+            ),
+            "{}",
+            deduplicated.text
+        );
+    }
+
+    #[test]
+    fn orders_projected_values_without_element_keys() {
+        let query = compile(&request(vec![
+            step("V", vec![]),
+            step("order", vec![]),
+            step("by", vec![string("age")]),
+            step("values", vec![string("name")]),
+            step("order", vec![]),
+            step("by", vec![Value::Order(Order::Desc)]),
+        ]))
+        .unwrap();
+        assert!(query.text.contains(
+            "WHERE result IS NOT NULL WITH result ORDER BY CASE typeOf(result) WHEN 'Boolean' THEN 0 WHEN 'Integer' THEN 1 WHEN 'Float' THEN 1 WHEN 'String' THEN 2 ELSE 3 END DESC, result DESC RETURN"
+        ));
+
+        let edges = compile(&request(vec![
+            step("V", vec![]),
+            step("outE", vec![]),
+            step("dedup", vec![]),
+            step("order", vec![]),
+            step("by", vec![string("weight")]),
+        ]))
+        .unwrap();
+        assert!(edges.text.contains(
+            "WITH DISTINCT result, in_vertex, out_vertex WITH result, in_vertex, out_vertex WHERE result.`weight` IS NOT NULL WITH result, in_vertex, out_vertex ORDER BY"
+        ));
+    }
+
+    #[test]
+    fn composes_range_windows() {
+        let int = Value::Int;
+        for (steps, expected) in [
+            (
+                vec![("range", vec![int(1), int(3)])],
+                "SKIP $p0 LIMIT $p1|p0=1 p1=2 ",
+            ),
+            (vec![("range", vec![int(0), int(3)])], "LIMIT $p0|p0=3 "),
+            (
+                vec![("range", vec![int(2), int(2)])],
+                "SKIP $p0 LIMIT $p1|p0=2 p1=0 ",
+            ),
+            (
+                vec![("range", vec![int(2), int(-1)])],
+                "SKIP $p0 LIMIT $p1|p0=2 p1=10001 ",
+            ),
+            (
+                vec![("skip", vec![Value::Long(4)])],
+                "SKIP $p0 LIMIT $p1|p0=4 p1=10001 ",
+            ),
+            (
+                vec![("limit", vec![int(5)]), ("skip", vec![int(2)])],
+                "SKIP $p0 LIMIT $p1|p0=2 p1=3 ",
+            ),
+            (
+                vec![("limit", vec![int(2)]), ("skip", vec![int(5)])],
+                "SKIP $p0 LIMIT $p1|p0=5 p1=0 ",
+            ),
+            (
+                vec![
+                    ("range", vec![int(2), int(8)]),
+                    ("range", vec![int(1), int(4)]),
+                ],
+                "SKIP $p0 LIMIT $p1|p0=3 p1=3 ",
+            ),
+            (
+                vec![
+                    ("skip", vec![Value::Long(i64::MAX)]),
+                    ("skip", vec![int(1)]),
+                ],
+                "SKIP $p0 LIMIT $p1|p0=9223372036854775807 p1=10001 ",
+            ),
+        ] {
+            let mut traversal = vec![step("V", vec![])];
+            traversal.extend(steps.into_iter().map(|(name, args)| step(name, args)));
+            let (clause, params) = expected.split_once('|').unwrap();
+            let query = compile(&request(traversal)).unwrap();
+            assert!(
+                query.text.starts_with(&format!("CYPHER {params}")),
+                "{}",
+                query.text
+            );
+            assert!(
+                query.text.ends_with(&format!(" {clause}")),
+                "{}",
+                query.text
+            );
+        }
+
+        let count = compile(&request(vec![
+            step("V", vec![]),
+            step("range", vec![int(1), int(3)]),
+            step("count", vec![]),
+        ]))
+        .unwrap();
+        assert!(count
+            .text
+            .ends_with("RETURN result SKIP $p0 LIMIT $p1 } RETURN count(result)"));
+    }
+
+    #[test]
+    fn rejects_unsupported_order_and_range_forms() {
+        let int = Value::Int;
+        for steps in [
+            vec![step("by", vec![string("name")])],
+            vec![step("order", vec![string("local")])],
+            vec![step("order", vec![]), step("by", vec![int(1)])],
+            vec![
+                step("order", vec![]),
+                step("by", vec![string("name"), string("asc")]),
+            ],
+            vec![
+                step("order", vec![]),
+                step(
+                    "by",
+                    vec![Value::Bytecode {
+                        steps: vec![],
+                        sources: vec![],
+                    }],
+                ),
+            ],
+            vec![
+                step("values", vec![string("name")]),
+                step("order", vec![]),
+                step("by", vec![string("name")]),
+            ],
+            vec![step("valueMap", vec![]), step("order", vec![])],
+            vec![step("elementMap", vec![]), step("order", vec![])],
+            vec![step("order", vec![]), step("out", vec![])],
+            vec![step("limit", vec![int(1)]), step("bothE", vec![])],
+            vec![
+                step("order", vec![]),
+                step("dedup", vec![]),
+                step("order", vec![]),
+            ],
+            vec![step("range", vec![int(1)])],
+            vec![step("range", vec![int(2), int(1)])],
+            vec![step("range", vec![int(-1), int(1)])],
+            vec![step("range", vec![int(0), int(-2)])],
+            vec![step("range", vec![int(0), int(10_001)])],
+            vec![step("limit", vec![int(10_001)])],
+            vec![
+                step("limit", vec![int(1)]),
+                step("limit", vec![int(10_001)]),
+            ],
+            vec![step("skip", vec![int(-1)])],
+            vec![step("skip", vec![])],
+        ] {
+            let mut traversal = vec![step("V", vec![])];
+            traversal.extend(steps);
+            assert!(
+                compile(&request(traversal.clone())).is_err(),
+                "{traversal:?}"
+            );
+        }
     }
 
     #[test]

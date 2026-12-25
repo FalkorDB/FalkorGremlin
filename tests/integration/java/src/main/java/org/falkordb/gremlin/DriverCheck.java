@@ -8,11 +8,14 @@ import java.util.Map;
 import java.util.function.Function;
 import org.apache.commons.configuration2.BaseConfiguration;
 import org.apache.tinkerpop.gremlin.driver.Cluster;
+import org.apache.tinkerpop.gremlin.driver.exception.ResponseException;
 import org.apache.tinkerpop.gremlin.driver.remote.DriverRemoteConnection;
+import org.apache.tinkerpop.gremlin.process.traversal.Order;
 import org.apache.tinkerpop.gremlin.process.traversal.P;
 import org.apache.tinkerpop.gremlin.process.traversal.TextP;
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversal;
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversalSource;
+import org.apache.tinkerpop.gremlin.process.traversal.strategy.optimization.LazyBarrierStrategy;
 import org.apache.tinkerpop.gremlin.structure.Edge;
 import org.apache.tinkerpop.gremlin.structure.Graph;
 import org.apache.tinkerpop.gremlin.structure.T;
@@ -38,6 +41,7 @@ public final class DriverCheck {
             checkEdgeStartsAndUndirectedSteps();
             checkPredicates();
             checkProjections();
+            checkOrderAndRange();
         } finally {
             cluster.close();
             if (graph != null) {
@@ -173,6 +177,97 @@ public final class DriverCheck {
         same("deduplicated valueMap", g -> g.V().out("KNOWS").valueMap("name").dedup());
         same("elementMap count", g -> g.V().bothE().elementMap().count());
         same("limited elementMap", g -> g.V().has("name", "Bob").elementMap().limit(1));
+    }
+
+    private static void checkOrderAndRange() {
+        final Object alice = id("Alice");
+        final Object bob = id("Bob");
+        final Object carol = id("Carol");
+        sameSequence("order by key", g -> g.V().order().by("name").values("name"));
+        sameSequence("order by key descending", g -> g.V().order().by("name", Order.desc).values("name"));
+        sameSequence("order elements by default", g -> g.V(carol, alice, bob).order().id());
+        sameSequence("order elements descending", g -> g.V().order().by(Order.desc).id());
+        sameSequence("order by id", g -> g.V().order().by(T.id, Order.desc).values("name"));
+        sameSequence("order edges by label and id", g -> g.E().order().by(T.label, Order.desc).by(T.id).id());
+        sameSequence("order drops missing keys", g -> g.V().order().by("age").values("name"));
+        sameSequence("order drops missing secondary keys", g -> g.V().order().by("name").by("age").count());
+        sameSequence("order edges by property", g -> g.E().order().by("weight", Order.desc).inV().values("name"));
+        sameSequence("order ties", g -> g.V().order().by(T.label).by("name", Order.desc).values("name"));
+        sameSequence("order ties break by id", g -> g.V().order().by(T.label).values("name"));
+        sameSequence("stable consecutive orders", g -> g.V().order().by("name", Order.desc).order().by(T.label).values("name"));
+        sameSequence("stable order across inV", g -> g.E().order().by(T.label).inV().order().by(T.label).id());
+        sameSequence("stable order across inV window", g -> g.E().order().by(T.id, Order.desc).inV().order().by(T.label).range(1, 4).id());
+        sameSequence("dedup then consecutive orders", g -> g.V().dedup().order().by("name", Order.desc).order().by(T.label));
+        sameSequence("order duplicate traversers", g -> g.V().both().order().by("name").values("name"));
+        sameSequence("order duplicate traversers window", g -> g.V().both().order().by("name").range(2, 7).values("name"));
+        sameSequence("order values", g -> g.V().out().values("name").order());
+        sameSequence("order values descending", g -> g.V().values("name").order().by(Order.desc));
+        sameSequence("order mixed value types", g -> g.V().values("name", "age", "active", "score").order());
+        sameSequence("order mixed value types descending", g -> g.V().values("name", "age", "active", "score").order().by(Order.desc));
+        sameSequence("order labels", g -> g.E().label().order());
+        sameSequence("reorder after projection", g -> g.V().order().by("name").values("name").order().by(Order.desc));
+        sameSequence("order then filter", g -> g.V().order().by("name").has("name", P.neq("Bob")).values("name"));
+        sameSequence("order then sparse values", g -> g.V().order().by("name", Order.desc).values("age", "score").limit(1));
+        sameSequence("order then elementMap", g -> g.V().order().by("name", Order.desc).elementMap("name"));
+        sameSequence("edge order then elementMap", g -> g.V().outE().order().by(T.id, Order.desc).elementMap());
+        sameSequence("undirected edge order then outV", g -> g.V().bothE().order().by(T.id).outV().values("name"));
+        sameSequence("order then dedup", g -> g.V().both().order().by("name").dedup().limit(3));
+        sameSequence("dedup then order", g -> g.V().out().values("name").dedup().order().by(Order.desc));
+        sameSequence("dedup vertices then order", g -> g.V().both().dedup().order().by("name", Order.desc).limit(2));
+        sameSequence("dedup edges then order", g -> g.V().bothE().dedup().order().by(T.id, Order.desc).skip(1));
+        sameSequence("order count", g -> g.V().order().by("age").count());
+        sameSequence("order ids with duplicates", g -> g.V(bob, alice, bob).order().by("name").values("name"));
+
+        for (int low = 0; low <= 4; low++) {
+            final int from = low;
+            sameSequence("skip " + low, g -> g.V().order().by("name").skip(from).values("name"));
+            sameSequence("open range " + low, g -> g.V().order().by("name").range(from, -1).values("name"));
+            for (int high = low; high <= 4; high++) {
+                final int to = high;
+                sameSequence("range " + low + "," + high, g -> g.V().order().by("name").range(from, to).values("name"));
+                sameSequence("value range " + low + "," + high, g -> g.V().values("name").order().range(from, to));
+                sameSequence("range count " + low + "," + high, g -> g.V().range(from, to).count());
+            }
+        }
+        sameSequence("range after sparse projection", g -> g.V().order().by("name").values("age").range(0, 1));
+        sameSequence("range before sparse projection", g -> g.V().order().by("name").range(0, 1).values("age"));
+        sameSequence("range before filter", g -> g.V().order().by("name").limit(2).has("name", P.neq("Alice")).values("name"));
+        sameSequence("consecutive ranges", g -> g.V().both().order().by("name").range(1, 9).range(2, 5).values("name"));
+        sameSequence("limit then skip", g -> g.V().order().by("name").limit(2).skip(1).values("name"));
+        sameSequence("order after range", g -> g.V().order().by("name").limit(2).order().by("name", Order.desc).values("name"));
+        sameSequence("range then dedup", g -> g.V().both().order().by("name").limit(4).values("name").dedup());
+        sameSequence("edge range then inV", g -> g.V().outE().order().by(T.id).range(1, 4).inV().values("name"));
+        rejected("shuffle", g -> g.V().order().by(Order.shuffle));
+        rejected("traversal after order", g -> g.V().order().by("name").out());
+    }
+
+    /**
+     * Like {@link #same}, but the result order must match too. LazyBarrierStrategy is disabled for the reference
+     * because its bulking groups equal traversers and so reorders results after order().
+     */
+    private static void sameSequence(String name, Function<GraphTraversalSource, GraphTraversal<?, ?>> traversal) {
+        final List<String> expectedValues = new ArrayList<>();
+        traversal.apply(expected.withoutStrategies(LazyBarrierStrategy.class)).forEachRemaining(value -> expectedValues.add(canonical(value)));
+        final List<String> actualValues = new ArrayList<>();
+        traversal.apply(actual).forEachRemaining(value -> actualValues.add(canonical(value)));
+        if (!expectedValues.equals(actualValues)) {
+            throw new AssertionError(name + " differs: expected " + expectedValues + ", got " + actualValues);
+        }
+    }
+
+    private static void rejected(String name, Function<GraphTraversalSource, GraphTraversal<?, ?>> traversal) {
+        try {
+            traversal.apply(actual).toList();
+        } catch (RuntimeException failure) {
+            for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+                if (cause instanceof ResponseException
+                        && ((ResponseException) cause).getResponseStatusCode().getValue() == 498) {
+                    return;
+                }
+            }
+            throw failure;
+        }
+        throw new AssertionError(name + " should be rejected");
     }
 
     private static Object id(String name) {
