@@ -29,7 +29,7 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 
 | Scenarios | pass | unsupported | mismatch | skipped | error |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2061 | 129 | 1914 | 4 | 14 | 0 |
+| 2061 | 134 | 1909 | 4 | 14 | 0 |
 
 ## By feature
 
@@ -156,7 +156,7 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `map/Mean.feature` | 17 | 0 | 17 | 0 | 0 | 0 |
 | `map/Merge.feature` | 23 | 0 | 23 | 0 | 0 | 0 |
 | `map/MergeEdge.feature` | 58 | 6 | 52 | 0 | 0 | 0 |
-| `map/MergeVertex.feature` | 64 | 7 | 57 | 0 | 0 | 0 |
+| `map/MergeVertex.feature` | 64 | 12 | 52 | 0 | 0 | 0 |
 | `map/Min.feature` | 19 | 0 | 19 | 0 | 0 | 0 |
 | `map/Order.feature` | 26 | 9 | 17 | 0 | 0 | 0 |
 | `map/PageRank.feature` | 9 | 0 | 9 | 0 | 0 | 0 |
@@ -199,51 +199,51 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 
 | Scenarios | Reason |
 | ---: | --- |
-| 273 | rejected: 498 Only V() and E() traversals are supported |
-| 148 | rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY) |
-| 130 | rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE) |
+| 264 | rejected: 498 Only V() and E() traversals are supported |
+| 155 | rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY) |
+| 132 | rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE) |
 | 126 | rejected: 498 Unsupported GraphBinary type 0x30 (GTYPE) |
-| 76 | rejected: 498 Unsupported traversal step 'as' |
+| 80 | rejected: 498 Unsupported traversal step 'as' |
 | 74 | rejected: 498 Unsupported traversal step 'repeat' |
-| 64 | rejected: 498 GraphBinary map keys must be strings |
 | 60 | rejected: 498 Unsupported traversal step 'fold' |
+| 59 | rejected: 498 has() supports exactly a property key and a scalar value or predicate |
 | 48 | rejected: 498 Unsupported GraphBinary type 0x19 (OPERATOR) |
-| 48 | rejected: 498 has() supports exactly a property key and a scalar value or predicate |
 | 42 | rejected: 498 Unsupported GraphBinary type 0x06 (CLASS) |
 | 35 | rejected: 498 Unsupported traversal step 'local' |
 | 34 | rejected: 498 Unsupported traversal step 'properties' |
 | 32 | rejected: 498 Unsupported traversal step 'match' |
 | 31 | rejected: 498 Unsupported GraphBinary type 0x1c (POP) |
 | 29 | rejected: 498 Unsupported traversal step 'group' |
+| 27 | rejected: 498 Traversal source instructions and strategies are unsupported |
 | 27 | rejected: 498 Unsupported traversal step 'path' |
 | 26 | rejected: 498 Unsupported GraphBinary type 0x17 (COLUMN) |
 | 24 | dataset: crew graph: meta-properties are not representable in FalkorDB |
 | 23 | rejected: 498 Unsupported GraphBinary type 0x1b (PICK) |
 | 21 | rejected: 498 Unsupported GraphBinary type 0x24 (BYTE) |
 | 21 | rejected: 498 Unsupported traversal step 'choose' |
+| 20 | rejected: 498 mergeV() and mergeE() must start the traversal |
 | 19 | rejected: 498 Unsupported traversal step 'aggregate' |
-| 17 | rejected: 498 Unsupported GraphBinary type 0x18 (DIRECTION) |
-| 17 | rejected: 498 Unsupported GraphBinary type 0x2e (MERGE) |
+| 14 | rejected: 498 V() in a write traversal requires exactly one non-negative integer graph ID |
 | 13 | rejected: 498 Unsupported traversal step 'where' |
-| 13 | rejected: 498 V() in a write traversal requires exactly one non-negative integer graph ID |
 | 12 | rejected: 498 Unsupported GraphBinary type 0x88 (OFFSETDATETIME) |
+| 11 | rejected: 498 Unsupported merge option 'Merge.outV' |
 | 11 | rejected: 498 Unsupported traversal step 'emit' |
 | 11 | rejected: 498 Unsupported traversal step 'filter' |
 | 11 | rejected: 498 Unsupported traversal step 'union' |
-| 10 | rejected: 498 Traversal source instructions and strategies are unsupported |
+| 11 | rejected: 498 addV() requires one label |
 | 10 | rejected: 498 Unsupported traversal step 'tree' |
-| 10 | rejected: 498 addV() requires one label |
 | 9 | dataset: initializer graph: multi-properties are not representable in FalkorDB |
 | 9 | rejected: 498 Unsupported traversal step 'groupCount' |
 | 9 | rejected: 498 Unsupported traversal step 'is' |
 | 9 | rejected: 498 has() property keys must be strings |
-| 8 | rejected: 498 Unsupported GraphBinary type 0x16 (CARDINALITY) |
 | 8 | rejected: 498 Unsupported traversal step 'pageRank' |
+| 7 | dataset: initializer graph: property value type UUID is not representable in FalkorDB |
+| 7 | rejected: 498 Unsupported GraphBinary type 0x0b (SET) |
 
-## Passing scenarios (129)
+## Passing scenarios (134)
 
 <details>
-<summary>Show 129 scenarios</summary>
+<summary>Show 134 scenarios</summary>
 
 | Feature | Scenario | Reason |
 | --- | --- | --- |
@@ -331,12 +331,17 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `map/MergeEdge.feature` | `g_mergeE_label_override_prohibited` | client-side: the expected error is raised before any request reaches FalkorGremlin |
 | `map/MergeEdge.feature` | `g_mergeE_outV_override_prohibited` | client-side: the expected error is raised before any request reaches FalkorGremlin |
 | `map/MergeVertex.feature` | `g_V_mergeVXnullX_optionXonCreate_label_null_name_markoX` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `map/MergeVertex.feature` | `g_mergeVXemptyX_no_existing` |  |
+| `map/MergeVertex.feature` | `g_mergeVXnullX` |  |
+| `map/MergeVertex.feature` | `g_mergeVXnullX_optionXonCreate_emptyX` |  |
 | `map/MergeVertex.feature` | `g_mergeVXnullX_optionXonCreate_label_null_name_markoX` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `map/MergeVertex.feature` | `g_mergeVXnullvarX` |  |
 | `map/MergeVertex.feature` | `g_mergeV_hidden_id_key_prohibited` | client-side: the expected error is raised before any request reaches FalkorGremlin |
 | `map/MergeVertex.feature` | `g_mergeV_hidden_label_key_prohibited` | client-side: the expected error is raised before any request reaches FalkorGremlin |
 | `map/MergeVertex.feature` | `g_mergeV_hidden_label_value_prohibited` | client-side: the expected error is raised before any request reaches FalkorGremlin |
 | `map/MergeVertex.feature` | `g_mergeV_id_override_prohibited` | client-side: the expected error is raised before any request reaches FalkorGremlin |
 | `map/MergeVertex.feature` | `g_mergeV_label_override_prohibited` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `map/MergeVertex.feature` | `g_mergeXlabel_person_name_vadasX_optionXonMatch_age_35X` |  |
 | `map/Order.feature` | `g_V_both_hasLabelXpersonX_order_byXage_descX_limitX5X_name` |  |
 | `map/Order.feature` | `g_V_both_hasLabelXpersonX_order_byXage_descX_name` |  |
 | `map/Order.feature` | `g_V_hasLabelXpersonX_order_byXageX` |  |

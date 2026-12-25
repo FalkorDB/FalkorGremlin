@@ -53,6 +53,12 @@ try:
     else:
         raise AssertionError("Gremlin writes must be opt-in")
     try:
+        g.merge_v({T.label: "DisabledWrite"}).next()
+    except GremlinServerError as error:
+        assert error.status_code == 498 and "writes are disabled" in str(error), error
+    else:
+        raise AssertionError("mergeV() must be opt-in")
+    try:
         g.V().drop().iterate()
     except GremlinServerError as error:
         assert error.status_code == 498 and "writes are disabled" in str(error), error

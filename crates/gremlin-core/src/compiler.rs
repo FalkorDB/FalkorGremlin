@@ -1,5 +1,5 @@
-use crate::protocol::{Instruction, Order, Request, Value};
-use crate::Token;
+use crate::protocol::{Instruction, Merge, Order, Request, Value};
+use crate::{Direction, Token};
 use std::fmt;
 
 const VERTEX_COLUMNS: &str = "id(result), coalesce(head(labels(result)), '')";
@@ -456,6 +456,9 @@ impl Compiler {
                         properties,
                     )
                 } else {
+                    for property in properties {
+                        reject_edge_cardinality(property)?;
+                    }
                     (
                         format!("MATCH (out_vertex)-[result]->(in_vertex) WHERE id(result) = {id}"),
                         ResultKind::Edge,
@@ -469,7 +472,11 @@ impl Compiler {
         let mut keys = std::collections::BTreeSet::new();
         let mut assignments = Vec::new();
         for property in properties {
-            let [Value::String(key), value] = property.args.as_slice() else {
+            let args = match property.args.as_slice() {
+                [Value::SingleCardinality, args @ ..] => args,
+                args => args,
+            };
+            let [Value::String(key), value] = args else {
                 return Err(QueryError(
                     "property() requires a key and a scalar value".into(),
                 ));
@@ -493,8 +500,173 @@ impl Compiler {
         } else {
             VERTEX_COLUMNS
         };
-        query.push_str(" RETURN ");
-        query.push_str(columns);
+        if !self.count {
+            query.push_str(" RETURN ");
+            query.push_str(columns);
+        }
+        Ok(self.finish(query, kind, true))
+    }
+
+    /// Compiles `mergeV(map)` or `mergeE(map)` with optional onCreate/onMatch maps into one
+    /// atomic Cypher MERGE.
+    fn compile_merge(mut self, instructions: &[Instruction]) -> Result<CompiledQuery, QueryError> {
+        let [merge, options @ ..] = instructions else {
+            return Err(QueryError("Unsupported mutation traversal".into()));
+        };
+        let edge = match merge.operator.as_str() {
+            "mergeE" => true,
+            "mergeV" => false,
+            _ => {
+                return Err(QueryError(
+                    "mergeV() and mergeE() must start the traversal".into(),
+                ))
+            }
+        };
+        let step = &merge.operator;
+        let [argument] = merge.args.as_slice() else {
+            return Err(QueryError(format!("{step}() requires one map")));
+        };
+
+        let mut label = None;
+        let (mut out_id, mut in_id) = (None, None);
+        let mut matched = Vec::new();
+        for (key, value) in merge_entries(argument, step)? {
+            match key {
+                Value::Token(Token::Label) => {
+                    let Value::String(value) = value else {
+                        return Err(QueryError(format!("{step}() T.label must be a string")));
+                    };
+                    label = Some(write_identifier(value)?);
+                }
+                Value::Direction(direction) if edge => {
+                    let id = non_negative_id(value).ok_or_else(|| {
+                        QueryError(
+                            "mergeE() Direction.OUT and Direction.IN must be non-negative integer vertex ids"
+                                .into(),
+                        )
+                    })?;
+                    match direction {
+                        Direction::Out => out_id = Some(id),
+                        Direction::In => in_id = Some(id),
+                    }
+                }
+                Value::String(key) => matched.push((key, merge_scalar(value, step)?)),
+                _ => {
+                    return Err(QueryError(format!(
+                        "{step}() does not support T.id or this map key"
+                    )))
+                }
+            }
+        }
+        if edge && label.is_none() {
+            return Err(QueryError("mergeE() requires T.label in its map".into()));
+        }
+
+        let mut query = String::new();
+        if edge {
+            let (Some(out_id), Some(in_id)) = (out_id, in_id) else {
+                return Err(QueryError(
+                    "mergeE() requires Direction.OUT and Direction.IN in its map".into(),
+                ));
+            };
+            let (out_id, in_id) = (self.parameter(out_id), self.parameter(in_id));
+            query.push_str(&format!(
+                "MATCH (out_vertex), (in_vertex) WHERE id(out_vertex) = {out_id} AND id(in_vertex) = {in_id} "
+            ));
+        }
+        let mut pattern = "result".to_owned();
+        if let Some(label) = &label {
+            pattern.push_str(&format!(":{label}"));
+        }
+        if !matched.is_empty() {
+            let mut properties = Vec::with_capacity(matched.len());
+            for (key, value) in &matched {
+                let key = write_identifier(key)?;
+                properties.push(format!("{key}: {}", self.parameter(value.clone())));
+            }
+            pattern.push_str(&format!(" {{{}}}", properties.join(", ")));
+        }
+        query.push_str(&if edge {
+            format!("MERGE (out_vertex)-[{pattern}]->(in_vertex)")
+        } else {
+            format!("MERGE ({pattern})")
+        });
+
+        // Without a label the merge matches any vertex, and Gremlin creates one with this label.
+        let mut created_label = label.is_none().then(|| "`vertex`".to_owned());
+        let mut seen = Vec::new();
+        let (mut on_create, mut on_match) = (Vec::new(), Vec::new());
+        for option in options {
+            let [Value::Merge(event), argument] = option.args.as_slice() else {
+                return Err(QueryError(format!(
+                    "Only option(Merge.onCreate, map) and option(Merge.onMatch, map) may follow {step}()"
+                )));
+            };
+            if option.operator != "option" || seen.contains(event) {
+                return Err(QueryError(format!(
+                    "Only one option() per merge event may follow {step}()"
+                )));
+            }
+            seen.push(*event);
+            for (key, value) in merge_entries(argument, step)? {
+                let key = match (key, value) {
+                    (Value::String(key), _) => key,
+                    (Value::Token(Token::Label), Value::String(value))
+                        if *event == Merge::OnCreate =>
+                    {
+                        let value = write_identifier(value)?;
+                        if label.as_ref().is_some_and(|label| *label != value) {
+                            return Err(QueryError(format!(
+                                "{step}() onCreate cannot override T.label from the merge map"
+                            )));
+                        }
+                        if label.is_none() {
+                            created_label = Some(value);
+                        }
+                        continue;
+                    }
+                    _ => {
+                        return Err(QueryError(format!(
+                            "{step}() option maps support property keys, and T.label for onCreate"
+                        )))
+                    }
+                };
+                let value = merge_scalar(value, step)?;
+                let overrides =
+                    |(other, existing): &(String, Scalar)| *other == key && *existing != value;
+                if *event == Merge::OnCreate && matched.iter().any(overrides) {
+                    return Err(QueryError(format!(
+                        "{step}() onCreate cannot override '{key}' from the merge map"
+                    )));
+                }
+                let assignment = format!(
+                    "result.{} = {}",
+                    write_identifier(&key)?,
+                    self.parameter(value)
+                );
+                match event {
+                    Merge::OnCreate => on_create.push(assignment),
+                    Merge::OnMatch => on_match.push(assignment),
+                }
+            }
+        }
+        if let Some(label) = created_label {
+            on_create.insert(0, format!("result:{label}"));
+        }
+        for (event, assignments) in [("CREATE", on_create), ("MATCH", on_match)] {
+            if !assignments.is_empty() {
+                query.push_str(&format!(" ON {event} SET {}", assignments.join(", ")));
+            }
+        }
+
+        let (kind, columns) = if edge {
+            (ResultKind::Edge, EDGE_COLUMNS)
+        } else {
+            (ResultKind::Vertex, VERTEX_COLUMNS)
+        };
+        if !self.count {
+            query.push_str(&format!(" RETURN {columns}"));
+        }
         Ok(self.finish(query, kind, true))
     }
 
@@ -1285,9 +1457,14 @@ pub fn compile_with_result_limit(
     };
     let mut compiler = Compiler::new();
     compiler.max_results = max_results;
-    // Counting evaluates a read without transferring the values it discards.
+    // Evaluate without transferring discarded rows: reads return a count, writes nothing.
     compiler.count = discard;
     let mut compiled = if steps
+        .iter()
+        .any(|step| matches!(step.operator.as_str(), "mergeV" | "mergeE"))
+    {
+        compiler.compile_merge(steps)?
+    } else if steps
         .iter()
         .any(|step| matches!(step.operator.as_str(), "addV" | "addE" | "property"))
     {
@@ -1299,6 +1476,54 @@ pub fn compile_with_result_limit(
         compiled.kind = ResultKind::Empty;
     }
     Ok(compiled)
+}
+
+/// The entries of a merge map; null means an empty map, as in Gremlin's option().
+fn merge_entries<'a>(
+    argument: &'a Value,
+    step: &str,
+) -> Result<Vec<(Value, &'a Value)>, QueryError> {
+    let entries = match argument {
+        Value::Null => Vec::new(),
+        Value::Map(entries) => entries
+            .iter()
+            .map(|(key, value)| (Value::String(key.clone()), value))
+            .collect(),
+        Value::Entries(entries) => entries
+            .iter()
+            .map(|(key, value)| (key.clone(), value))
+            .collect(),
+        _ => {
+            return Err(QueryError(format!(
+                "{step}() supports only literal maps, not traversals"
+            )))
+        }
+    };
+    if entries.len() > MAX_ARGUMENTS {
+        return Err(QueryError(format!(
+            "{step}() maps accept at most {MAX_ARGUMENTS} entries"
+        )));
+    }
+    Ok(entries)
+}
+
+fn merge_scalar(value: &Value, step: &str) -> Result<Scalar, QueryError> {
+    scalar(value)
+        .ok_or_else(|| QueryError(format!("{step}() property values must be non-null scalars")))
+}
+
+/// Gremlin allows a cardinality on a new edge, but not when updating an existing one.
+fn reject_edge_cardinality(property: &Instruction) -> Result<(), QueryError> {
+    if matches!(property.args.first(), Some(Value::SingleCardinality)) {
+        return Err(QueryError(
+            "property() on an existing edge does not accept a cardinality".into(),
+        ));
+    }
+    Ok(())
+}
+
+fn non_negative_id(value: &Value) -> Option<Scalar> {
+    window_bound(value).and_then(|_| integer_id(value))
 }
 
 fn write_id(instruction: &Instruction) -> Result<Scalar, QueryError> {
@@ -1743,6 +1968,147 @@ mod tests {
     }
 
     #[test]
+    fn compiles_merges_to_one_atomic_query() {
+        let label = |name: &str| (Value::Token(Token::Label), string(name));
+        let pair = |key: &str, value: Value| (string(key), value);
+        let option = |event: Merge, map: Value| step("option", vec![Value::Merge(event), map]);
+        let map = |entries: &[(&str, Value)]| {
+            Value::Map(
+                entries
+                    .iter()
+                    .map(|(key, value)| ((*key).to_owned(), value.clone()))
+                    .collect(),
+            )
+        };
+
+        let vertex = compile(&request(vec![
+            step(
+                "mergeV",
+                vec![Value::Entries(vec![
+                    label("Person"),
+                    pair("name", string("a\"b")),
+                ])],
+            ),
+            option(Merge::OnCreate, map(&[("created", Value::Int(1))])),
+            option(Merge::OnMatch, map(&[("seen", Value::Boolean(true))])),
+        ]))
+        .unwrap();
+        assert!(vertex.is_write);
+        assert_eq!(vertex.kind, ResultKind::Vertex);
+        assert_eq!(
+            vertex.text,
+            format!("CYPHER p0=\"a\\\"b\" p1=1 p2=true MERGE (result:`Person` {{`name`: $p0}}) ON CREATE SET result.`created` = $p1 ON MATCH SET result.`seen` = $p2 RETURN {VERTEX_COLUMNS}")
+        );
+
+        let ends = |out: Value| {
+            vec![
+                label("KNOWS"),
+                (Value::Direction(Direction::Out), out),
+                (Value::Direction(Direction::In), Value::Long(2)),
+            ]
+        };
+        let edge = compile(&request(vec![
+            step("mergeE", vec![Value::Entries(ends(Value::Int(1)))]),
+            option(Merge::OnCreate, Value::Null),
+        ]))
+        .unwrap();
+        assert_eq!(
+            edge.text,
+            format!("CYPHER p0=1 p1=2 MATCH (out_vertex), (in_vertex) WHERE id(out_vertex) = $p0 AND id(in_vertex) = $p1 MERGE (out_vertex)-[result:`KNOWS`]->(in_vertex) RETURN {EDGE_COLUMNS}")
+        );
+
+        let person = || {
+            step(
+                "mergeV",
+                vec![Value::Entries(vec![label("P"), pair("k", Value::Int(1))])],
+            )
+        };
+        for steps in [
+            vec![step("mergeV", vec![])],
+            vec![step(
+                "mergeV",
+                vec![Value::Entries(vec![label("bad label")])],
+            )],
+            vec![step(
+                "mergeV",
+                vec![Value::Entries(vec![label("P"), pair("k", Value::Null)])],
+            )],
+            vec![step(
+                "mergeV",
+                vec![Value::Entries(vec![
+                    label("P"),
+                    (Value::Token(Token::Id), Value::Int(1)),
+                ])],
+            )],
+            vec![step("mergeV", vec![Value::Entries(ends(Value::Int(1)))])],
+            vec![step("mergeE", vec![Value::Entries(vec![label("K")])])],
+            vec![step("mergeE", vec![Value::Entries(ends(string("1")))])],
+            vec![step("mergeE", vec![Value::Entries(ends(Value::Int(-1)))])],
+            vec![step("V", vec![]), person()],
+            vec![person(), step("values", vec![string("k")])],
+            vec![person(), step("property", vec![string("k"), Value::Int(2)])],
+            vec![
+                person(),
+                option(Merge::OnCreate, map(&[("k", Value::Int(2))])),
+            ],
+            vec![
+                person(),
+                option(Merge::OnMatch, Value::Entries(vec![label("Q")])),
+            ],
+            vec![
+                person(),
+                option(Merge::OnMatch, Value::Null),
+                option(Merge::OnMatch, Value::Null),
+            ],
+        ] {
+            assert!(compile(&request(steps.clone())).is_err(), "{steps:?}");
+        }
+
+        for (argument, option_map, expected) in [
+            (
+                map(&[("k", Value::Int(1))]),
+                Value::Null,
+                "MERGE (result {`k`: $p0}) ON CREATE SET result:`vertex` RETURN",
+            ),
+            (
+                Value::Null,
+                Value::Entries(vec![label("P"), pair("k", Value::Int(1))]),
+                "MERGE (result) ON CREATE SET result:`P`, result.`k` = $p0 RETURN",
+            ),
+        ] {
+            let unlabeled = compile(&request(vec![
+                step("mergeV", vec![argument]),
+                option(Merge::OnCreate, option_map),
+            ]))
+            .unwrap();
+            assert!(unlabeled.text.contains(expected), "{}", unlabeled.text);
+        }
+        let relabeled = vec![
+            person(),
+            option(Merge::OnCreate, Value::Entries(vec![label("Q")])),
+        ];
+        assert!(compile(&request(relabeled)).is_err());
+
+        let single = compile(&request(vec![
+            step("addV", vec![string("P")]),
+            step(
+                "property",
+                vec![Value::SingleCardinality, string("k"), Value::Int(1)],
+            ),
+        ]))
+        .unwrap();
+        assert!(single.text.contains("SET result.`k` = $p0"));
+        let edge_update = |args| {
+            compile(&request(vec![
+                step("E", vec![Value::Int(1)]),
+                step("property", args),
+            ]))
+        };
+        assert!(edge_update(vec![string("k"), Value::Int(1)]).is_ok());
+        assert!(edge_update(vec![Value::SingleCardinality, string("k"), Value::Int(1)]).is_err());
+    }
+
+    #[test]
     fn trailing_discard_runs_the_traversal_without_results() {
         let discarded = compile(&request(vec![
             step("V", vec![]),
@@ -1760,12 +2126,18 @@ mod tests {
             (vec![step("V", vec![]), step("count", vec![])], false),
             (vec![step("V", vec![]), step("drop", vec![])], true),
             (vec![step("addV", vec![string("Person")])], true),
+            (vec![step("mergeV", vec![Value::Null])], true),
         ] {
             let plain = compile(&request(steps.clone())).unwrap();
             let mut iterated = steps;
             iterated.push(step("discard", vec![]));
             let discarded = compile(&request(iterated)).unwrap();
-            assert_eq!(discarded.text, plain.text);
+            if is_write {
+                assert!(!discarded.text.contains("RETURN"));
+                assert!(plain.text.starts_with(&discarded.text));
+            } else {
+                assert_eq!(discarded.text, plain.text);
+            }
             assert_eq!(discarded.is_write, is_write);
             assert_eq!(discarded.kind, ResultKind::Empty);
         }
