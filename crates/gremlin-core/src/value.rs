@@ -1,9 +1,21 @@
-use std::collections::BTreeMap;
-
 #[derive(Clone, Debug, PartialEq)]
 pub struct Vertex {
     pub id: i64,
     pub label: String,
+}
+
+/// Gremlin `T` tokens used as `elementMap()` keys.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Token {
+    Id,
+    Label,
+}
+
+/// Gremlin `Direction` values used as edge `elementMap()` keys.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Direction {
+    In,
+    Out,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -16,7 +28,11 @@ pub enum GraphValue {
     Double(f64),
     String(String),
     List(Vec<GraphValue>),
-    Map(BTreeMap<String, GraphValue>),
+    /// Ordered map; keys may be strings, tokens, or directions. Producers must supply unique
+    /// keys, because drivers materialize results as native maps.
+    Map(Vec<(GraphValue, GraphValue)>),
+    Token(Token),
+    Direction(Direction),
     Vertex(Vertex),
     Edge {
         id: i64,

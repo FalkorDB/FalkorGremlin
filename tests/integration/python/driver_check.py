@@ -2,6 +2,7 @@ import os
 
 from gremlin_python.driver.driver_remote_connection import DriverRemoteConnection
 from gremlin_python.process.anonymous_traversal import traversal
+from gremlin_python.process.traversal import Direction, P, T, TextP
 from gremlin_python.driver.protocol import GremlinServerError
 
 remote = DriverRemoteConnection(
@@ -28,6 +29,23 @@ try:
     samples = g.V().has("name", "Alice").values("samples").next()
     assert samples == [1, score] and type(samples[1]) is float
     assert g.V().has("wide", float(2**63)).count().next() == 1
+    alice_id = g.V().has("name", "Alice").id_().next()
+    assert g.V().hasId(P.within([alice_id])).values("name").toList() == ["Alice"]
+    assert sorted(g.V().has("name", P.without(["Alice"])).values("name").toList()) == ["Bob", "Carol"]
+    assert g.V().has("name", TextP.startingWith("Ca")).values("name").toList() == ["Carol"]
+    assert sorted(g.V().has("name", "Carol").both("LIKES").values("name").toList()) == ["Alice", "Carol", "Carol"]
+    assert sorted(g.V().values("name", "age").toList(), key=str) == [37, "Alice", "Bob", "Carol"]
+    value_map = g.V().has("name", "Alice").valueMap("score", "samples", "missing").next()
+    assert value_map == {"score": [score], "samples": [[1, score]]}, value_map
+    assert type(value_map["samples"][0][0]) is int and type(value_map["score"][0]) is float
+    element = g.V().has("name", "Bob").elementMap().next()
+    assert element == {T.id: element[T.id], T.label: "Person", "name": "Bob", "age": 37}, element
+    assert type(element[T.id]) is int
+    edge_map = g.V().has("name", "Alice").outE("LIKES").elementMap().next()
+    assert edge_map[T.label] == "LIKES" and edge_map["weight"] == 0.5 and edge_map["since"] == 2020
+    assert edge_map[Direction.OUT] == {T.id: alice_id, T.label: "Person"}, edge_map
+    assert edge_map[Direction.IN][T.label] == "Person", edge_map
+    assert g.E().has("weight", 0.5).valueMap().next() == {"weight": 0.5, "since": 2020}
     try:
         g.add_v("DisabledWrite").next()
     except GremlinServerError as error:
