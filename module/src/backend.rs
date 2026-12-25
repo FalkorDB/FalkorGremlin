@@ -99,6 +99,10 @@ fn parse_query_response(
     compiled: &CompiledQuery,
 ) -> Result<Vec<GraphValue>, String> {
     let mut outer = match response {
+        // Without RETURN the reply holds only statistics; otherwise the rows are discarded.
+        RedisValue::Array(values) if compiled.kind == ResultKind::Empty && !values.is_empty() => {
+            return Ok(Vec::new());
+        }
         RedisValue::Array(values) if values.len() >= 2 => values,
         other => {
             return Err(format!(
@@ -595,6 +599,27 @@ mod tests {
         }
     }
     use std::io::Cursor;
+
+    #[test]
+    fn empty_results_accept_statistics_only_and_discarded_rows() {
+        let mut compiled = CompiledQuery {
+            text: String::new(),
+            kind: ResultKind::Empty,
+            max_results: 1,
+            is_write: true,
+        };
+        let statistics = || RedisValue::Array(vec![text("Nodes deleted: 1")]);
+        let rows = RedisValue::Array(vec![RedisValue::Int(1); 3]);
+        let table = RedisValue::Array(vec![RedisValue::Array(vec![]), rows, statistics()]);
+        for reply in [RedisValue::Array(vec![statistics()]), table] {
+            assert_eq!(parse_query_response(reply, &compiled).unwrap(), vec![]);
+        }
+        for reply in [RedisValue::Array(vec![]), RedisValue::Nil] {
+            assert!(parse_query_response(reply, &compiled).is_err());
+        }
+        compiled.kind = ResultKind::Scalar;
+        assert!(parse_query_response(RedisValue::Array(vec![statistics()]), &compiled).is_err());
+    }
 
     fn tagged(tag: i64, value: RedisValue) -> RedisValue {
         RedisValue::Array(vec![RedisValue::Int(tag), value])

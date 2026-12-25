@@ -29,6 +29,8 @@ pub enum ResultKind {
     ElementMap {
         edge: bool,
     },
+    /// The traversal yields no results, whatever rows the query returns.
+    Empty,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -100,6 +102,7 @@ struct Compiler {
     /// An order() or range step has fixed the traverser sequence.
     sequenced: bool,
     count: bool,
+    drop: bool,
     terminal: bool,
     drop_null: bool,
     max_results: usize,
@@ -127,6 +130,7 @@ impl Compiler {
             order_keys: Vec::new(),
             sequenced: false,
             count: false,
+            drop: false,
             terminal: false,
             drop_null: false,
             max_results: 10_000,
@@ -281,15 +285,15 @@ impl Compiler {
         while let Some(instruction) = remaining.next() {
             if self.terminal {
                 return Err(QueryError(format!(
-                    "Traversal step '{}' cannot follow count()",
+                    "Traversal step '{}' cannot follow count() or drop()",
                     instruction.operator
                 )));
             }
             let operator = instruction.operator.as_str();
             let window_step = matches!(operator, "limit" | "range" | "skip");
-            if self.dedup && !window_step && !matches!(operator, "order" | "count") {
+            if self.dedup && !window_step && !matches!(operator, "order" | "count" | "drop") {
                 return Err(QueryError(
-                    "dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), or count()"
+                    "dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), or drop()"
                         .into(),
                 ));
             }
@@ -323,6 +327,7 @@ impl Compiler {
                 "range" => self.range(instruction)?,
                 "skip" => self.skip(instruction)?,
                 "count" => self.count(instruction)?,
+                "drop" => self.drop(instruction)?,
                 unsupported => {
                     return Err(QueryError(format!(
                         "Unsupported traversal step '{unsupported}'"
@@ -358,6 +363,10 @@ impl Compiler {
             query.push_str(" WHERE result IS NOT NULL");
         }
         query.push_str(&self.tail);
+        if self.drop {
+            query.push_str(" DELETE result");
+            return Ok(self.finish(query, ResultKind::Empty, true));
+        }
         if self.count {
             if let Some(window) = self.window {
                 let window = self.window_clause(window);
@@ -381,7 +390,7 @@ impl Compiler {
                 ResultKind::Property
                 | ResultKind::ValueMap { .. }
                 | ResultKind::ElementMap { .. } => "result, toJSON(result)",
-                ResultKind::Scalar => "result",
+                ResultKind::Scalar | ResultKind::Empty => "result",
             };
             query.push_str(&format!(" RETURN {projection}{window}"));
         }
@@ -1179,6 +1188,16 @@ impl Compiler {
         Ok(())
     }
 
+    fn drop(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+        self.require_element("drop()")?;
+        if !instruction.args.is_empty() {
+            return Err(QueryError("drop() does not accept arguments".into()));
+        }
+        self.drop = true;
+        self.terminal = true;
+        Ok(())
+    }
+
     fn count(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
         self.value()?;
         if !instruction.args.is_empty() {
@@ -1244,16 +1263,30 @@ pub fn compile_with_result_limit(
     if steps.len() > 32 {
         return Err(QueryError("Traversals are limited to 32 steps".into()));
     }
+    // Drivers end iterate() with discard(), which runs the traversal and returns nothing.
+    let (steps, discard) = match steps.split_last() {
+        Some((last, rest)) if last.operator == "discard" && !rest.is_empty() => {
+            if !last.args.is_empty() {
+                return Err(QueryError("discard() does not accept arguments".into()));
+            }
+            (rest, true)
+        }
+        _ => (steps.as_slice(), false),
+    };
     let mut compiler = Compiler::new();
     compiler.max_results = max_results;
-    if steps
+    let mut compiled = if steps
         .iter()
         .any(|step| matches!(step.operator.as_str(), "addV" | "addE" | "property"))
     {
-        compiler.compile_write(steps)
+        compiler.compile_write(steps)?
     } else {
-        compiler.compile(steps)
+        compiler.compile(steps)?
+    };
+    if discard {
+        compiled.kind = ResultKind::Empty;
     }
+    Ok(compiled)
 }
 
 fn write_id(instruction: &Instruction) -> Result<Scalar, QueryError> {
@@ -1659,6 +1692,79 @@ mod tests {
     }
 
     #[test]
+    fn trailing_discard_runs_the_traversal_without_results() {
+        for (steps, is_write) in [
+            (vec![step("V", vec![])], false),
+            (vec![step("V", vec![]), step("count", vec![])], false),
+            (vec![step("V", vec![]), step("drop", vec![])], true),
+            (vec![step("addV", vec![string("Person")])], true),
+        ] {
+            let plain = compile(&request(steps.clone())).unwrap();
+            let mut iterated = steps;
+            iterated.push(step("discard", vec![]));
+            let discarded = compile(&request(iterated)).unwrap();
+            assert_eq!(discarded.text, plain.text);
+            assert_eq!(discarded.is_write, is_write);
+            assert_eq!(discarded.kind, ResultKind::Empty);
+        }
+        for steps in [
+            vec![step("discard", vec![])],
+            vec![step("V", vec![]), step("discard", vec![Value::Int(1)])],
+            vec![
+                step("V", vec![]),
+                step("discard", vec![]),
+                step("count", vec![]),
+            ],
+        ] {
+            assert!(compile(&request(steps)).is_err());
+        }
+    }
+
+    #[test]
+    fn drop_is_a_write_over_the_selected_elements() {
+        let vertices = compile(&request(vec![
+            step("V", vec![]),
+            step("has", vec![string("name"), string("x")]),
+            step("limit", vec![Value::Int(2)]),
+            step("drop", vec![]),
+        ]))
+        .unwrap();
+        assert!(vertices.is_write);
+        assert_eq!(vertices.kind, ResultKind::Empty);
+        assert_eq!(
+            vertices.text,
+            "CYPHER p0=\"x\" p1=2 MATCH (v0) WHERE v0.`name` = $p0 WITH v0 LIMIT $p1 WITH v0 WITH v0 AS result DELETE result"
+        );
+
+        let edges = compile(&request(vec![
+            step("V", vec![Value::Long(1)]),
+            step("outE", vec![]),
+            step("dedup", vec![]),
+            step("drop", vec![]),
+        ]))
+        .unwrap();
+        assert!(edges.is_write);
+        assert!(edges
+            .text
+            .ends_with("WITH DISTINCT result, in_vertex, out_vertex DELETE result"));
+
+        for steps in [
+            vec![step("values", vec![string("name")]), step("drop", vec![])],
+            vec![step("count", vec![]), step("drop", vec![])],
+            vec![step("drop", vec![Value::Int(1)])],
+            vec![step("drop", vec![]), step("count", vec![])],
+            vec![
+                step("property", vec![string("a"), Value::Int(1)]),
+                step("drop", vec![]),
+            ],
+        ] {
+            let mut traversal = vec![step("V", vec![Value::Long(1)])];
+            traversal.extend(steps);
+            assert!(compile(&request(traversal)).is_err());
+        }
+    }
+
+    #[test]
     fn write_queries_bind_explicit_ids_and_property_values() {
         let query = compile(&request(vec![
             step("V", vec![Value::Long(17)]),
@@ -1712,10 +1818,10 @@ mod tests {
 
     #[test]
     fn rejects_mutations_strategies_predicates_and_bad_steps() {
-        let unsupported = request(vec![step("V", vec![]), step("drop", vec![])]);
+        let unsupported = request(vec![step("V", vec![]), step("fold", vec![])]);
         assert_eq!(
             compile(&unsupported).unwrap_err().0,
-            "Unsupported traversal step 'drop'"
+            "Unsupported traversal step 'fold'"
         );
 
         let predicate = request(vec![

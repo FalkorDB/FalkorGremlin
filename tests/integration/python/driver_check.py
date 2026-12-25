@@ -52,6 +52,13 @@ try:
         assert error.status_code == 498 and "writes are disabled" in str(error), error
     else:
         raise AssertionError("Gremlin writes must be opt-in")
+    try:
+        g.V().drop().iterate()
+    except GremlinServerError as error:
+        assert error.status_code == 498 and "writes are disabled" in str(error), error
+    else:
+        raise AssertionError("drop() must be opt-in")
+    g.V().iterate()
     assert g.V().count().next() == 3
     print("Python Gremlin 3.8.1 checks passed")
 finally:
