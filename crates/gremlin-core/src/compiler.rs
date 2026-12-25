@@ -97,6 +97,8 @@ struct Compiler {
     tail: String,
     /// Sort keys of earlier order() steps, which break ties in later ones.
     order_keys: Vec<String>,
+    /// dedup() followed an order(), whose element keys are then out of scope.
+    dedup_dropped_keys: bool,
     /// An order() or range step has fixed the traverser sequence.
     sequenced: bool,
     count: bool,
@@ -125,6 +127,7 @@ impl Compiler {
             window: None,
             tail: String::new(),
             order_keys: Vec::new(),
+            dedup_dropped_keys: false,
             sequenced: false,
             count: false,
             terminal: false,
@@ -929,6 +932,7 @@ impl Compiler {
             return Err(QueryError("dedup() does not accept arguments".into()));
         }
         self.dedup = true;
+        self.dedup_dropped_keys = !self.order_keys.is_empty();
         let columns = self.result_columns();
         self.tail.push_str(&format!(" WITH DISTINCT {columns}"));
         Ok(())
@@ -1001,7 +1005,7 @@ impl Compiler {
                 "order() cannot follow valueMap() or elementMap()".into(),
             ));
         }
-        if self.dedup && !self.order_keys.is_empty() {
+        if self.dedup_dropped_keys && self.kind != Element::Value {
             return Err(QueryError(
                 "order() cannot follow an earlier order() and dedup()".into(),
             ));
@@ -1023,13 +1027,16 @@ impl Compiler {
             // Element sort keys are out of scope after a projection, and equal values are ties.
             self.order_keys.clear();
         }
-        // order() is stable, so earlier keys break ties.
+        // order() is stable, so earlier keys, including their id tie-breakers, break ties.
         keys.append(&mut self.order_keys);
-        self.order_keys.clone_from(&keys);
         if self.kind != Element::Value {
             // FalkorDB's sort is not stable; the id makes pagination deterministic.
-            keys.push(format!("id({variable})"));
+            let id = format!("id({variable})");
+            if !keys.contains(&id) {
+                keys.push(id);
+            }
         }
+        self.order_keys.clone_from(&keys);
         // Gremlin drops traversers for which a by() modulator produces nothing.
         if !required.is_empty() {
             if self.in_tail() {
@@ -1500,6 +1507,45 @@ mod tests {
         assert!(stable
             .text
             .contains("ORDER BY id(v0) DESC, coalesce(head(labels(v0)), ''), id(v0) "));
+
+        // The earlier tie-breaker survives a move to another element.
+        let label = || step("by", vec![Value::Token(Token::Label)]);
+        let moved = compile(&request(vec![
+            step("E", vec![]),
+            step("order", vec![]),
+            label(),
+            step("inV", vec![]),
+            step("order", vec![]),
+            label(),
+        ]))
+        .unwrap();
+        assert!(
+            moved
+                .text
+                .contains("ORDER BY coalesce(head(labels(v2)), ''), type(e1), id(e1), id(v2) "),
+            "{}",
+            moved.text
+        );
+
+        let deduplicated = compile(&request(vec![
+            step("V", vec![]),
+            step("dedup", vec![]),
+            step("order", vec![]),
+            step(
+                "by",
+                vec![Value::Token(Token::Id), Value::Order(Order::Desc)],
+            ),
+            step("order", vec![]),
+            label(),
+        ]))
+        .unwrap();
+        assert!(
+            deduplicated.text.contains(
+                "ORDER BY coalesce(head(labels(result)), ''), id(result) DESC, id(result) RETURN"
+            ),
+            "{}",
+            deduplicated.text
+        );
     }
 
     #[test]
