@@ -11,7 +11,7 @@ use std::time::Duration;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{watch, Semaphore};
 use tokio::task::JoinSet;
-use tokio::time::timeout;
+use tokio::time::{timeout, timeout_at, Instant};
 use tokio_tungstenite::tungstenite::handshake::server::Request as WsRequest;
 use tokio_tungstenite::tungstenite::protocol::{Message, WebSocketConfig};
 use tokio_tungstenite::WebSocketStream;
@@ -22,6 +22,7 @@ const MAX_RESULTS: usize = 100_000;
 const MAX_CONNECTIONS: usize = 1024;
 const MIN_TIMEOUT_MS: u64 = 10;
 const MAX_TIMEOUT_MS: u64 = 60_000;
+const MAX_IDLE_TIMEOUT_S: usize = 86_400;
 
 #[derive(Clone, Debug)]
 pub struct Config {
@@ -31,6 +32,7 @@ pub struct Config {
     pub max_connections: usize,
     pub max_results: usize,
     pub query_timeout_ms: u64,
+    pub idle_timeout_s: u64,
     pub allow_writes: bool,
     pub allow_drop_all: bool,
 }
@@ -63,6 +65,7 @@ impl Config {
         let mut max_connections = 64;
         let mut max_results = 10_000;
         let mut query_timeout_ms = 5_000;
+        let mut idle_timeout_s = 3_600;
         let mut allow_writes = false;
         let mut allow_drop_all = false;
 
@@ -87,6 +90,9 @@ impl Config {
                         parse_bounded(key, value, MIN_TIMEOUT_MS as usize, MAX_TIMEOUT_MS as usize)?
                             as u64
                 }
+                "idle-timeout-s" => {
+                    idle_timeout_s = parse_bounded(key, value, 1, MAX_IDLE_TIMEOUT_S)? as u64
+                }
                 "allow-writes" => {
                     allow_writes = value
                         .parse()
@@ -108,6 +114,7 @@ impl Config {
             max_connections,
             max_results,
             query_timeout_ms,
+            idle_timeout_s,
             allow_writes,
             allow_drop_all,
         })
@@ -178,17 +185,30 @@ pub async fn serve(listener: TcpListener, config: Config, shutdown: watch::Recei
 /// that a driver pipelines on a new connection.
 const MAX_UNAUTHENTICATED_DECODE_ERRORS: usize = 8;
 
+/// Requests held while a connection authenticates.
+const MAX_PENDING_REQUESTS: usize = 64;
+/// Total time to authenticate, which pings and other messages do not extend.
+const AUTHENTICATION_TIMEOUT: Duration = Duration::from_secs(10);
+
 async fn serve_connection(stream: TcpStream, config: Config) {
     let mut socket = match timeout(Duration::from_secs(3), accept_websocket(stream)).await {
         Ok(Ok(socket)) => socket,
         _ => return,
     };
-    let mut pending: Option<Request> = None;
+    let mut pending: Vec<Request> = Vec::new();
+    let mut pending_bytes = 0;
+    let deadline = Instant::now() + AUTHENTICATION_TIMEOUT;
     let mut backend: Option<backend::BackendConnection> = None;
     let mut decode_errors = 0;
 
     loop {
-        let message = match timeout(Duration::from_secs(30), socket.next()).await {
+        let received = if backend.is_some() {
+            // Pooled driver connections stay idle between requests.
+            timeout(Duration::from_secs(config.idle_timeout_s), socket.next()).await
+        } else {
+            timeout_at(deadline, socket.next()).await
+        };
+        let message = match received {
             Ok(Some(Ok(message))) => message,
             _ => return,
         };
@@ -221,15 +241,15 @@ async fn serve_connection(stream: TcpStream, config: Config) {
                         return;
                     }
                 } else if request.op == "authentication" {
-                    if pending.is_none() {
+                    // The challenge names the first request, so its failure does too.
+                    let Some(challenged) = pending.first().map(|request| request.id) else {
                         let _ = send_response(
                             &mut socket,
                             encode_error(request.id, 401, "Authentication is required"),
                         )
                         .await;
                         return;
-                    }
-                    let original_id = pending.as_ref().expect("pending request exists").id;
+                    };
                     let auth_result = timeout(
                         Duration::from_secs(5),
                         authenticate_connection(&request, &mut backend, &config),
@@ -240,37 +260,47 @@ async fn serve_connection(stream: TcpStream, config: Config) {
                         Err(_) => Err("Valkey authentication timed out".into()),
                     };
                     if let Err(message) = auth_result {
-                        let _ =
-                            send_response(&mut socket, encode_error(original_id, 401, &message))
-                                .await;
+                        let _ = send_response(&mut socket, encode_error(challenged, 401, &message))
+                            .await;
                         return;
                     }
-                    if let Some(original) = pending.take() {
+                    pending_bytes = 0;
+                    for request in std::mem::take(&mut pending) {
                         let response = execute_request(
                             backend.as_mut().expect("authenticated connection exists"),
                             &config,
-                            original,
+                            request,
                         )
                         .await;
                         if send_response(&mut socket, response).await.is_err() {
                             return;
                         }
                     }
-                } else if pending.is_none() {
-                    pending = Some(request.clone());
-                    if send_response(&mut socket, encode_authenticate(request.id))
-                        .await
-                        .is_err()
+                } else {
+                    // Drivers send several requests at once on a new connection. Only the first is
+                    // challenged; the others wait for the same authentication.
+                    pending_bytes += bytes.len();
+                    if pending.len() >= MAX_PENDING_REQUESTS || pending_bytes > MAX_REQUEST_BYTES {
+                        let _ = send_response(
+                            &mut socket,
+                            encode_error(
+                                request.id,
+                                401,
+                                "Too many requests before authentication",
+                            ),
+                        )
+                        .await;
+                        return;
+                    }
+                    let id = request.id;
+                    pending.push(request);
+                    if pending.len() == 1
+                        && send_response(&mut socket, encode_authenticate(id))
+                            .await
+                            .is_err()
                     {
                         return;
                     }
-                } else {
-                    let _ = send_response(
-                        &mut socket,
-                        encode_error(request.id, 401, "Authentication is required"),
-                    )
-                    .await;
-                    return;
                 }
             }
             Message::Binary(_) => {
@@ -440,6 +470,18 @@ mod tests {
             .iter()
             .map(|(key, value)| ((*key).into(), (*value).into()))
             .collect()
+    }
+
+    #[test]
+    fn idle_timeout_is_bounded() {
+        let parse = |value: &str| {
+            Config::parse_pairs(&[
+                ("graph".to_owned(), "g".to_owned()),
+                ("idle-timeout-s".to_owned(), value.to_owned()),
+            ])
+        };
+        assert_eq!(parse("60").unwrap().idle_timeout_s, 60);
+        assert!(parse("0").is_err() && parse("86401").is_err());
     }
 
     #[test]

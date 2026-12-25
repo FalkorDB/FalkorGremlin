@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.TreeSet;
 import java.util.function.Function;
 import org.apache.commons.configuration2.BaseConfiguration;
@@ -46,6 +47,7 @@ public final class DriverCheck {
             checkProjections();
             checkOrderAndRange();
             checkPathsAndBranches();
+            checkConcurrentFirstRequests();
         } finally {
             cluster.close();
             if (graph != null) {
@@ -243,6 +245,28 @@ public final class DriverCheck {
         sameSequence("edge range then inV", g -> g.V().outE().order().by(T.id).range(1, 4).inV().values("name"));
         rejected("shuffle", g -> g.V().order().by(Order.shuffle));
         rejected("traversal after order", g -> g.V().order().by("name").out());
+    }
+
+    /** The driver sends requests on a new connection before its authentication completes. */
+    private static void checkConcurrentFirstRequests() {
+        for (int concurrent : new int[] {2, 4, 16, 64}) {
+            final Cluster fresh = Cluster.build("127.0.0.1")
+                    .port(Integer.parseInt(System.getenv().getOrDefault("FALKORGREMLIN_TEST_GREMLIN_PORT", "18182")))
+                    .credentials("default", "secret")
+                    .create();
+            try {
+                final GraphTraversalSource g = traversal().withRemote(DriverRemoteConnection.using(fresh));
+                final List<CompletableFuture<Long>> results = new ArrayList<>();
+                for (int i = 0; i < concurrent; i++) {
+                    results.add(g.V().count().promise(t -> t.next()));
+                }
+                for (CompletableFuture<Long> result : results) {
+                    equal(concurrent + " concurrent first requests", 3L, result.join());
+                }
+            } finally {
+                fresh.close();
+            }
+        }
     }
 
     /** Lets branches return different types, which the Java signatures of union() and choose() do not allow. */

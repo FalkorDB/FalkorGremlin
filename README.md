@@ -19,7 +19,7 @@ the remaining options shown below are defaults:
 
 ```text
 loadmodule /path/to/falkordb.so
-loadmodule /path/to/libfalkorgremlin_module.so graph social port 8182 valkey-port 6379 max-connections 64 max-results 10000 query-timeout-ms 5000 allow-writes false allow-drop-all false
+loadmodule /path/to/libfalkorgremlin_module.so graph social port 8182 valkey-port 6379 max-connections 64 max-results 10000 query-timeout-ms 5000 idle-timeout-s 3600 allow-writes false allow-drop-all false
 ```
 
 The listener is always bound to `127.0.0.1`; `port` changes only its TCP port.
@@ -41,13 +41,16 @@ Options are key/value pairs. Unknown options, invalid values, and an absent
 | `max-connections` | `64` | `1`–`1024` simultaneous WebSocket connections |
 | `max-results` | `10000` | `1`–`100000` results per traversal |
 | `query-timeout-ms` | `5000` | `10`–`60000` per-traversal timeout |
+| `idle-timeout-s` | `3600` | `1`–`86400` seconds without a message before an authenticated connection is closed. The Python driver does not reopen closed connections, so keep this above the longest idle time |
 | `allow-writes` | `false` | Set to `true` to enable the supported write traversals; caller ACLs still apply |
 | `allow-drop-all` | `false` | Set to `true` to let `g.V().drop()` and `g.E().drop()` delete every element; also needs `allow-writes` |
 
 Requests are limited to 1 MiB; larger WebSocket messages are closed without a
 GraphBinary error because their request ID is not decoded. Authentication
 credentials are limited to 4 KiB, and backend RESP replies are capped at 16 MiB
-before the response is materialized by the module. The listener bounds concurrent
+before the response is materialized by the module. A connection has 10 seconds to
+authenticate and may send up to 64 requests, 1 MiB in total, before that; they
+run once it has. The listener bounds concurrent
 connections, applies both a client-side timeout and FalkorDB query timeout,
 and stops its connections during module unload.
 

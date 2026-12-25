@@ -32,6 +32,21 @@ async def main():
                 assert response["status"]["code"] == 498, response
             closed = await asyncio.wait_for(socket.receive(), 5)
             assert closed.type in (WSMsgType.CLOSE, WSMsgType.CLOSED), closed
+        async with session.ws_connect(url, autoping=False) as socket:
+            # Pings must not extend the time a connection has to authenticate.
+            async def ping_until_closed():
+                pongs = 0
+                try:
+                    await socket.ping()
+                    while (await socket.receive()).type == WSMsgType.PONG:
+                        pongs += 1
+                        await asyncio.sleep(1)
+                        await socket.ping()
+                except ConnectionError:
+                    pass
+                return pongs
+
+            assert await asyncio.wait_for(ping_until_closed(), 15) > 1
         async with session.ws_connect(url) as socket:
             unload = await asyncio.create_subprocess_exec(
                 "redis-cli", "-e", "-p", os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"],
