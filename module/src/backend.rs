@@ -112,9 +112,15 @@ fn parse_query_response(
         }
     };
     let rows = outer.remove(1);
-    let RedisValue::Array(rows) = rows else {
+    let RedisValue::Array(mut rows) = rows else {
         return Err("FalkorDB returned an invalid result table".into());
     };
+    if compiled.has_end_marker && !rows.pop().is_some_and(|row| is_end_marker(&row)) {
+        return Err(
+            "FalkorDB truncated the result at its RESULTSET_SIZE; raise it above max-results or request fewer results"
+                .into(),
+        );
+    }
     // A write is already applied, so rejecting its rows would misreport it as failed.
     if !compiled.is_write && rows.len() > compiled.max_results {
         return Err(format!(
@@ -526,6 +532,11 @@ fn compact_string(value: &RedisValue) -> Result<String, String> {
     }
 }
 
+fn is_end_marker(row: &RedisValue) -> bool {
+    matches!(row, RedisValue::Array(columns) if !columns.is_empty()
+        && columns.iter().all(|column| matches!(compact(column), Ok((1, RedisValue::Nil)))))
+}
+
 fn parse_scalar(value: &RedisValue, exact: Option<&JsonValue>) -> Result<GraphValue, String> {
     match compact(value)? {
         (1, RedisValue::Nil) => Ok(GraphValue::Null),
@@ -661,6 +672,7 @@ mod tests {
                 max_results: 1,
                 is_write,
                 drops_all: false,
+                has_end_marker: false,
             };
             let error = query(&mut connection, "test", &compiled, 1000)
                 .await
@@ -687,6 +699,7 @@ mod tests {
             max_results: 1,
             is_write: true,
             drops_all: false,
+            has_end_marker: false,
         };
         let statistics = || RedisValue::Array(vec![text("Nodes deleted: 1")]);
         let rows = RedisValue::Array(vec![RedisValue::Int(1); 3]);
@@ -709,6 +722,7 @@ mod tests {
             max_results: 1,
             is_write: true,
             drops_all: false,
+            has_end_marker: false,
         };
         let row = || RedisValue::Array(vec![tagged(3, RedisValue::Int(1))]);
         let reply = || {
@@ -721,6 +735,36 @@ mod tests {
         assert_eq!(parse_query_response(reply(), &compiled).unwrap().len(), 2);
         compiled.is_write = false;
         assert!(parse_query_response(reply(), &compiled)
+            .unwrap_err()
+            .contains("result limit"));
+    }
+
+    #[test]
+    fn missing_end_marker_reports_truncation() {
+        let compiled = CompiledQuery {
+            text: String::new(),
+            kind: ResultKind::Scalar,
+            max_results: 2,
+            is_write: false,
+            drops_all: false,
+            has_end_marker: true,
+        };
+        let row = || RedisValue::Array(vec![tagged(3, RedisValue::Int(1))]);
+        let marker = || RedisValue::Array(vec![tagged(1, RedisValue::Nil)]);
+        let parse = |rows: Vec<RedisValue>| {
+            let reply = vec![
+                RedisValue::Array(vec![]),
+                RedisValue::Array(rows),
+                RedisValue::Array(vec![]),
+            ];
+            parse_query_response(RedisValue::Array(reply), &compiled)
+        };
+        assert_eq!(parse(vec![marker()]).unwrap(), vec![]);
+        assert_eq!(parse(vec![row(), row(), marker()]).unwrap().len(), 2);
+        for truncated in [vec![], vec![row()], vec![row(), row()]] {
+            assert!(parse(truncated).unwrap_err().contains("RESULTSET_SIZE"));
+        }
+        assert!(parse(vec![row(), row(), row(), marker()])
             .unwrap_err()
             .contains("result limit"));
     }
