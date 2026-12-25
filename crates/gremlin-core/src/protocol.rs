@@ -17,6 +17,7 @@ const TYPE_MAP: u8 = 0x0a;
 const TYPE_EDGE: u8 = 0x0d;
 const TYPE_VERTEX: u8 = 0x11;
 const TYPE_DIRECTION: u8 = 0x18;
+const TYPE_ORDER: u8 = 0x1a;
 const TYPE_P: u8 = 0x1e;
 const TYPE_T: u8 = 0x20;
 const TYPE_TEXT_P: u8 = 0x28;
@@ -46,6 +47,16 @@ pub enum Value {
         name: String,
         args: Vec<Value>,
     },
+    /// `T.id` or `T.label`.
+    Token(Token),
+    /// `Order.asc` or `Order.desc`.
+    Order(Order),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Order {
+    Asc,
+    Desc,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -418,7 +429,25 @@ impl<'a> Reader<'a> {
                     args,
                 })
             }
+            TYPE_T => match self.enum_name()?.as_str() {
+                "id" => Ok(Value::Token(Token::Id)),
+                "label" => Ok(Value::Token(Token::Label)),
+                name => Err(format!("Unsupported token 'T.{name}'")),
+            },
+            TYPE_ORDER => match self.enum_name()?.as_str() {
+                "asc" => Ok(Value::Order(Order::Asc)),
+                "desc" => Ok(Value::Order(Order::Desc)),
+                name => Err(format!("Unsupported comparator 'Order.{name}'")),
+            },
             unsupported => Err(format!("Unsupported GraphBinary type 0x{unsupported:02x}")),
+        }
+    }
+
+    /// Enum payloads are fully-qualified strings, including the type code and value flag.
+    fn enum_name(&mut self) -> Result<String, String> {
+        match self.value()? {
+            Value::String(name) => Ok(name),
+            _ => Err("GraphBinary enum name must be a string".into()),
         }
     }
 
@@ -605,6 +634,29 @@ mod tests {
             .value()
             .unwrap_err()
             .contains("size limit"));
+    }
+
+    #[test]
+    fn decodes_order_and_token_arguments() {
+        let decode = |type_code: u8, name: &str| {
+            let mut bytes = vec![type_code, 0];
+            string(name, &mut bytes, true);
+            let mut reader = Reader::new(&bytes);
+            let value = reader.value();
+            assert!(reader.is_empty());
+            value
+        };
+        assert_eq!(decode(TYPE_T, "id"), Ok(Value::Token(Token::Id)));
+        assert_eq!(decode(TYPE_T, "label"), Ok(Value::Token(Token::Label)));
+        assert_eq!(decode(TYPE_ORDER, "asc"), Ok(Value::Order(Order::Asc)));
+        assert_eq!(decode(TYPE_ORDER, "desc"), Ok(Value::Order(Order::Desc)));
+        assert!(decode(TYPE_T, "key").unwrap_err().contains("T.key"));
+        assert!(decode(TYPE_ORDER, "shuffle")
+            .unwrap_err()
+            .contains("Order.shuffle"));
+        assert!(Reader::new(&[TYPE_ORDER, 0, TYPE_INT, 0, 0, 0, 0, 1])
+            .value()
+            .is_err());
     }
 
     #[test]

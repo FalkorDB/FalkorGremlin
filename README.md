@@ -118,8 +118,11 @@ FalkorDB query. Read traversals always use `GRAPH.RO_QUERY`.
 | `values(keys...)` | One or more property keys; supports strings, signed integers, booleans, finite doubles, and lists of supported values. Absent/null properties are omitted |
 | `valueMap(keys...)` | Element traversers; all properties when no key is given. Vertex values are single-element lists; edge values are not |
 | `elementMap(keys...)` | Element traversers; includes `T.id` and `T.label`, plus `Direction.IN`/`Direction.OUT` vertex references for edges |
-| `dedup()` | May appear once after traversal/projection steps and before only `limit()` or `count()` |
-| `limit(n)` | One non-negative integer, at most `max-results`; final step or directly before `count()` |
+| `order()`, `order().by(...)` | Orders elements by ID, or values by themselves. `by()` takes a property key, `T.id`, or `T.label` on elements, each with an optional `Order.asc` (default) or `Order.desc`; `by(Order)` keeps the default key. See [ordering](#ordering-and-pagination) |
+| `dedup()` | May appear once after traversal/projection steps and before only `order()`, `range()`, `skip()`, `limit()`, or `count()` |
+| `range(low, high)` | Half-open window with `0 <= low <= high`; `high` of `-1` means no upper bound. `high - low` is at most `max-results` |
+| `skip(n)` | One non-negative integer; same as `range(n, -1)` |
+| `limit(n)` | One non-negative integer, at most `max-results`; same as `range(0, n)` |
 | `count()` | Terminal step; counts traversers, including duplicates unless preceded by `dedup()` |
 
 Supported predicates:
@@ -146,6 +149,25 @@ That includes values written as Java `Integer`, `Short`, or `Byte`. Results are
 numerically equal to TinkerGraph's, but a client that compares boxed types
 sees, for example, `29L` instead of `29`. FalkorDB does not record the original
 width, so FalkorGremlin does not narrow results.
+
+#### Ordering and pagination
+
+`order()`, `range()`, `skip()`, and `limit()` apply where they appear in the
+traversal, so `limit(2).has(...)` and `has(...).limit(2)` differ. Filters,
+`inV()`/`outV()`/`otherV()`, and projections may follow them; `out()`, `in()`,
+`both()`, and their edge forms may not. Pagination runs in FalkorDB before the
+`max-results` cap applies.
+
+- As in Gremlin, `order().by(key)` drops elements that do not have the property.
+- Values of different types sort as booleans, then numbers, then strings, then
+  anything else. `Order.desc` reverses that. Integers and doubles compare
+  numerically, and strings compare by code point.
+- Elements that tie on every key are returned in ascending ID order, so
+  consecutive pages of an unchanged graph neither overlap nor skip elements. A
+  later `order()` uses earlier ones to break ties.
+- `Order.shuffle`, traversals and lambdas in `by()`, `Scope.local`, and
+  `order()` after `valueMap()` or `elementMap()` are rejected with an error.
+  Without `order()`, the elements that a range selects are unspecified.
 
 Other predicates (`lt`, `gt`, `between`, `inside`, `outside`, `not*` and regex
 `TextP` variants, `P.and`/`P.or`/`P.not`), `has(label, key, value)`, `has(key)`,
