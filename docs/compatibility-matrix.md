@@ -204,7 +204,7 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | 132 | rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE) |
 | 126 | rejected: 498 Unsupported GraphBinary type 0x30 (GTYPE) |
 | 74 | rejected: 498 Unsupported traversal step 'repeat' |
-| 61 | rejected: 498 has() supports exactly a property key and a scalar value or predicate |
+| 62 | rejected: 498 has() supports exactly a property key and a scalar value or predicate |
 | 60 | rejected: 498 Unsupported traversal step 'fold' |
 | 48 | rejected: 498 Unsupported GraphBinary type 0x19 (OPERATOR) |
 | 42 | rejected: 498 Unsupported GraphBinary type 0x06 (CLASS) |
@@ -220,7 +220,6 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | 21 | rejected: 498 Unsupported GraphBinary type 0x24 (BYTE) |
 | 20 | rejected: 498 Unsupported traversal step 'aggregate' |
 | 20 | rejected: 498 mergeV() and mergeE() must start the traversal |
-| 14 | rejected: 498 V() in a write traversal requires exactly one non-negative integer graph ID |
 | 12 | rejected: 498 Unsupported GraphBinary type 0x88 (OFFSETDATETIME) |
 | 12 | rejected: 498 Unsupported traversal step 'shortestPath' |
 | 11 | rejected: 498 Unsupported merge option 'Merge.outV' |
@@ -228,6 +227,7 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | 11 | rejected: 498 Unsupported traversal step 'filter' |
 | 11 | rejected: 498 addV() requires one label |
 | 10 | rejected: 498 Unsupported traversal step 'tree' |
+| 10 | rejected: 498 V() in a write traversal requires exactly one non-negative integer graph ID |
 | 10 | rejected: 498 has() property keys must be strings |
 | 9 | dataset: initializer graph: multi-properties are not representable in FalkorDB |
 | 9 | rejected: 498 Unsupported predicate 'gt'; only eq, neq, within, and without are supported |

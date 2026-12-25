@@ -228,6 +228,7 @@ permission to run that command on the configured graph.
 | `g.E(id).property(key, value)` | Set or replace a property on one edge |
 | `g.mergeV(map)` | Match vertices by properties and optional `T.label`, or create one |
 | `g.mergeE(map)` | Match edges by `T.label`, `Direction.OUT`, `Direction.IN`, and properties, or create one |
+| `<element traversal>.property(key, value)` | Set or replace a property on every selected vertex or edge |
 | `<element traversal>.drop()` | Delete every selected vertex or edge; returns no results |
 
 `mergeV()` and `mergeE()` may be followed by `option(Merge.onCreate, map)` and
@@ -256,10 +257,13 @@ letter or underscore and contain only ASCII letters, digits, or underscores.
 Values must be strings, booleans, or finite numbers. IDs must be non-negative
 integers. `property()` accepts `Cardinality.single`, except when updating an existing edge; `list` and `set` are
 rejected because FalkorDB properties hold one value. These traversals return the affected vertex or edge, or no result if
-a required ID does not exist. Bulk creates and updates, property deletion,
+a required ID does not exist. Bulk creates, property deletion,
 and additional traversal steps after a write are unsupported.
 
-`max-results` does not apply to writes, because the change is already made when
+Updates need a filter, a traversal, or IDs:
+`property()` directly after `V()` or `E()` is rejected, because it would change
+the whole graph. `max-results` does not apply to writes, including
+`limit()` and `range()` before `drop()` or `property()`, because the change is already made when
 results are returned. A reply over 16 MiB is still reported as an error that
 says the write may have been applied; use `iterate()` for large writes, which
 returns no elements.

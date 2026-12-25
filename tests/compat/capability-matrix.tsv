@@ -307,11 +307,11 @@ filter/Dedup.feature	g_V_asXaX_out_asXbX_in_asXcX_dedupXa_bX_path_byXnameX	unsup
 filter/Dedup.feature	g_V_asXaX_repeatXbothX_timesX3X_emit_name_asXbX_group_byXselectXaXX_byXselectXbX_dedup_order_foldX_selectXvaluesX_unfold_dedup	unsupported	rejected: 498 Unsupported GraphBinary type 0x17 (COLUMN)
 filter/Dedup.feature	g_V_bothE_properties_dedup_count	unsupported	rejected: 498 Unsupported traversal step 'properties'
 filter/Dedup.feature	g_V_both_both_dedup	pass	
-filter/Dedup.feature	g_V_both_both_dedup_byXlabelX	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), or drop()
-filter/Dedup.feature	g_V_both_both_dedup_byXoutE_countX_name	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), or drop()
+filter/Dedup.feature	g_V_both_both_dedup_byXlabelX	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), drop(), or property()
+filter/Dedup.feature	g_V_both_both_dedup_byXoutE_countX_name	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), drop(), or property()
 filter/Dedup.feature	g_V_both_both_name_dedup	pass	
-filter/Dedup.feature	g_V_both_dedup_age_name	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), or drop()
-filter/Dedup.feature	g_V_both_dedup_name	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), or drop()
+filter/Dedup.feature	g_V_both_dedup_age_name	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), drop(), or property()
+filter/Dedup.feature	g_V_both_dedup_name	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), drop(), or property()
 filter/Dedup.feature	g_V_both_group_by_byXout_dedup_foldX_unfold_selectXvaluesX_unfold_out_order_byXnameX_limitX1X_valuesXnameX	unsupported	rejected: 498 Unsupported GraphBinary type 0x17 (COLUMN)
 filter/Dedup.feature	g_V_both_hasXlabel_softwareX_dedup_byXlangX_byXnameX_name	pass	client-side: the expected error is raised before any request reaches FalkorGremlin
 filter/Dedup.feature	g_V_both_hasXlabel_softwareX_dedup_byXlangX_name	unsupported	rejected: 498 has() property keys must be strings
@@ -822,14 +822,14 @@ integrated/VertexProgramRestrictionStrategy.feature	g_withStrategiesXVertexProgr
 integrated/VertexProgramRestrictionStrategy.feature	g_withoutStrategiesXVertexProgramRestrictionStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
 integrated/VertexProgramStrategy.feature	g_withStrategiesXVertexProgramStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
 integrated/VertexProgramStrategy.feature	g_withoutStrategiesXVertexProgramStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
-map/AddEdge.feature	g_VX1X_asXaX_outXcreatedX_addEXcreatedByX_toXaX	unsupported	rejected: 498 property() requires a key and a scalar value
-map/AddEdge.feature	g_VX1X_asXaX_outXcreatedX_addEXcreatedByX_toXaX_propertyXweight_2X	unsupported	rejected: 498 property() requires a key and a scalar value
+map/AddEdge.feature	g_VX1X_asXaX_outXcreatedX_addEXcreatedByX_toXaX	unsupported	rejected: 498 Only property() steps may follow a mutation
+map/AddEdge.feature	g_VX1X_asXaX_outXcreatedX_addEXcreatedByX_toXaX_propertyXweight_2X	unsupported	rejected: 498 Only property() steps may follow a mutation
 map/AddEdge.feature	g_VXaX_addEXknowsX_toXbX_propertyXweight_0_1X	pass	
 map/AddEdge.feature	g_V_aggregateXxX_asXaX_selectXxX_unfold_addEXexistsWithX_toXaX_propertyXtime_nowX	unsupported	rejected: 498 V() in a write traversal requires exactly one non-negative integer graph ID
 map/AddEdge.feature	g_V_asXaX_inXcreatedX_addEXcreatedByX_fromXaX_propertyXyear_2009X_propertyXacl_publicX	unsupported	rejected: 498 V() in a write traversal requires exactly one non-negative integer graph ID
 map/AddEdge.feature	g_V_asXaX_outXcreatedX_inXcreatedX_whereXneqXaXX_asXbX_addEXcodeveloperX_fromXaX_toXbX_propertyXyear_2009X	unsupported	rejected: 498 V() in a write traversal requires exactly one non-negative integer graph ID
 map/AddEdge.feature	g_V_hasXname_markoX_asXaX_outEXcreatedX_asXbX_inV_addEXselectXbX_labelX_toXaX	unsupported	rejected: 498 V() in a write traversal requires exactly one non-negative integer graph ID
-map/AddEdge.feature	g_V_outE_propertyXweight_nullX	unsupported	rejected: 498 V() in a write traversal requires exactly one non-negative integer graph ID
+map/AddEdge.feature	g_V_outE_propertyXweight_nullX	unsupported	rejected: 498 property() requires a non-null scalar value
 map/AddEdge.feature	g_addEXV_outE_label_groupCount_orderXlocalX_byXvalues_descX_selectXkeysX_unfold_limitX1XX_fromXV_hasXname_vadasXX_toXV_hasXname_lopXX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/AddEdge.feature	g_addEXedgeX_fromXV_hasXname_markoXX_toXV_hasXname_vadasXX_propertyXweight_0_5X_withXkey_valueX_valuesXweight_keyX	unsupported	rejected: 498 Unsupported mutation traversal
 map/AddEdge.feature	g_addEXknowsX_fromXVXvid1XX_toXVXvid6XX_propertyXweight_0_1X	unsupported	rejected: 498 Unsupported mutation traversal
@@ -840,23 +840,23 @@ map/AddEdge.feature	g_addEXknowsvarXpropertyXweight_nullXfromXV_hasXname_markoXX
 map/AddEdge.feature	g_addV_asXfirstX_repeatXaddEXnextX_toXaddVX_inVX_timesX5X_addEXnextX_toXselectXfirstXX	unsupported	rejected: 498 addV() requires one label
 map/AddEdge.feature	g_unionXaddEXknowsvarXpropertyXweight_nullXfromXV_hasXname_markoXX_toXV_hasXname_vadasXXX	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/AddEdge.feature	g_withSideEffectXb_bX_VXaX_addEXknowsX_toXbX_propertyXweight_0_5X	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
-map/AddVertex.feature	g_VX1X_addVXanimalX_propertyXage_selectXaX_byXageXX_propertyXname_puppyX	unsupported	rejected: 498 property() requires a key and a scalar value
+map/AddVertex.feature	g_VX1X_addVXanimalX_propertyXage_selectXaX_byXageXX_propertyXname_puppyX	unsupported	rejected: 498 Only property() steps may follow a mutation
 map/AddVertex.feature	g_V_addVXanimalX_propertyXage_0X	unsupported	rejected: 498 V() in a write traversal requires exactly one non-negative integer graph ID
 map/AddVertex.feature	g_V_addVXanimalX_propertyXname_valuesXnameXX_propertyXname_an_animalX_propertyXvaluesXnameX_labelX	unsupported	rejected: 498 V() in a write traversal requires exactly one non-negative integer graph ID
 map/AddVertex.feature	g_V_addVXanimalvarX_propertyXage_0varX	unsupported	rejected: 498 V() in a write traversal requires exactly one non-negative integer graph ID
 map/AddVertex.feature	g_V_asXaX_hasXname_markoX_outXcreatedX_asXbX_addVXselectXaX_labelX_propertyXtest_selectXbX_labelX_valueMap_withXtokensX	unsupported	rejected: 498 V() in a write traversal requires exactly one non-negative integer graph ID
-map/AddVertex.feature	g_V_hasLabelXpersonX_propertyXname_nullX	unsupported	rejected: 498 V() in a write traversal requires exactly one non-negative integer graph ID
+map/AddVertex.feature	g_V_hasLabelXpersonX_propertyXname_nullX	unsupported	rejected: 498 property() requires a non-null scalar value
 map/AddVertex.feature	g_V_hasXname_fooX_propertyXname_setXbarX_age_43X	unsupported	rejected: 498 Unsupported cardinality 'Cardinality.set'
 map/AddVertex.feature	g_V_hasXname_fooX_propertyXset_name_bar_age_singleX43XX	unsupported	rejected: 498 Unsupported cardinality 'Cardinality.set'
-map/AddVertex.feature	g_V_hasXname_markoX_propertyXfriendWeight_outEXknowsX_weight_sum__acl_privateX	unsupported	rejected: 498 V() in a write traversal requires exactly one non-negative integer graph ID
-map/AddVertex.feature	g_V_hasXperson_name_aliceX_propertyXsingle_age_unionXage_constantX1XX_sumX	unsupported	rejected: 498 V() in a write traversal requires exactly one non-negative integer graph ID
+map/AddVertex.feature	g_V_hasXname_markoX_propertyXfriendWeight_outEXknowsX_weight_sum__acl_privateX	unsupported	rejected: 498 property() requires a key and a scalar value
+map/AddVertex.feature	g_V_hasXperson_name_aliceX_propertyXsingle_age_unionXage_constantX1XX_sumX	unsupported	rejected: 498 has() supports exactly a property key and a scalar value or predicate
 map/AddVertex.feature	g_V_limitX3X_addVXsoftwareX_aggregateXa1X_byXlabelX_aggregateXa2X_byXlabelX_capXa1_a2X_selectXa_bX_byXunfoldX_foldX	unsupported	rejected: 498 V() in a write traversal requires exactly one non-negative integer graph ID
 map/AddVertex.feature	g_addVXV_hasXname_markoX_propertiesXnameX_keyX_label	unsupported	rejected: 498 addV() requires one label
-map/AddVertex.feature	g_addVXanimalX_propertyXname_mateoX_propertyXname_gateoX_propertyXname_cateoX_propertyXage_5X	unsupported	rejected: 498 Only property() steps with distinct keys may follow a mutation
+map/AddVertex.feature	g_addVXanimalX_propertyXname_mateoX_propertyXname_gateoX_propertyXname_cateoX_propertyXage_5X	unsupported	rejected: 498 property() steps require distinct keys
 map/AddVertex.feature	g_addVXpersonX_propertyXname_joshX_propertyXage_nullX	unsupported	rejected: 498 property() requires a non-null scalar value
 map/AddVertex.feature	g_addVXpersonX_propertyXname_markoX_propertyXfriendWeight_null_acl_nullX	unsupported	rejected: 498 property() requires a key and a scalar value
 map/AddVertex.feature	g_addVXpersonX_propertyXname_stephenX	unsupported	rejected: 498 has() supports exactly a property key and a scalar value or predicate
-map/AddVertex.feature	g_addVXpersonX_propertyXsingle_name_stephenX_propertyXsingle_name_stephenmX	unsupported	rejected: 498 Only property() steps with distinct keys may follow a mutation
+map/AddVertex.feature	g_addVXpersonX_propertyXsingle_name_stephenX_propertyXsingle_name_stephenmX	unsupported	rejected: 498 property() steps require distinct keys
 map/AddVertex.feature	g_addVXpersonX_propertyXsingle_name_stephenX_propertyXsingle_name_stephenm_since_2010X	unsupported	rejected: 498 property() requires a key and a scalar value
 map/AddVertex.feature	g_addVXpersonvarX_propertyXname_stephenvarX	unsupported	rejected: 498 has() supports exactly a property key and a scalar value or predicate
 map/AddVertex.feature	g_addV_propertyXemptyX	unsupported	rejected: 498 values() requires at least one property key
@@ -1012,7 +1012,7 @@ map/Conjoin.feature	g_injectXmarkoX_conjoinX_X	unsupported	rejected: 498 Only V(
 map/Conjoin.feature	g_injectXnullX_conjoinX1X	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/ConnectedComponent.feature	g_V_connectedComponent_hasXcomponentX	unsupported	rejected: 498 Unsupported traversal step 'connectedComponent'
 map/ConnectedComponent.feature	g_V_connectedComponent_withXEDGES_bothEXknowsXX_withXPROPERTY_NAME_clusterX_project_byXnameX_byXclusterX	unsupported	rejected: 498 Unsupported traversal step 'connectedComponent'
-map/ConnectedComponent.feature	g_V_dedup_connectedComponent_hasXcomponentX	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), or drop()
+map/ConnectedComponent.feature	g_V_dedup_connectedComponent_hasXcomponentX	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), drop(), or property()
 map/ConnectedComponent.feature	g_V_hasLabelXsoftwareX_connectedComponent_project_byXnameX_byXcomponentX	unsupported	rejected: 498 Unsupported traversal step 'connectedComponent'
 map/Constant.feature	g_V_chooseXhasLabelXpersonX_valuesXnameX_constantXinhumanXX	unsupported	rejected: 498 Unsupported step 'constant' inside choose()
 map/Constant.feature	g_V_constantX123X	unsupported	rejected: 498 Unsupported traversal step 'constant'
@@ -1605,7 +1605,7 @@ map/Select.feature	g_V_valueMap_selectXlast_a_bX	unsupported	rejected: 498 Unsup
 map/Select.feature	g_V_whereX_valueXnameX_isXmarkoXX_asXaX_selectXaX	unsupported	rejected: 498 Unsupported step 'is' inside where()
 map/Select.feature	g_withSideEffectXk_nullX_injectXxX_selectXkX	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
 map/Select.feature	g_withStrategiesXProductiveByStrategyX_V_asXaX_selectXaX_byXageX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-map/ShortestPath.feature	g_V_both_dedup_shortestPath	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), or drop()
+map/ShortestPath.feature	g_V_both_dedup_shortestPath	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), drop(), or property()
 map/ShortestPath.feature	g_V_hasXname_danielX_shortestPath_targetXhasXname_stephenXX_edgesXbothEXusesXX	unsupported	dataset: crew graph: meta-properties are not representable in FalkorDB
 map/ShortestPath.feature	g_V_hasXname_markoX_shortestPath	unsupported	rejected: 498 Unsupported traversal step 'shortestPath'
 map/ShortestPath.feature	g_V_hasXname_markoX_shortestPath_maxDistanceX1X	unsupported	rejected: 498 Unsupported traversal step 'shortestPath'
