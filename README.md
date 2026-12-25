@@ -7,14 +7,14 @@ parameterized Cypher. It is read-only by default.
 
 ## Build and load
 
-Build the module with a recent stable Rust toolchain and libclang (for the
-Valkey bindings):
+Build the module with libclang (for the Valkey bindings) and the Rust version in
+`rust-toolchain.toml`, which `rustup` installs automatically:
 
 ```sh
 cargo build --release -p falkorgremlin-module
 ```
 
-Load FalkorDB before FalkorGremlin in Valkey. The `graph` option is required;
+Load FalkorDB 6.4 or later before FalkorGremlin in Valkey or Redis. The `graph` option is required;
 the remaining options shown below are defaults:
 
 ```text
@@ -61,12 +61,23 @@ run once it has. The listener bounds concurrent
 connections, applies both a client-side timeout and FalkorDB query timeout,
 and stops its connections during module unload.
 
+### Supported versions
+
+| Component | Supported | Tested in CI |
+| --- | --- | --- |
+| FalkorDB | 6.4 and later | 6.4.0 on Valkey and on Redis |
+| TinkerPop drivers | Java and Python 3.8 | 3.8.3 |
+
+The module refuses to load with an earlier FalkorDB version, or without FalkorDB.
+FalkorDB 6.0 omits results when a traversal revisits an edge, and version 4 rounds
+some doubles and does not preserve control characters in strings.
+
 ## Driver connection
 
 Use the standard traversal source `g`, the GraphBinary v1 serializer, and a
 Valkey ACL account. No session or transaction should be configured.
 
-Java (TinkerPop 3.8.1):
+Java (TinkerPop 3.8.3):
 
 ```java
 Cluster cluster = Cluster.build("127.0.0.1")
@@ -82,7 +93,7 @@ try (GraphTraversalSource g =
 cluster.close();
 ```
 
-Python (TinkerPop `gremlinpython` 3.8.1):
+Python (TinkerPop `gremlinpython` 3.8.3):
 
 ```python
 from gremlin_python.driver.driver_remote_connection import DriverRemoteConnection
@@ -312,7 +323,7 @@ Codecov upload token as the `CODECOV_TOKEN` GitHub Actions secret for uploads
 from `main` and same-repository pull requests. Public fork pull requests can
 upload without the secret.
 
-Run the Java and Python TinkerPop 3.8.1 integration checks against a temporary
+Run the Java and Python TinkerPop 3.8.3 integration checks against a temporary
 FalkorDB container:
 
 ```sh
@@ -336,7 +347,7 @@ continuous Gremlin traversal workload on the same graph.
 ### TinkerPop compatibility suite
 
 [`docs/compatibility-matrix.md`](docs/compatibility-matrix.md) shows the result
-of every scenario in the upstream TinkerPop 3.8.1 Gherkin suite when it runs
+of every scenario in the upstream TinkerPop 3.8.3 Gherkin suite when it runs
 against FalkorGremlin over bytecode, WebSocket and GraphBinary v1. Each scenario
 is classified as `pass`, `unsupported` (FalkorGremlin rejects the traversal with
 status 498, or FalkorDB cannot represent the scenario's graph), `mismatch` (the

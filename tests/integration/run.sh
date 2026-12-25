@@ -3,7 +3,8 @@ set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 MODULE="$ROOT/target/release/libfalkorgremlin_module.so"
-IMAGE=${FALKORGREMLIN_IMAGE:-falkordb/falkordb@sha256:2238ee465bbbcb64dda0ae5c69ed597d0504ca625c5af247d18b531bb5302583}
+# CI also runs this with FalkorDB 6.4.0 on Redis.
+IMAGE=${FALKORGREMLIN_IMAGE:-falkordb/falkordb:6.4.0@sha256:581f33b16b77e4eaf07ad5c862c470d02bd53113b06aad9b8030620e730d8977}
 VALKEY_PORT=${FALKORGREMLIN_TEST_VALKEY_PORT:-16379}
 GREMLIN_PORT=${FALKORGREMLIN_TEST_GREMLIN_PORT:-18182}
 CONTAINER="falkorgremlin-integration-$$"
@@ -23,8 +24,18 @@ for port in "$GREMLIN_PORT" "$VALKEY_PORT"; do
     exit 1
   fi
 done
+# Without FalkorDB the module must refuse to load, which stops the server.
+LOAD_STATUS=0
+LOAD_OUTPUT=$(docker run --rm --network none --entrypoint timeout -v "$MODULE:/tmp/libfalkorgremlin_module.so:ro" "$IMAGE" \
+  20 redis-server --loadmodule /tmp/libfalkorgremlin_module.so graph social 2>&1) || LOAD_STATUS=$?
+if [[ $LOAD_STATUS != 1 || $LOAD_OUTPUT != *"load FalkorDB 6.4 or later before FalkorGremlin"* ]]; then
+  printf 'The module did not refuse to load without FalkorDB (status %s):\n%s\n' "$LOAD_STATUS" "$LOAD_OUTPUT" >&2
+  exit 1
+fi
+
 docker run --detach --rm --name "$CONTAINER" --network host \
   -e "VALKEY_ARGS=--bind 127.0.0.1 --port $VALKEY_PORT --requirepass secret --enable-module-command local" \
+  -e "REDIS_ARGS=--bind 127.0.0.1 --port $VALKEY_PORT --requirepass secret --enable-module-command local" \
   -e "FALKORDB_ARGS=--loadmodule /tmp/libfalkorgremlin_module.so graph social port $GREMLIN_PORT valkey-port $VALKEY_PORT" \
   -v "$MODULE:/tmp/libfalkorgremlin_module.so:ro" \
   "$IMAGE" >/dev/null

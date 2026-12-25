@@ -10,7 +10,8 @@ set -euo pipefail
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 COMPAT="$ROOT/tests/compat"
 MODULE="$ROOT/target/release/libfalkorgremlin_module.so"
-IMAGE=${FALKORGREMLIN_IMAGE:-falkordb/falkordb@sha256:2238ee465bbbcb64dda0ae5c69ed597d0504ca625c5af247d18b531bb5302583}
+# CI also runs this with FalkorDB 6.4.0 on Redis.
+IMAGE=${FALKORGREMLIN_IMAGE:-falkordb/falkordb:6.4.0@sha256:581f33b16b77e4eaf07ad5c862c470d02bd53113b06aad9b8030620e730d8977}
 VALKEY_PORT=${FALKORGREMLIN_TEST_VALKEY_PORT:-17379}
 GREMLIN_PORT=${FALKORGREMLIN_TEST_GREMLIN_PORT:-19182}
 OUT_DIR=${FALKORGREMLIN_COMPAT_OUT:-$ROOT/target/compat}
@@ -48,6 +49,7 @@ for port in "$GREMLIN_PORT" "$VALKEY_PORT"; do
 done
 docker run --detach --rm --name "$CONTAINER" --network host \
   -e "VALKEY_ARGS=--bind 127.0.0.1 --port $VALKEY_PORT --requirepass secret" \
+  -e "REDIS_ARGS=--bind 127.0.0.1 --port $VALKEY_PORT --requirepass secret" \
   -e "FALKORDB_ARGS=--loadmodule /tmp/libfalkorgremlin_module.so graph social port $GREMLIN_PORT valkey-port $VALKEY_PORT allow-writes true allow-drop-all true" \
   -v "$MODULE:/tmp/libfalkorgremlin_module.so:ro" \
   "$IMAGE" >/dev/null

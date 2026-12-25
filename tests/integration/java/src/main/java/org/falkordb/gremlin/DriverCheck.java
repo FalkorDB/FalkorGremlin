@@ -55,7 +55,7 @@ public final class DriverCheck {
             }
         }
 
-        System.out.println("Java Gremlin 3.8.1 differential checks passed");
+        System.out.println("Java Gremlin 3.8.3 differential checks passed");
     }
 
     private static void checkExistingSubset() {

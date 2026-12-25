@@ -6,8 +6,8 @@
   <properties>
     <maven.compiler.release>11</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <tinkerpop.version>3.8.1</tinkerpop.version>
-    <!-- Versions used by gremlin-test 3.8.1 -->
+    <tinkerpop.version>3.8.3</tinkerpop.version>
+    <!-- Versions used by gremlin-test 3.8.3 -->
     <cucumber.version>7.21.1</cucumber.version>
     <guice.version>4.2.3</guice.version>
   </properties>

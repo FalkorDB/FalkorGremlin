@@ -79,7 +79,7 @@ try:
     else:
         raise AssertionError("range() with low above high must be rejected")
     assert g.V().count().next() == 3
-    print("Python Gremlin 3.8.1 checks passed")
+    print("Python Gremlin 3.8.3 checks passed")
 finally:
     remote.close()
 
