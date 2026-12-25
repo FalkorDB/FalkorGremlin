@@ -5,7 +5,6 @@
 use gremlin_core::{compile, decode_request, request_id, Value};
 use libfuzzer_sys::fuzz_target;
 use std::alloc::{GlobalAlloc, Layout, System};
-use std::collections::HashSet;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
 /// Counts memory in use, because libFuzzer limits only single allocations and the whole process.
@@ -52,105 +51,82 @@ fuzz_target!(|bytes: &[u8]| {
     let compiled = compile(&request);
     check_memory("compiling", 256 * 1024 + 1024 * bytes.len());
     if let Ok(query) = compiled {
-        let mut strings = HashSet::from(["vertex"]);
-        request
-            .args
-            .values()
-            .for_each(|value| collect_strings(value, &mut strings));
-        check_quoting(&query.text, &strings);
+        let mut harmless = request.clone();
+        harmless.args.values_mut().for_each(replace_quotes);
+        let expected = compile(&harmless).expect("quotes must not decide whether a request works");
+        assert_eq!(
+            structure(&query.text),
+            structure(&expected.text),
+            "quotes in client text changed the query: {}",
+            query.text
+        );
     }
 });
 
-/// Collects the strings that a query may quote.
-fn collect_strings<'a>(value: &'a Value, strings: &mut HashSet<&'a str>) {
+/// Replaces the characters that could end a quoted name or string.
+fn replace_quotes(value: &mut Value) {
     match value {
-        Value::String(value) => {
-            strings.insert(value);
+        Value::String(text) => {
+            *text = text
+                .replace('`', "\u{e000}")
+                .replace('"', "\u{e001}")
+                .replace('\\', "\u{e002}")
+                .replace('\'', "\u{e003}");
         }
         Value::List(values) | Value::Predicate { args: values, .. } => {
-            values.iter().for_each(|v| collect_strings(v, strings));
+            values.iter_mut().for_each(replace_quotes);
         }
+        // Keys are sorted, so replacing other quotes in them could reorder the query. A key with a
+        // backtick is never accepted.
         Value::Map(entries) => {
-            for (key, value) in entries {
-                strings.insert(key);
-                collect_strings(value, strings);
-            }
+            *entries = std::mem::take(entries)
+                .into_iter()
+                .map(|(key, mut value)| {
+                    replace_quotes(&mut value);
+                    (key.replace('`', "\u{e000}"), value)
+                })
+                .collect();
         }
         Value::Entries(entries) => {
             for (key, value) in entries {
-                collect_strings(key, strings);
-                collect_strings(value, strings);
+                if let Value::String(key) = key {
+                    *key = key.replace('`', "\u{e000}");
+                }
+                replace_quotes(value);
             }
         }
-        Value::Bytecode { steps, .. } => steps
-            .iter()
-            .flat_map(|step| &step.args)
-            .for_each(|v| collect_strings(v, strings)),
+        Value::Bytecode { steps, sources } => steps
+            .iter_mut()
+            .chain(sources)
+            .flat_map(|step| &mut step.args)
+            .for_each(replace_quotes),
         _ => {}
     }
 }
 
-/// Requires every quoted name and string to be exactly one that the client sent. Client text that
-/// ends its quotes early is split into pieces, which do not match. The pieces could match other
-/// strings, so a string with a backtick must also never be quoted as a name.
-fn check_quoting(query: &str, strings: &HashSet<&str>) {
-    let mut unparameterized = String::new();
+/// Returns the query with the contents of its quotes removed.
+fn structure(query: &str) -> String {
+    let mut structure = String::new();
     let mut characters = query.chars();
-    while let Some(quote) = characters.next() {
-        if !matches!(quote, '"' | '\'' | '`') {
+    while let Some(character) = characters.next() {
+        structure.push(character);
+        if !matches!(character, '"' | '\'' | '`') {
             assert!(
-                quote.is_ascii_alphanumeric() || " $_.,:=<>+-*|()[]{}".contains(quote),
-                "unexpected {quote:?} outside quotes in {query}"
+                character.is_ascii_alphanumeric() || " $_.,:=<>+-*|()[]{}".contains(character),
+                "unexpected {character:?} outside quotes in {query}"
             );
-            unparameterized.push(quote);
             continue;
         }
-        let mut text = String::new();
         loop {
             match characters.next() {
-                Some('\\') if quote == '"' => text.push(unescape(&mut characters)),
-                Some(next) if next == quote => break,
-                Some(next) => text.push(next),
-                None => panic!("unterminated {quote} in {query}"),
+                Some('\\') if character == '"' => {
+                    characters.next();
+                }
+                Some(next) if next == character => break,
+                Some(_) => {}
+                None => panic!("unterminated {character} in {query}"),
             }
         }
-        if quote != '"' {
-            unparameterized.push_str(&format!("{quote}{text}{quote}"));
-        }
-        if quote == '\'' {
-            // Only the compiler writes these, for type names and empty strings.
-            assert!(
-                text.chars().all(|c| c.is_ascii_alphabetic()),
-                "unexpected '{text}' in {query}"
-            );
-        } else {
-            assert!(
-                strings.contains(text.as_str()),
-                "{quote}{text}{quote} was not sent by the client, in {query}"
-            );
-        }
     }
-    for text in strings.iter().filter(|text| text.contains('`')) {
-        assert!(
-            !unparameterized.contains(&format!("`{text}`")),
-            "{text:?} is quoted as a name in {query}"
-        );
-    }
-}
-
-fn unescape(characters: &mut std::str::Chars) -> char {
-    match characters.next().expect("an escape needs a character") {
-        'n' => '\n',
-        'r' => '\r',
-        't' => '\t',
-        'b' => '\u{08}',
-        'f' => '\u{0c}',
-        'u' => {
-            let code: String = characters.take(4).collect();
-            let code = u32::from_str_radix(&code, 16).expect("an escape needs four hex digits");
-            char::from_u32(code).expect("an escape must be a character")
-        }
-        character @ ('\\' | '"') => character,
-        character => panic!("unknown escape {character:?}"),
-    }
+    structure
 }

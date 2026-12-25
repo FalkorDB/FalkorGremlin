@@ -21,8 +21,10 @@ TRAVERSALS = [
     # Must not become conditions of their own. The parts of the second are allowed names.
     g.V().has("a` = 1 OR v0.`b", 1),
     g.V().has("vertex` = 1 OR v0.`g", 1),
-    # Harmless as values.
-    g.V().has("a", "`").has("a", "`a`").has("a", "``"),
+    g.V().has("a`\"b\"`c", 1),
+    # Harmless as values, even where they look like the generated query.
+    g.V().has("a", "`").has("a", "`a`").has("a", "``").has("a", "\" p1=\""),
+    g.V().has("a", "a` = $p0 AND v0.`b").has("b", 1).count(),
     g.V().has("age", 1).has("weight", 2.5).has("ok", True),
     g.V().has("age", P.within(1, 2, 3)).has("age", P.without([4, 5])).has("age", P.neq(6)),
     g.V().has("name", TextP.starting_with("A")).has("name", TextP.ending_with("b")),
