@@ -10,7 +10,7 @@ implementation starts.
 | Aspect | Supported | Everything else |
 | --- | --- | --- |
 | Tested clients | Java driver and `gremlinpython` 3.8.3 | Other 3.x versions and languages may work but are untested. 4.x drivers cannot connect |
-| Transport | WebSocket on loopback | HTTP requests are not served |
+| Transport | WebSocket, with TLS for remote access | HTTP requests are not served |
 | Serializer | `application/vnd.graphbinary-v1.0` | Unsupported, including `-stringd` variants and all GraphSON versions. A text frame closes the connection |
 | Request form | `bytecode` op on the `traversal` processor | `eval` scripts, sessions, and other processors are rejected |
 | Authentication | SASL PLAIN with a Valkey ACL user | No other mechanism |

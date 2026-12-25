@@ -3,7 +3,7 @@
 mod backend;
 mod server;
 
-use std::net::TcpListener;
+use std::net::{SocketAddr, TcpListener};
 use std::sync::Mutex;
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
@@ -82,12 +82,12 @@ fn init(ctx: &Context, args: &[ValkeyString]) -> Status {
         ctx.log_warning(&format!("FalkorGremlin failed to start: {error}"));
         return Status::Err;
     }
-    let port = config.port;
+    let address = SocketAddr::new(config.bind, config.port);
 
     match start_server(config) {
         Ok(handle) => {
             *SERVER.lock().unwrap_or_else(|e| e.into_inner()) = Some(handle);
-            ctx.log_notice(&format!("FalkorGremlin is listening on 127.0.0.1:{port}"));
+            ctx.log_notice(&format!("FalkorGremlin is listening on {address}"));
             Status::Ok
         }
         Err(error) => {
@@ -98,9 +98,14 @@ fn init(ctx: &Context, args: &[ValkeyString]) -> Status {
 }
 
 fn start_server(config: server::Config) -> Result<ServerHandle, String> {
-    let address = format!("127.0.0.1:{}", config.port);
-    let listener = TcpListener::bind(&address)
-        .map_err(|error| format!("could not bind {address}: {error}"))?;
+    let tls = config
+        .tls
+        .as_ref()
+        .map(server::TlsFiles::acceptor)
+        .transpose()?;
+    let address = SocketAddr::new(config.bind, config.port);
+    let listener =
+        TcpListener::bind(address).map_err(|error| format!("could not bind {address}: {error}"))?;
     listener
         .set_nonblocking(true)
         .map_err(|error| format!("could not configure listener: {error}"))?;
@@ -133,7 +138,7 @@ fn start_server(config: server::Config) -> Result<ServerHandle, String> {
             };
 
             let _ = ready_tx.send(Ok(()));
-            runtime.block_on(server::serve(listener, config, shutdown_rx));
+            runtime.block_on(server::serve(listener, config, tls, shutdown_rx));
         })
         .map_err(|error| format!("could not create listener thread: {error}"))?;
 

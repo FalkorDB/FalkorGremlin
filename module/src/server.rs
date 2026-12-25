@@ -6,12 +6,18 @@ use gremlin_core::{
     compile_with_result_limit, decode_request, encode_authenticate, encode_error, encode_success,
     request_id, Request, Value,
 };
+use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
 use std::time::Duration;
+use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{watch, Semaphore};
 use tokio::task::JoinSet;
 use tokio::time::{timeout, timeout_at, Instant};
+use tokio_rustls::rustls::pki_types::pem::PemObject;
+use tokio_rustls::rustls::pki_types::{CertificateDer, PrivateKeyDer};
+use tokio_rustls::rustls::{crypto::aws_lc_rs, ServerConfig};
+use tokio_rustls::TlsAcceptor;
 use tokio_tungstenite::tungstenite::handshake::server::Request as WsRequest;
 use tokio_tungstenite::tungstenite::protocol::{Message, WebSocketConfig};
 use tokio_tungstenite::WebSocketStream;
@@ -27,7 +33,9 @@ const MAX_IDLE_TIMEOUT_S: usize = 86_400;
 #[derive(Clone, Debug)]
 pub struct Config {
     pub graph: String,
+    pub bind: IpAddr,
     pub port: u16,
+    pub tls: Option<TlsFiles>,
     pub valkey_port: u16,
     pub max_connections: usize,
     pub max_results: usize,
@@ -35,6 +43,36 @@ pub struct Config {
     pub idle_timeout_s: u64,
     pub allow_writes: bool,
     pub allow_drop_all: bool,
+}
+
+/// Paths of PEM files.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TlsFiles {
+    pub certificate: String,
+    pub key: String,
+}
+
+impl TlsFiles {
+    /// Reads the files once. Renewed certificates need the module to be loaded again.
+    pub fn acceptor(&self) -> Result<TlsAcceptor, String> {
+        let certificates = CertificateDer::pem_file_iter(&self.certificate)
+            .and_then(Iterator::collect::<Result<Vec<_>, _>>)
+            .map_err(|error| format!("could not read tls-cert-file: {error}"))?;
+        if certificates.is_empty() {
+            return Err("tls-cert-file contains no certificate".into());
+        }
+        let key = PrivateKeyDer::from_pem_file(&self.key)
+            .map_err(|error| format!("could not read tls-key-file: {error}"))?;
+        let config = ServerConfig::builder_with_provider(Arc::new(aws_lc_rs::default_provider()))
+            .with_safe_default_protocol_versions()
+            .and_then(|builder| {
+                builder
+                    .with_no_client_auth()
+                    .with_single_cert(certificates, key)
+            })
+            .map_err(|error| format!("could not use the TLS certificate and key: {error}"))?;
+        Ok(TlsAcceptor::from(Arc::new(config)))
+    }
 }
 
 impl Config {
@@ -60,7 +98,10 @@ impl Config {
 
     fn parse_pairs(pairs: &[(String, String)]) -> Result<Self, String> {
         let mut graph = None;
+        let mut bind = IpAddr::V4(Ipv4Addr::LOCALHOST);
         let mut port = 8182;
+        let mut certificate = None;
+        let mut tls_key = None;
         let mut valkey_port = 6379;
         let mut max_connections = 64;
         let mut max_results = 10_000;
@@ -79,7 +120,14 @@ impl Config {
                     }
                     graph = Some(value.clone());
                 }
+                "bind" => {
+                    bind = value
+                        .parse()
+                        .map_err(|_| "bind must be an IPv4 or IPv6 address")?;
+                }
                 "port" => port = parse_port(key, value)?,
+                "tls-cert-file" => certificate = Some(value.clone()),
+                "tls-key-file" => tls_key = Some(value.clone()),
                 "valkey-port" => valkey_port = parse_port(key, value)?,
                 "max-connections" => {
                     max_connections = parse_bounded(key, value, 1, MAX_CONNECTIONS)?
@@ -107,9 +155,23 @@ impl Config {
             }
         }
 
+        let tls = match (certificate, tls_key) {
+            (Some(certificate), Some(key)) => Some(TlsFiles { certificate, key }),
+            (None, None) => None,
+            _ => return Err("tls-cert-file and tls-key-file must be used together".into()),
+        };
+        // Passwords and data would otherwise cross the network unencrypted.
+        if !bind.is_loopback() && tls.is_none() {
+            return Err(format!(
+                "bind {bind} accepts remote connections, which require tls-cert-file and tls-key-file"
+            ));
+        }
+
         Ok(Self {
             graph: graph.ok_or("the 'graph' module option is required")?,
+            bind,
             port,
+            tls,
             valkey_port,
             max_connections,
             max_results,
@@ -141,7 +203,12 @@ fn parse_bounded(name: &str, value: &str, min: usize, max: usize) -> Result<usiz
     Ok(number)
 }
 
-pub async fn serve(listener: TcpListener, config: Config, shutdown: watch::Receiver<bool>) {
+pub async fn serve(
+    listener: TcpListener,
+    config: Config,
+    tls: Option<TlsAcceptor>,
+    shutdown: watch::Receiver<bool>,
+) {
     let connections = Arc::new(Semaphore::new(config.max_connections));
     let mut tasks = JoinSet::new();
     let mut shutdown = shutdown;
@@ -169,12 +236,13 @@ pub async fn serve(listener: TcpListener, config: Config, shutdown: watch::Recei
                 };
                 let mut connection_shutdown = shutdown.clone();
                 let config = config.clone();
+                let tls = tls.clone();
                 tasks.spawn(async move {
                     let _permit = permit;
                     tokio::select! {
                         biased;
                         _ = connection_shutdown.changed() => {}
-                        _ = serve_connection(stream, config) => {}
+                        _ = serve_connection(stream, config, tls) => {}
                     }
                 });
             }
@@ -193,9 +261,25 @@ const MAX_PENDING_REQUESTS: usize = 64;
 /// Total time to authenticate, which pings and other messages do not extend.
 const AUTHENTICATION_TIMEOUT: Duration = Duration::from_secs(10);
 
-async fn serve_connection(stream: TcpStream, config: Config) {
-    let mut socket = match timeout(Duration::from_secs(3), accept_websocket(stream)).await {
-        Ok(Ok(socket)) => socket,
+/// A client connection, with or without TLS.
+trait ClientStream: AsyncRead + AsyncWrite + Send + Unpin {}
+impl<S: AsyncRead + AsyncWrite + Send + Unpin> ClientStream for S {}
+type ClientSocket = WebSocketStream<Box<dyn ClientStream>>;
+
+/// Total time for the TLS and WebSocket handshakes.
+const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
+
+async fn serve_connection(stream: TcpStream, config: Config, tls: Option<TlsAcceptor>) {
+    let handshake = async {
+        let secure = tls.is_some();
+        let stream: Box<dyn ClientStream> = match tls {
+            Some(tls) => Box::new(tls.accept(stream).await.ok()?),
+            None => Box::new(stream),
+        };
+        accept_websocket(stream, secure).await.ok()
+    };
+    let mut socket = match timeout(HANDSHAKE_TIMEOUT, handshake).await {
+        Ok(Some(socket)) => socket,
         _ => return,
     };
     let mut pending: Vec<Request> = Vec::new();
@@ -325,8 +409,9 @@ async fn serve_connection(stream: TcpStream, config: Config) {
 }
 
 async fn accept_websocket(
-    stream: TcpStream,
-) -> Result<WebSocketStream<TcpStream>, tokio_tungstenite::tungstenite::Error> {
+    stream: Box<dyn ClientStream>,
+    secure: bool,
+) -> Result<ClientSocket, tokio_tungstenite::tungstenite::Error> {
     let config = WebSocketConfig::default()
         .max_message_size(Some(MAX_REQUEST_BYTES))
         .max_frame_size(Some(MAX_REQUEST_BYTES));
@@ -335,7 +420,12 @@ async fn accept_websocket(
         |request: &WsRequest, response| {
             if let Some(origin) = request.headers().get("origin") {
                 let origin = origin.to_str().unwrap_or_default();
-                if !is_loopback_origin(origin) {
+                let host = request
+                    .headers()
+                    .get("host")
+                    .and_then(|host| host.to_str().ok())
+                    .unwrap_or_default();
+                if !is_allowed_origin(origin, host, secure) {
                     let response = tokio_tungstenite::tungstenite::http::Response::builder()
                         .status(403)
                         .body(Some("Origin is not allowed".to_owned()))
@@ -348,6 +438,21 @@ async fn accept_websocket(
         Some(config),
     )
     .await
+}
+
+/// The Java driver sends the address it connects to as its origin. Over TLS that is safe to accept,
+/// because another site cannot present a trusted certificate for its own name on this server.
+/// Without TLS it could, by pointing its name at a loopback address.
+fn is_allowed_origin(origin: &str, host: &str, secure: bool) -> bool {
+    if secure {
+        // Clients may leave out the default port.
+        let without_port = |host: &str| host.strip_suffix(":443").unwrap_or(host).to_owned();
+        let origin_host = origin.strip_prefix("https://").map(without_port);
+        let host = without_port(host);
+        return !host.is_empty()
+            && origin_host.is_some_and(|origin_host| origin_host.eq_ignore_ascii_case(&host));
+    }
+    is_loopback_origin(origin)
 }
 
 fn is_loopback_origin(origin: &str) -> bool {
@@ -453,7 +558,7 @@ async fn execute_request(
 }
 
 async fn send_response(
-    socket: &mut WebSocketStream<TcpStream>,
+    socket: &mut ClientSocket,
     bytes: Vec<u8>,
 ) -> Result<(), tokio_tungstenite::tungstenite::Error> {
     timeout(
@@ -473,6 +578,60 @@ mod tests {
             .iter()
             .map(|(key, value)| ((*key).into(), (*value).into()))
             .collect()
+    }
+
+    #[test]
+    fn origins_match_the_server() {
+        let host = "db.example.com:8182";
+        assert!(is_allowed_origin("https://DB.example.com:8182", host, true));
+        for origin in [
+            "https://db.example.com",
+            "http://db.example.com:8182",
+            "https://evil.example",
+            "https://db.example.com:8182.evil.example",
+            "null",
+            "",
+        ] {
+            assert!(!is_allowed_origin(origin, host, true), "{origin}");
+        }
+        assert!(!is_allowed_origin("https://", "", true));
+        for (origin, host) in [
+            ("https://db.example.com:443", "db.example.com"),
+            ("https://db.example.com", "db.example.com:443"),
+        ] {
+            assert!(is_allowed_origin(origin, host, true), "{origin}");
+        }
+        assert!(!is_allowed_origin("https://:443", ":443", true));
+        // Without TLS a matching host proves nothing.
+        assert!(!is_allowed_origin(
+            "http://evil.example:8182",
+            "evil.example:8182",
+            false
+        ));
+        assert!(is_allowed_origin(
+            "http://localhost:8182",
+            "localhost:8182",
+            false
+        ));
+    }
+
+    #[test]
+    fn remote_connections_require_tls() {
+        let parse = |options: &[(&str, &str)]| {
+            Config::parse_pairs(&pairs(&[&[("graph", "g")], options].concat()))
+        };
+        let tls = [("tls-cert-file", "/c.pem"), ("tls-key-file", "/k.pem")];
+        assert!(parse(&[]).unwrap().bind.is_loopback());
+        assert!(parse(&tls).unwrap().tls.is_some());
+        for address in ["0.0.0.0", "::", "192.0.2.1", "::ffff:127.0.0.1"] {
+            let error = parse(&[("bind", address)]).unwrap_err();
+            assert!(error.contains("require tls-cert-file"), "{error}");
+            let config = parse(&[&[("bind", address)], &tls[..]].concat()).unwrap();
+            assert_eq!(config.bind.to_string(), address);
+        }
+        assert!(parse(&[("bind", "::1")]).unwrap().tls.is_none());
+        assert!(parse(&[("bind", "localhost")]).is_err());
+        assert!(parse(&tls[..1]).is_err() && parse(&tls[1..]).is_err());
     }
 
     #[test]
