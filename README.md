@@ -95,6 +95,9 @@ When Valkey runs in a container, the loopback-only listener is reachable only
 from the same network namespace. Use host networking for local development or
 run the Gremlin client in that namespace.
 
+See the [protocol compatibility roadmap](docs/protocol-roadmap.md) for supported
+clients, serializers, and request forms, and for planned extensions.
+
 ## Supported traversal subset
 
 The compiler accepts only bytecode requests using the `traversal` processor
