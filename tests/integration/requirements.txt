@@ -1,2 +1,2 @@
-gremlinpython==3.8.1
+gremlinpython==3.8.3
 redis==6.4.0

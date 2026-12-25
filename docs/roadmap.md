@@ -14,10 +14,10 @@ standard Java and Python 3.8 drivers. Each traversal becomes one FalkorDB query.
 | --- | --- |
 | Reads | Traversal, equality and membership filters, ordering, paging, labels, paths, `union()`, and `choose()` work. Range predicates such as `P.gt()`, aggregation, and `repeat()` do not |
 | Writes | Create, update, merge, and delete work when `allow-writes` is on. Transactions and property deletion do not |
-| Compatibility | 157 of 2,061 TinkerPop 3.8.1 scenarios pass, 1,879 are rejected, 14 are skipped, and 11 differ |
+| Compatibility | 163 of 2,095 TinkerPop 3.8.3 scenarios pass, 1,907 are rejected, 14 are skipped, and 11 differ |
 | Correctness | The 11 differences all come from FalkorDB storing every integer as 64 bits. Unsupported steps are meant to fail with an error, not return a wrong result |
 | Operations | Loopback only, no TLS, one graph per module, no metrics |
-| Releases | None. Users must build from source. CI covers x86-64 Linux and one pinned FalkorDB image |
+| Releases | None. Users must build from source. CI covers x86-64 Linux with FalkorDB 6.4.0 on Valkey and Redis |
 
 The pass rate understates everyday use: the suite also covers graph algorithms,
 date and string functions, and data types that FalkorDB cannot store. Progress is
@@ -51,8 +51,8 @@ unsupported.
   TLS.
 - **Packages.** Publish modules for x86-64 and arm64 Linux with checksums, and a
   container image that includes FalkorDB.
-- **Supported versions.** Test the oldest and newest supported FalkorDB versions,
-  and pin the Rust toolchain. Move the tests from TinkerPop 3.8.1 to 3.8.3.
+- **Supported versions.** Done: FalkorDB 6.4 and later only. CI tests 6.4.0 on
+  Valkey and Redis, with TinkerPop 3.8.3 and a pinned Rust version.
 - **Security.** Fuzz the GraphBinary decoder, which reads input before
   authentication, and add a security policy.
 - **Whole-graph deletes.** Reject `g.V().drop()` unless a separate module option
@@ -131,6 +131,7 @@ Lambdas, Gremlin scripts on the 3.8 endpoint, and GraphSON 1 and 2.
 
 | Question | Decision (2026-12-25) |
 | --- | --- |
+| Which FalkorDB versions are supported? | 6.4 and later. The module refuses to load with earlier versions |
 | Allow connections from other hosts? | Yes, opt-in and with TLS |
 | Guard `g.V().drop()`? | Yes, behind a separate module option |
 | Is a human review required for merging? | No. AI review and passing CI are enough |
