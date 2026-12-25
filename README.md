@@ -19,16 +19,16 @@ the remaining options shown below are defaults:
 
 ```text
 loadmodule /path/to/falkordb.so
-loadmodule /path/to/libfalkorgremlin_module.so graph social port 8182 valkey-port 6379 max-connections 64 max-results 10000 query-timeout-ms 5000 idle-timeout-s 3600 allow-writes false allow-drop-all false
+loadmodule /path/to/libfalkorgremlin_module.so graph social port 8182 valkey-port 6379 max-connections 64 max-results 10000 query-timeout-ms 5000 idle-timeout-s 3600 bind 127.0.0.1 allow-writes false allow-drop-all false
 ```
 
-The listener is always bound to `127.0.0.1`; `port` changes only its TCP port.
+The listener accepts only local connections by default. See
+[Remote connections](#remote-connections) to change that.
 Valkey's normal RESP listener remains available. A Gremlin connection must
 authenticate with a Valkey ACL username and password. Reads require permission
 to run `GRAPH.RO_QUERY` on the configured graph. The same credentials are used
 for the WebSocket SASL PLAIN handshake and the module's authenticated Valkey
-connection. Do not expose the listener through a non-loopback proxy: the
-endpoint does not provide TLS.
+connection.
 
 Options are key/value pairs. Unknown options, invalid values, and an absent
 `graph` fail module initialization.
@@ -37,6 +37,9 @@ Options are key/value pairs. Unknown options, invalid values, and an absent
 | --- | --- | --- |
 | `graph` | Required | One existing FalkorDB graph |
 | `port` | `8182` | Gremlin WebSocket port |
+| `bind` | `127.0.0.1` | IPv4 or IPv6 address to listen on. Any address other than loopback requires TLS |
+| `tls-cert-file` | None | PEM certificate chain, used together with `tls-key-file` |
+| `tls-key-file` | None | PEM private key |
 | `valkey-port` | `6379` | Local Valkey RESP port |
 | `max-connections` | `64` | `1`–`1024` simultaneous WebSocket connections |
 | `max-results` | `10000` | `1`–`100000` results per traversal. FalkorDB's `RESULTSET_SIZE` must be larger; see below |
@@ -113,9 +116,29 @@ print(g.V().hasLabel("Person").out("KNOWS").values("name").toList())
 remote.close()
 ```
 
-When Valkey runs in a container, the loopback-only listener is reachable only
-from the same network namespace. Use host networking for local development or
-run the Gremlin client in that namespace.
+### Remote connections
+
+To accept connections from other hosts, or through a published container port, set
+`bind` and a TLS certificate. The module refuses to load if `bind` is not a loopback
+address and TLS is not configured, because clients send passwords.
+
+```sh
+docker run -p 8182:8182 \
+  -v /path/to/libfalkorgremlin_module.so:/modules/falkorgremlin.so:ro \
+  -v /path/to/certificates:/tls:ro \
+  -e VALKEY_ARGS="--requirepass <password>" \
+  -e FALKORDB_ARGS="--loadmodule /modules/falkorgremlin.so graph social bind 0.0.0.0 tls-cert-file /tls/server.pem tls-key-file /tls/server.key" \
+  falkordb/falkordb:6.4.0
+```
+
+- The key must be readable by the user that runs the server (user ID 999 in this image).
+- Certificates are read when the module loads. Load it again after renewing them.
+- Connect with `wss://` in Python, or `enableSsl(true)` in Java. For a private
+  certificate authority, also pass `ssl_options=ssl.create_default_context(cafile=...)`
+  in Python, or `trustStore(...)` in Java.
+- Limit access with a firewall as well. Failed logins are not throttled, and clients
+  that have not logged in count toward `max-connections`.
+- Browser pages from other origins are always rejected.
 
 See the [protocol compatibility roadmap](docs/protocol-roadmap.md) for supported
 clients, serializers, and request forms, and for planned extensions.

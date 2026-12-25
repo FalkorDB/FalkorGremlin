@@ -16,7 +16,7 @@ standard Java and Python 3.8 drivers. Each traversal becomes one FalkorDB query.
 | Writes | Create, update, merge, and delete work when `allow-writes` is on. Transactions and property deletion do not |
 | Compatibility | 163 of 2,095 TinkerPop 3.8.3 scenarios pass, 1,907 are rejected, 14 are skipped, and 11 differ |
 | Correctness | The 11 differences all come from FalkorDB storing every integer as 64 bits. Unsupported steps are meant to fail with an error, not return a wrong result |
-| Operations | Loopback only, no TLS, one graph per module, no metrics |
+| Operations | Loopback by default, remote access with TLS, one graph per module, no metrics |
 | Releases | None. Users must build from source. CI covers x86-64 Linux with FalkorDB 6.4.0 on Valkey and Redis |
 
 The pass rate understates everyday use: the suite also covers graph algorithms,
@@ -46,9 +46,8 @@ unsupported.
 
 - **Focused AI review.** Review the query compiler, authentication, and writes as
   a whole, beyond the per-change reviews they already had.
-- **Network access.** The listener accepts only loopback connections, so it is
-  unreachable through a published container port. Add an opt-in bind address with
-  TLS.
+- **Network access.** Done: an opt-in bind address, which requires TLS for remote
+  connections.
 - **Packages.** Publish modules for x86-64 and arm64 Linux with checksums, and a
   container image that includes FalkorDB.
 - **Supported versions.** Done: FalkorDB 6.4 and later only. CI tests 6.4.0 on
