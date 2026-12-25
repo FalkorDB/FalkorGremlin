@@ -18,8 +18,9 @@ async def main():
             assert result.type in (WSMsgType.CLOSE, WSMsgType.CLOSED, WSMsgType.ERROR), result
             assert result.type != WSMsgType.BINARY, result
         async with session.ws_connect(url) as socket:
-            # A rejected request must not close the connection for the next one.
-            for _ in range(3):
+            # A rejected request must not close the connection for the next one, up to the
+            # number tolerated before authentication.
+            for _ in range(8):
                 request_id = uuid4()
                 await socket.send_bytes(
                     b"\x20application/vnd.graphbinary-v1.0\x81" + request_id.bytes
@@ -29,6 +30,8 @@ async def main():
                 )
                 assert response["requestId"] == str(request_id), response
                 assert response["status"]["code"] == 498, response
+            closed = await asyncio.wait_for(socket.receive(), 5)
+            assert closed.type in (WSMsgType.CLOSE, WSMsgType.CLOSED), closed
         async with session.ws_connect(url) as socket:
             unload = await asyncio.create_subprocess_exec(
                 "redis-cli", "-e", "-p", os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"],

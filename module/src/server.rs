@@ -166,6 +166,10 @@ pub async fn serve(listener: TcpListener, config: Config, shutdown: watch::Recei
     while tasks.join_next().await.is_some() {}
 }
 
+/// Undecodable requests tolerated before a client authenticates, which leaves room for requests
+/// that a driver pipelines on a new connection.
+const MAX_UNAUTHENTICATED_DECODE_ERRORS: usize = 8;
+
 async fn serve_connection(stream: TcpStream, config: Config) {
     let mut socket = match timeout(Duration::from_secs(3), accept_websocket(stream)).await {
         Ok(Ok(socket)) => socket,
@@ -173,6 +177,7 @@ async fn serve_connection(stream: TcpStream, config: Config) {
     };
     let mut pending: Option<Request> = None;
     let mut backend: Option<backend::BackendConnection> = None;
+    let mut decode_errors = 0;
 
     loop {
         let message = match timeout(Duration::from_secs(30), socket.next()).await {
@@ -193,6 +198,10 @@ async fn serve_connection(stream: TcpStream, config: Config) {
                         };
                         let response = encode_error(id, 498, &error);
                         if send_response(&mut socket, response).await.is_err() {
+                            return;
+                        }
+                        decode_errors += 1;
+                        if backend.is_none() && decode_errors >= MAX_UNAUTHENTICATED_DECODE_ERRORS {
                             return;
                         }
                         continue;
