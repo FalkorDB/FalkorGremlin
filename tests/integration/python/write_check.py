@@ -118,6 +118,56 @@ with Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="sec
         g.V().has_label("DropTarget").drop().iterate()
         assert count("(v)") == total - 10
 
+        # FalkorDB 6 applies a pushed-down LIMIT to the first hop, which used to lose these rows.
+        # An edge label filter hides the problem, so these steps have none.
+        redis.execute_command(
+            "GRAPH.QUERY", "social",
+            "CREATE (a:Hop {n:'a'})-[:HOP]->(:Hop {n:'b'}), (a)-[:HOP]->(c:Hop {n:'c'})-[:HOP]->(:Hop {n:'d'})",
+        )
+        hops = g.V().has_label("Hop")
+        names = lambda t: sorted(t.to_list())
+        two = lambda: __.out().out()
+        assert names(hops.clone().where(two()).values("n")) == ["a"]
+        assert names(hops.clone().not_(two()).values("n")) == ["b", "c", "d"]
+        assert names(hops.clone().choose(two(), __.values("n"), __.label())) == ["Hop", "Hop", "Hop", "a"]
+        assert hops.clone().out().out().limit(1).values("n").to_list() == ["d"]
+        assert hops.clone().out().out().values("n").limit(1).to_list() == ["d"]
+        assert hops.clone().out().out().limit(1).count().next() == 1
+        assert len(hops.clone().out().out().limit(1).property("hit", 1).to_list()) == 1
+        hops.clone().has("n", "a").not_(two()).drop().iterate()
+        assert hops.clone().count().next() == 4
+        hops.clone().drop().iterate()
+
+        # The implicit max-results cap must not lose rows either.
+        redis.execute_command(
+            "GRAPH.QUERY", "social",
+            "UNWIND range(1, 12000) AS i CREATE (s:Cap)-[:CAP]->(m:Cap {i:i}) WITH m, i WHERE i > 11990 CREATE (m)-[:CAP]->(:Cap {end:i})",
+        )
+        far = g.V().has_label("Cap").out().out()
+        assert far.clone().count().next() == 10
+        assert len(far.clone().to_list()) == 10 and len(far.clone().path().to_list()) == 10
+        try:
+            g.V().has_label("Cap").to_list()
+        except GremlinServerError as error:
+            assert error.status_code == 500 and "result limit" in str(error), error
+        else:
+            raise AssertionError("more than max-results rows must be rejected")
+        # FalkorDB truncates at RESULTSET_SIZE without an error.
+        size = redis.execute_command("GRAPH.CONFIG", "GET", "RESULTSET_SIZE")[1]
+        redis.execute_command("GRAPH.CONFIG", "SET", "RESULTSET_SIZE", 100)
+        try:
+            assert len(g.V().has_label("Cap").limit(99).to_list()) == 99
+            for truncated in (g.V().has_label("Cap").limit(100), g.V().has_label("Cap").id_()):
+                try:
+                    truncated.to_list()
+                except GremlinServerError as error:
+                    assert error.status_code == 500 and "RESULTSET_SIZE" in str(error), error
+                else:
+                    raise AssertionError("a truncated result must be rejected")
+        finally:
+            redis.execute_command("GRAPH.CONFIG", "SET", "RESULTSET_SIZE", size)
+        g.V().has_label("Cap").drop().iterate()
+
     for user in ("reader", "wrongwriter"):
         with gremlin(user) as g:
             if user == "reader":

@@ -39,11 +39,18 @@ Options are key/value pairs. Unknown options, invalid values, and an absent
 | `port` | `8182` | Gremlin WebSocket port |
 | `valkey-port` | `6379` | Local Valkey RESP port |
 | `max-connections` | `64` | `1`–`1024` simultaneous WebSocket connections |
-| `max-results` | `10000` | `1`–`100000` results per traversal |
+| `max-results` | `10000` | `1`–`100000` results per traversal. FalkorDB's `RESULTSET_SIZE` must be larger; see below |
 | `query-timeout-ms` | `5000` | `10`–`60000` per-traversal timeout |
 | `idle-timeout-s` | `3600` | `1`–`86400` seconds without a message before an authenticated connection is closed. The Python driver does not reopen closed connections, so keep this above the longest idle time |
 | `allow-writes` | `false` | Set to `true` to enable the supported write traversals; caller ACLs still apply |
 | `allow-drop-all` | `false` | Set to `true` to let `g.V().drop()` and `g.E().drop()` delete every element; also needs `allow-writes` |
+
+FalkorDB cuts every result at its `RESULTSET_SIZE` setting without an error, and
+its container images set that to 10000. Set it above `max-results` with
+`GRAPH.CONFIG SET RESULTSET_SIZE`, or `-1` for no limit. If a read reaches it,
+FalkorGremlin returns an error instead of a partial result. A write that returns
+elements cannot detect this and may return only some of them, although the write
+itself is complete.
 
 Requests are limited to 1 MiB; larger WebSocket messages are closed without a
 GraphBinary error because their request ID is not decoded. Authentication
