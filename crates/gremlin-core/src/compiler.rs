@@ -20,6 +20,14 @@ pub enum ResultKind {
     Property,
     Vertex,
     Edge,
+    /// `valueMap()` rows as `[[key, value], ...]`; vertex values are wrapped in lists.
+    ValueMap {
+        edge: bool,
+    },
+    /// `elementMap()` rows as `[id, label, pairs]`, plus in/out vertex id and label for edges.
+    ElementMap {
+        edge: bool,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -48,14 +56,32 @@ enum Element {
     Value,
 }
 
+/// Endpoints of the current edge traverser as Cypher expressions. They are bound variable
+/// names unless the edge was reached undirected, in which case they are `startNode()`/`endNode()`.
+#[derive(Clone, Debug)]
+struct EdgeContext {
+    out_vertex: String,
+    in_vertex: String,
+    other: Option<String>,
+}
+
+#[derive(Clone, Debug)]
+enum Projection {
+    Expression(String),
+    Unwind(String),
+}
+
+const MAX_ARGUMENTS: usize = 128;
+
 struct Compiler {
-    pattern: String,
+    clauses: String,
     predicates: Vec<String>,
     params: Vec<Scalar>,
+    bound: Vec<String>,
     current: String,
     kind: Element,
-    edge: Option<(String, String)>,
-    projection: Option<String>,
+    edge: Option<EdgeContext>,
+    projection: Option<Projection>,
     result_kind: ResultKind,
     dedup: bool,
     limit: Option<i64>,
@@ -64,14 +90,18 @@ struct Compiler {
     drop_null: bool,
     max_results: usize,
     variable_index: usize,
+    /// FalkorDB collapses parallel edges whose alias is never referenced, so traversed edges
+    /// must be projected before the result to preserve Gremlin traverser multiplicity.
+    project_edges: bool,
 }
 
 impl Compiler {
     fn new() -> Self {
         Self {
-            pattern: String::new(),
+            clauses: String::new(),
             predicates: Vec::new(),
             params: Vec::new(),
+            bound: Vec::new(),
             current: String::new(),
             kind: Element::Vertex,
             edge: None,
@@ -84,6 +114,7 @@ impl Compiler {
             drop_null: false,
             max_results: 10_000,
             variable_index: 0,
+            project_edges: false,
         }
     }
 
@@ -110,40 +141,124 @@ impl Compiler {
         Ok(value)
     }
 
-    fn fresh_vertex(&mut self) -> String {
-        let name = format!("v{}", self.variable_index);
+    fn require_element(&self, step: &str) -> Result<String, QueryError> {
+        let value = self.value()?.to_owned();
+        if self.kind == Element::Value {
+            return Err(QueryError(format!("{step} requires an element traverser")));
+        }
+        Ok(value)
+    }
+
+    fn fresh(&mut self, prefix: char) -> String {
+        let name = format!("{prefix}{}", self.variable_index);
         self.variable_index += 1;
         name
+    }
+
+    fn fresh_vertex(&mut self) -> String {
+        self.fresh('v')
+    }
+
+    fn push_match(&mut self, pattern: &str) {
+        self.clauses.push_str("MATCH ");
+        self.clauses.push_str(pattern);
+        self.clauses.push(' ');
+    }
+
+    /// Attaches pending predicates to the preceding MATCH clauses.
+    fn flush_predicates(&mut self) {
+        if !self.predicates.is_empty() {
+            self.clauses.push_str("WHERE ");
+            self.clauses.push_str(&self.predicates.join(" AND "));
+            self.clauses.push(' ');
+            self.predicates.clear();
+        }
+    }
+
+    /// Binds an expression to a fresh variable while keeping every bound variable in scope.
+    fn bind(&mut self, expression: &str) -> String {
+        self.flush_predicates();
+        self.project_edges = false;
+        let variable = self.fresh_vertex();
+        self.clauses.push_str(&format!(
+            "WITH {}, {expression} AS {variable} ",
+            self.bound.join(", ")
+        ));
+        self.bound.push(variable.clone());
+        variable
+    }
+
+    fn start(&mut self, first: &Instruction) -> Result<String, QueryError> {
+        let edges = match first.operator.as_str() {
+            "V" => false,
+            "E" => true,
+            _ => {
+                return Err(QueryError(
+                    "Only V() and E() traversals are supported".into(),
+                ))
+            }
+        };
+        if first.args.len() > MAX_ARGUMENTS {
+            return Err(QueryError(format!(
+                "{}() accepts at most {MAX_ARGUMENTS} ids",
+                first.operator
+            )));
+        }
+        self.variable_index = 1;
+        if edges {
+            let out_vertex = "v0".to_owned();
+            let edge = self.fresh('e');
+            let in_vertex = self.fresh_vertex();
+            self.push_match(&format!("({out_vertex})-[{edge}]->({in_vertex})"));
+            self.project_edges = true;
+            self.bound = vec![out_vertex.clone(), edge.clone(), in_vertex.clone()];
+            self.current = edge;
+            self.kind = Element::Edge;
+            self.result_kind = ResultKind::Edge;
+            self.edge = Some(EdgeContext {
+                out_vertex,
+                in_vertex,
+                other: None,
+            });
+        } else {
+            self.current = "v0".into();
+            self.push_match("(v0)");
+            self.bound = vec!["v0".into()];
+        }
+        if first.args.is_empty() {
+            return Ok(String::new());
+        }
+        let mut ids = Vec::with_capacity(first.args.len());
+        for id in &first.args {
+            let id = integer_id(id).ok_or_else(|| {
+                QueryError(format!(
+                    "{}() ids must be integer graph ids",
+                    first.operator
+                ))
+            })?;
+            ids.push(self.parameter(id));
+        }
+        self.predicates
+            .push(format!("id({}) = requested_id", self.current));
+        self.clauses = format!(
+            "UNWIND [{}] AS requested_id {}",
+            ids.join(", "),
+            self.clauses
+        );
+        // FalkorDB drops the UNWIND input when a later MATCH follows the anchored one, so close
+        // the ID lookup with WITH before any traversal.
+        self.flush_predicates();
+        self.clauses
+            .push_str(&format!("WITH {} ", self.bound.join(", ")));
+        self.project_edges = false;
+        Ok(String::new())
     }
 
     fn compile(mut self, instructions: &[Instruction]) -> Result<CompiledQuery, QueryError> {
         let Some(first) = instructions.first() else {
             return Err(QueryError("Traversal bytecode must contain V()".into()));
         };
-        if first.operator != "V" {
-            return Err(QueryError("Only V() traversals are supported".into()));
-        }
-        if first.args.len() > 128 {
-            return Err(QueryError("V() accepts at most 128 ids".into()));
-        }
-
-        self.current = "v0".into();
-        self.variable_index = 1;
-        self.pattern = "(v0)".into();
-        let mut prefix = String::new();
-        if !first.args.is_empty() {
-            let mut ids = Vec::with_capacity(first.args.len());
-            for id in &first.args {
-                let id = match id {
-                    Value::Int(id) => Scalar::Int(*id),
-                    Value::Long(id) => Scalar::Long(*id),
-                    _ => return Err(QueryError("V() ids must be integer graph ids".into())),
-                };
-                ids.push(self.parameter(id));
-            }
-            prefix = format!("UNWIND [{}] AS requested_id ", ids.join(", "));
-            self.predicates.push("id(v0) = requested_id".into());
-        }
+        let prefix = self.start(first)?;
 
         for instruction in instructions.iter().skip(1) {
             if self.terminal {
@@ -167,13 +282,17 @@ impl Compiler {
             match instruction.operator.as_str() {
                 "hasLabel" => self.has_label(instruction)?,
                 "has" => self.has(instruction)?,
-                "out" | "in" => self.traverse(instruction, false)?,
-                "outE" | "inE" => self.traverse(instruction, true)?,
+                "hasId" => self.has_id(instruction)?,
+                "out" | "in" | "both" => self.traverse(instruction, false)?,
+                "outE" | "inE" | "bothE" => self.traverse(instruction, true)?,
                 "inV" => self.edge_endpoint(instruction, false)?,
                 "outV" => self.edge_endpoint(instruction, true)?,
+                "otherV" => self.other_vertex(instruction)?,
                 "id" => self.project(instruction, "id", ResultKind::Scalar)?,
                 "label" => self.project(instruction, "label", ResultKind::Scalar)?,
                 "values" => self.values(instruction)?,
+                "valueMap" => self.property_map(instruction, false)?,
+                "elementMap" => self.property_map(instruction, true)?,
                 "dedup" => self.dedup(instruction)?,
                 "limit" => self.limit(instruction)?,
                 "count" => self.count(instruction)?,
@@ -185,27 +304,27 @@ impl Compiler {
             }
         }
 
-        let mut query = format!("{prefix}MATCH {} ", self.pattern);
-        if !self.predicates.is_empty() {
-            query.push_str("WHERE ");
-            query.push_str(&self.predicates.join(" AND "));
-            query.push(' ');
+        self.flush_predicates();
+        if self.project_edges {
+            self.clauses
+                .push_str(&format!("WITH {} ", self.bound.join(", ")));
         }
-        query.push_str("WITH ");
-        if self.result_kind == ResultKind::Edge {
-            let (out_vertex, in_vertex) = self.edge.clone().expect("edge endpoints exist");
-            query.push_str(&format!(
-                "{} AS result, {} AS in_vertex, {} AS out_vertex",
-                self.current, in_vertex, out_vertex
-            ));
-        } else {
-            let projection = self.projection.clone().unwrap_or_else(|| match self.kind {
-                Element::Vertex => self.current.clone(),
-                Element::Edge => self.current.clone(),
-                Element::Value => unreachable!("value projections are stored explicitly"),
-            });
-            query.push_str(&projection);
-            query.push_str(" AS result");
+        let mut query = format!("{prefix}{}", self.clauses);
+        match (self.result_kind, &self.projection) {
+            (ResultKind::Edge, _) => {
+                let edge = self.edge.clone().expect("edge endpoints exist");
+                query.push_str(&format!(
+                    "WITH {} AS result, {} AS in_vertex, {} AS out_vertex",
+                    self.current, edge.in_vertex, edge.out_vertex
+                ));
+            }
+            (_, Some(Projection::Expression(expression))) => {
+                query.push_str(&format!("WITH {expression} AS result"));
+            }
+            (_, Some(Projection::Unwind(expression))) => {
+                query.push_str(&format!("UNWIND {expression} AS result WITH result"));
+            }
+            (_, None) => query.push_str(&format!("WITH {} AS result", self.current)),
         }
 
         if self.drop_null {
@@ -227,17 +346,16 @@ impl Compiler {
             } else {
                 query.push_str(" RETURN count(result)");
             }
-        } else if self.result_kind == ResultKind::Edge {
-            let limit = self.limit.unwrap_or(self.max_results as i64 + 1);
-            let parameter = self.parameter(Scalar::Long(limit));
-            query.push_str(&format!(" RETURN {EDGE_COLUMNS} LIMIT {parameter}"));
         } else {
             let limit = self.limit.unwrap_or(self.max_results as i64 + 1);
             let parameter = self.parameter(Scalar::Long(limit));
             let projection = match self.result_kind {
+                ResultKind::Edge => EDGE_COLUMNS,
                 ResultKind::Vertex => VERTEX_COLUMNS,
-                ResultKind::Property => "result, toJSON(result)",
-                _ => "result",
+                ResultKind::Property
+                | ResultKind::ValueMap { .. }
+                | ResultKind::ElementMap { .. } => "result, toJSON(result)",
+                ResultKind::Scalar => "result",
             };
             query.push_str(&format!(" RETURN {projection} LIMIT {parameter}"));
         }
@@ -376,45 +494,158 @@ impl Compiler {
     }
 
     fn has(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
-        let variable = self.value()?.to_owned();
-        if self.kind == Element::Value {
-            return Err(QueryError("has() requires an element traverser".into()));
-        }
+        let variable = self.require_element("has()")?;
         if instruction.args.len() != 2 {
             return Err(QueryError(
-                "has() supports exactly a key and scalar equality value".into(),
+                "has() supports exactly a property key and a scalar value or predicate".into(),
             ));
         }
         let Value::String(key) = &instruction.args[0] else {
             return Err(QueryError("has() property keys must be strings".into()));
         };
-        let value = scalar(&instruction.args[1])
-            .ok_or_else(|| QueryError("has() supports scalar equality values only".into()))?;
-        let value = self.parameter(value);
         let key = cypher_identifier(key)?;
-        self.predicates.push(format!("{variable}.{key} = {value}"));
+        let expression = format!("{variable}.{key}");
+        let predicate = match &instruction.args[1] {
+            Value::Predicate { text, name, args } => {
+                self.predicate(&expression, *text, name, args, scalar, "has()")?
+            }
+            value => {
+                let value = scalar(value).ok_or_else(|| {
+                    QueryError(
+                        "has() supports scalar equality values or eq/neq/within/without/TextP predicates only".into(),
+                    )
+                })?;
+                format!("{expression} = {}", self.parameter(value))
+            }
+        };
+        self.predicates.push(predicate);
         Ok(())
+    }
+
+    fn has_id(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+        let variable = self.require_element("hasId()")?;
+        let expression = format!("id({variable})");
+        let predicate = match instruction.args.as_slice() {
+            [] => return Err(QueryError("hasId() requires at least one id".into())),
+            [Value::Predicate { text, name, args }] => {
+                if *text {
+                    return Err(QueryError(
+                        "hasId() supports only eq/neq/within/without predicates".into(),
+                    ));
+                }
+                self.predicate(&expression, false, name, args, integer_id, "hasId()")?
+            }
+            args => self.membership(&expression, args, false, integer_id, "hasId()")?,
+        };
+        self.predicates.push(predicate);
+        Ok(())
+    }
+
+    /// Compiles a supported `P`/`TextP` predicate over `expression` with parameterized values.
+    fn predicate(
+        &mut self,
+        expression: &str,
+        text: bool,
+        name: &str,
+        args: &[Value],
+        convert: fn(&Value) -> Option<Scalar>,
+        step: &str,
+    ) -> Result<String, QueryError> {
+        match (text, name) {
+            (false, "eq" | "neq") => {
+                let [value] = args else {
+                    return Err(QueryError(format!("{name}() requires one value")));
+                };
+                let value = convert(value).ok_or_else(|| {
+                    QueryError(format!("{step} {name}() requires a supported non-null value"))
+                })?;
+                let operator = if name == "eq" { "=" } else { "<>" };
+                Ok(format!("{expression} {operator} {}", self.parameter(value)))
+            }
+            (false, "within" | "without") => {
+                self.membership(expression, args, name == "without", convert, step)
+            }
+            (true, "startingWith" | "endingWith" | "containing") => {
+                let [Value::String(value)] = args else {
+                    return Err(QueryError(format!(
+                        "TextP.{name}() requires one string value"
+                    )));
+                };
+                let value = self.parameter(Scalar::String(value.clone()));
+                let operator = match name {
+                    "startingWith" => "STARTS WITH",
+                    "endingWith" => "ENDS WITH",
+                    _ => "CONTAINS",
+                };
+                Ok(format!("{expression} {operator} {value}"))
+            }
+            (true, name) => Err(QueryError(format!(
+                "Unsupported text predicate '{name}'; only startingWith, endingWith, and containing are supported"
+            ))),
+            (false, name) => Err(QueryError(format!(
+                "Unsupported predicate '{name}'; only eq, neq, within, and without are supported"
+            ))),
+        }
+    }
+
+    fn membership(
+        &mut self,
+        expression: &str,
+        args: &[Value],
+        negate: bool,
+        convert: fn(&Value) -> Option<Scalar>,
+        step: &str,
+    ) -> Result<String, QueryError> {
+        // Drivers encode within(a, b) either as separate values or as one collection.
+        let values = match args {
+            [Value::List(values)] => values.as_slice(),
+            args => args,
+        };
+        if values.len() > MAX_ARGUMENTS {
+            return Err(QueryError(format!(
+                "{step} accepts at most {MAX_ARGUMENTS} values"
+            )));
+        }
+        let mut parameters = Vec::with_capacity(values.len());
+        for value in values {
+            let value = convert(value)
+                .ok_or_else(|| QueryError(format!("{step} requires supported non-null values")))?;
+            parameters.push(self.parameter(value));
+        }
+        // A single-value equality lets FalkorDB seek IDs instead of scanning.
+        Ok(match (parameters.as_slice(), negate) {
+            ([value], false) => format!("{expression} = {value}"),
+            ([value], true) => format!("{expression} <> {value}"),
+            // `null IN []` is false, so an empty negation must still require the property.
+            ([], true) => format!("{expression} IS NOT NULL"),
+            (_, false) => format!("{expression} IN [{}]", parameters.join(", ")),
+            (_, true) => format!("NOT {expression} IN [{}]", parameters.join(", ")),
+        })
     }
 
     fn traverse(&mut self, instruction: &Instruction, edge_result: bool) -> Result<(), QueryError> {
         let from = self.require_vertex(&instruction.operator)?.to_owned();
-        let next = self.fresh_vertex();
-        let edge = format!("e{}", self.variable_index);
-        self.variable_index += 1;
-        let directed = instruction.operator.starts_with("out");
-        let pattern = if directed {
-            format!("({from})-[{edge}]->({next})")
-        } else {
-            format!("({next})-[{edge}]->({from})")
-        };
-        self.pattern.push_str(&format!("MATCH {pattern} "));
-
-        if instruction.args.len() > 128 {
+        if instruction.args.len() > MAX_ARGUMENTS {
             return Err(QueryError(format!(
-                "{} accepts at most 128 labels",
+                "{} accepts at most {MAX_ARGUMENTS} labels",
                 instruction.operator
             )));
         }
+        let next = self.fresh_vertex();
+        let edge = self.fresh('e');
+        let operator = instruction.operator.as_str();
+        let pattern = if operator.starts_with("out") {
+            format!("({from})-[{edge}]->({next})")
+        } else if operator.starts_with("in") {
+            format!("({next})-[{edge}]->({from})")
+        } else {
+            format!("({from})-[{edge}]-({next})")
+        };
+        self.push_match(&pattern);
+        self.project_edges = true;
+        self.bound.push(edge.clone());
+        self.bound.push(next.clone());
+
         if !instruction.args.is_empty() {
             let mut labels = Vec::with_capacity(instruction.args.len());
             for label in &instruction.args {
@@ -434,10 +665,39 @@ impl Compiler {
             self.predicates.push(predicate);
         }
 
+        let context = if operator.starts_with("out") {
+            EdgeContext {
+                out_vertex: from,
+                in_vertex: next.clone(),
+                other: Some(next.clone()),
+            }
+        } else if operator.starts_with("in") {
+            EdgeContext {
+                out_vertex: next.clone(),
+                in_vertex: from,
+                other: Some(next.clone()),
+            }
+        } else {
+            // An undirected pattern yields a self-loop once, but Gremlin's both()/bothE()
+            // traverse it once in each direction.
+            self.flush_predicates();
+            self.project_edges = false;
+            let duplicate = self.fresh('d');
+            self.clauses.push_str(&format!(
+                "UNWIND CASE WHEN id(startNode({edge})) = id(endNode({edge})) THEN [0, 1] ELSE [0] END AS {duplicate} WITH {} ",
+                self.bound.join(", ")
+            ));
+            EdgeContext {
+                out_vertex: format!("startNode({edge})"),
+                in_vertex: format!("endNode({edge})"),
+                other: Some(next.clone()),
+            }
+        };
+
         if edge_result {
             self.current = edge;
             self.kind = Element::Edge;
-            self.edge = Some(if directed { (from, next) } else { (next, from) });
+            self.edge = Some(context);
             self.result_kind = ResultKind::Edge;
         } else {
             self.current = next;
@@ -462,8 +722,38 @@ impl Compiler {
                 instruction.operator
             )));
         }
-        let (source, target) = self.edge.take().expect("edge endpoints exist");
-        self.current = if out { source } else { target };
+        let context = self.edge.take().expect("edge endpoints exist");
+        let endpoint = if out {
+            context.out_vertex
+        } else {
+            context.in_vertex
+        };
+        self.current = if self.bound.contains(&endpoint) {
+            endpoint
+        } else {
+            self.bind(&endpoint)
+        };
+        self.kind = Element::Vertex;
+        self.result_kind = ResultKind::Vertex;
+        Ok(())
+    }
+
+    fn other_vertex(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+        self.value()?;
+        if !instruction.args.is_empty() {
+            return Err(QueryError("otherV does not accept arguments".into()));
+        }
+        if self.kind != Element::Edge {
+            return Err(QueryError("otherV requires an edge traverser".into()));
+        }
+        let Some(other) = self.edge.as_ref().and_then(|edge| edge.other.clone()) else {
+            return Err(QueryError(
+                "otherV requires an edge reached from a vertex with outE(), inE(), or bothE()"
+                    .into(),
+            ));
+        };
+        self.edge = None;
+        self.current = other;
         self.kind = Element::Vertex;
         self.result_kind = ResultKind::Vertex;
         Ok(())
@@ -495,30 +785,109 @@ impl Compiler {
                 )))
             }
         };
-        self.projection = Some(expression);
+        self.projection = Some(Projection::Expression(expression));
         self.kind = Element::Value;
         self.result_kind = result_kind;
         Ok(())
     }
 
-    fn values(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
-        let variable = self.value()?.to_owned();
-        if self.kind == Element::Value {
-            return Err(QueryError("values() requires an element traverser".into()));
+    /// Validates property-key arguments and removes repeated keys, as Gremlin does.
+    fn property_keys(&mut self, instruction: &Instruction) -> Result<Vec<String>, QueryError> {
+        self.property_key_list(&instruction.operator, &instruction.args)
+    }
+
+    fn property_key_list(&mut self, step: &str, args: &[Value]) -> Result<Vec<String>, QueryError> {
+        if args.len() > MAX_ARGUMENTS {
+            return Err(QueryError(format!(
+                "{step}() accepts at most {MAX_ARGUMENTS} property keys"
+            )));
         }
-        if instruction.args.len() != 1 {
+        let mut keys: Vec<&String> = Vec::with_capacity(args.len());
+        for key in args {
+            let Value::String(key) = key else {
+                return Err(QueryError(format!(
+                    "{step}() property keys must be strings"
+                )));
+            };
+            cypher_identifier(key)?;
+            if !keys.contains(&key) {
+                keys.push(key);
+            }
+        }
+        Ok(keys
+            .into_iter()
+            .map(|key| self.parameter(Scalar::String(key.clone())))
+            .collect())
+    }
+
+    fn values(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+        let variable = self.require_element("values()")?;
+        if instruction.args.is_empty() {
             return Err(QueryError(
-                "values() supports exactly one property key".into(),
+                "values() requires at least one property key".into(),
             ));
         }
-        let Value::String(key) = &instruction.args[0] else {
-            return Err(QueryError("values() property keys must be strings".into()));
+        let projection = if let [Value::String(key)] = instruction.args.as_slice() {
+            let key = cypher_identifier(key)?;
+            Projection::Expression(format!("{variable}.{key}"))
+        } else {
+            let keys = self.property_keys(instruction)?;
+            Projection::Unwind(format!(
+                "[property_key IN [{}] | {variable}[property_key]]",
+                keys.join(", ")
+            ))
         };
-        let key = cypher_identifier(key)?;
-        self.projection = Some(format!("{variable}.{key}"));
+        self.projection = Some(projection);
         self.kind = Element::Value;
         self.result_kind = ResultKind::Property;
         self.drop_null = true;
+        Ok(())
+    }
+
+    fn property_map(&mut self, instruction: &Instruction, element: bool) -> Result<(), QueryError> {
+        let step = &instruction.operator;
+        let variable = self.require_element(&format!("{step}()"))?;
+        // valueMap(false, keys...) is the property-only overload; only `true` adds tokens.
+        let args =
+            match instruction.args.first() {
+                Some(Value::Boolean(true)) if !element => return Err(QueryError(
+                    "valueMap(true) is unsupported; use elementMap() to include the id and label"
+                        .into(),
+                )),
+                Some(Value::Boolean(false)) if !element => &instruction.args[1..],
+                _ => &instruction.args[..],
+            };
+        let keys = self.property_key_list(step, args)?;
+        let pairs = if keys.is_empty() {
+            format!("[property_key IN keys({variable}) | [property_key, {variable}[property_key]]]")
+        } else {
+            format!(
+                "[property_key IN [{}] WHERE {variable}[property_key] IS NOT NULL | [property_key, {variable}[property_key]]]",
+                keys.join(", ")
+            )
+        };
+        let edge = self.kind == Element::Edge;
+        let expression = match (element, edge) {
+            (false, _) => pairs,
+            (true, false) => {
+                format!("[id({variable}), coalesce(head(labels({variable})), ''), {pairs}]")
+            }
+            (true, true) => {
+                let context = self.edge.clone().expect("edge endpoints exist");
+                let (in_vertex, out_vertex) = (context.in_vertex, context.out_vertex);
+                format!(
+                    "[id({variable}), type({variable}), {pairs}, id({in_vertex}), coalesce(head(labels({in_vertex})), ''), id({out_vertex}), coalesce(head(labels({out_vertex})), '')]"
+                )
+            }
+        };
+        self.projection = Some(Projection::Expression(expression));
+        self.kind = Element::Value;
+        self.edge = None;
+        self.result_kind = if element {
+            ResultKind::ElementMap { edge }
+        } else {
+            ResultKind::ValueMap { edge }
+        };
         Ok(())
     }
 
@@ -682,6 +1051,14 @@ fn write_identifier(name: &str) -> Result<String, QueryError> {
         ));
     }
     cypher_identifier(name)
+}
+
+fn integer_id(value: &Value) -> Option<Scalar> {
+    match value {
+        Value::Int(id) => Some(Scalar::Int(*id)),
+        Value::Long(id) => Some(Scalar::Long(*id)),
+        _ => None,
+    }
 }
 
 fn scalar(value: &Value) -> Option<Scalar> {
@@ -989,6 +1366,297 @@ mod tests {
         assert!(query
             .text
             .contains("WITH DISTINCT result RETURN count(result)"));
+    }
+
+    fn predicate(text: bool, name: &str, args: Vec<Value>) -> Value {
+        Value::Predicate {
+            text,
+            name: name.into(),
+            args,
+        }
+    }
+
+    fn string(value: &str) -> Value {
+        Value::String(value.into())
+    }
+
+    #[test]
+    fn compiles_edge_starts_with_parameterized_ids() {
+        let query = compile(&request(vec![
+            step("E", vec![Value::Long(4), Value::Int(4)]),
+            step("outV", vec![]),
+        ]))
+        .unwrap();
+        assert!(query.text.starts_with(
+            "CYPHER p0=4 p1=4 p2=10001 UNWIND [$p0, $p1] AS requested_id MATCH (v0)-[e1]->(v2) WHERE id(e1) = requested_id WITH v0, e1, v2 WITH v0 AS result"
+        ));
+        assert_eq!(query.kind, ResultKind::Vertex);
+
+        for traversal in [
+            vec![step("E", vec![string("1")])],
+            vec![step("E", vec![]), step("otherV", vec![])],
+            vec![step("E", vec![]), step("hasLabel", vec![string("KNOWS")])],
+        ] {
+            assert!(compile(&request(traversal)).is_err());
+        }
+    }
+
+    #[test]
+    fn duplicates_self_loops_for_undirected_traversals() {
+        let query = compile(&request(vec![
+            step("V", vec![]),
+            step("bothE", vec![string("LIKES")]),
+            step("has", vec![string("weight"), Value::Long(2)]),
+            step("inV", vec![]),
+        ]))
+        .unwrap();
+        assert!(query.text.contains(
+            "MATCH (v0)-[e2]-(v1) WHERE type(e2) = $p0 UNWIND CASE WHEN id(startNode(e2)) = id(endNode(e2)) THEN [0, 1] ELSE [0] END AS d3 WITH v0, e2, v1 WHERE e2.`weight` = $p1 WITH v0, e2, v1, endNode(e2) AS v4 WITH v4 AS result"
+        ));
+
+        let edge = compile(&request(vec![step("V", vec![]), step("bothE", vec![])])).unwrap();
+        assert!(edge
+            .text
+            .contains("WITH e2 AS result, endNode(e2) AS in_vertex, startNode(e2) AS out_vertex"));
+
+        let other = compile(&request(vec![
+            step("V", vec![]),
+            step("inE", vec![]),
+            step("otherV", vec![]),
+        ]))
+        .unwrap();
+        assert!(other
+            .text
+            .contains("MATCH (v1)-[e2]->(v0) WITH v0, e2, v1 WITH v1 AS result"));
+
+        // FalkorDB loses UNWIND rows when another MATCH follows the anchored ID lookup.
+        let anchored = compile(&request(vec![
+            step("V", vec![Value::Long(1), Value::Long(1)]),
+            step("out", vec![]),
+        ]))
+        .unwrap();
+        assert!(anchored.text.contains(
+            "UNWIND [$p0, $p1] AS requested_id MATCH (v0) WHERE id(v0) = requested_id WITH v0 MATCH (v0)-[e2]->(v1) WITH v0, e2, v1 WITH v1 AS result"
+        ));
+
+        // Unreferenced edge aliases would let FalkorDB collapse parallel edges.
+        let out = compile(&request(vec![step("V", vec![]), step("out", vec![])])).unwrap();
+        assert!(out
+            .text
+            .contains("MATCH (v0)-[e2]->(v1) WITH v0, e2, v1 WITH v1 AS result"));
+    }
+
+    #[test]
+    fn compiles_supported_predicates_with_parameters() {
+        let query = compile(&request(vec![
+            step("V", vec![]),
+            step(
+                "has",
+                vec![
+                    string("name`"),
+                    predicate(true, "startingWith", vec![string("A') OR true //")]),
+                ],
+            ),
+            step(
+                "has",
+                vec![
+                    string("age"),
+                    predicate(
+                        false,
+                        "within",
+                        vec![Value::List(vec![Value::Int(1), string("x")])],
+                    ),
+                ],
+            ),
+            step(
+                "has",
+                vec![string("age"), predicate(false, "without", vec![])],
+            ),
+            step(
+                "has",
+                vec![
+                    string("age"),
+                    predicate(false, "neq", vec![Value::Double(1.5)]),
+                ],
+            ),
+            step(
+                "hasId",
+                vec![predicate(
+                    false,
+                    "without",
+                    vec![Value::Long(3), Value::Long(4)],
+                )],
+            ),
+            step("hasId", vec![Value::Int(7)]),
+        ]))
+        .unwrap();
+        assert!(query.text.contains(
+            "WHERE v0.`name``` STARTS WITH $p0 AND v0.`age` IN [$p1, $p2] AND v0.`age` IS NOT NULL AND v0.`age` <> $p3 AND NOT id(v0) IN [$p4, $p5] AND id(v0) = $p6"
+        ));
+        assert!(query
+            .text
+            .starts_with("CYPHER p0=\"A') OR true //\" p1=1 p2=\"x\" "));
+
+        let text = |name: &str| {
+            compile(&request(vec![
+                step("V", vec![]),
+                step(
+                    "has",
+                    vec![string("name"), predicate(true, name, vec![string("a")])],
+                ),
+            ]))
+            .map(|query| query.text)
+        };
+        assert!(text("endingWith").unwrap().contains("ENDS WITH $p0"));
+        assert!(text("containing").unwrap().contains("CONTAINS $p0"));
+        assert!(text("regex")
+            .unwrap_err()
+            .0
+            .contains("Unsupported text predicate"));
+    }
+
+    #[test]
+    fn rejects_unsupported_predicate_arguments() {
+        let too_many = Value::List((0..129).map(Value::Int).collect());
+        for (args, error) in [
+            (
+                vec![string("age"), predicate(false, "gt", vec![Value::Int(1)])],
+                "Unsupported predicate",
+            ),
+            (
+                vec![string("age"), predicate(false, "eq", vec![Value::Null])],
+                "non-null",
+            ),
+            (
+                vec![string("age"), predicate(false, "eq", vec![])],
+                "one value",
+            ),
+            (
+                vec![string("age"), predicate(false, "within", vec![too_many])],
+                "at most 128",
+            ),
+            (
+                vec![
+                    string("age"),
+                    predicate(true, "containing", vec![Value::Int(1)]),
+                ],
+                "one string",
+            ),
+            (
+                vec![string("age"), predicate(false, "and", vec![])],
+                "Unsupported predicate",
+            ),
+        ] {
+            let message = compile(&request(vec![step("V", vec![]), step("has", args)]))
+                .unwrap_err()
+                .0;
+            assert!(message.contains(error), "{message}");
+        }
+        for args in [
+            vec![],
+            vec![string("1")],
+            vec![predicate(true, "containing", vec![string("1")])],
+            vec![predicate(false, "eq", vec![Value::Double(1.0)])],
+        ] {
+            assert!(compile(&request(vec![step("V", vec![]), step("hasId", args)])).is_err());
+        }
+    }
+
+    #[test]
+    fn compiles_multi_key_values_and_property_maps() {
+        let values = compile(&request(vec![
+            step("V", vec![]),
+            step(
+                "values",
+                vec![string("name"), string("age"), string("name")],
+            ),
+        ]))
+        .unwrap();
+        assert!(values.text.starts_with("CYPHER p0=\"name\" p1=\"age\" "));
+        assert!(values.text.contains(
+            "UNWIND [property_key IN [$p0, $p1] | v0[property_key]] AS result WITH result WHERE result IS NOT NULL RETURN result, toJSON(result)"
+        ));
+        assert_eq!(values.kind, ResultKind::Property);
+
+        let value_map = compile(&request(vec![
+            step("V", vec![]),
+            step("valueMap", vec![string("na`me")]),
+        ]))
+        .unwrap();
+        assert!(value_map.text.contains(
+            "WITH [property_key IN [$p0] WHERE v0[property_key] IS NOT NULL | [property_key, v0[property_key]]] AS result"
+        ));
+        assert_eq!(value_map.kind, ResultKind::ValueMap { edge: false });
+
+        let element_map = compile(&request(vec![
+            step("V", vec![]),
+            step("outE", vec![]),
+            step("elementMap", vec![]),
+            step("dedup", vec![]),
+        ]))
+        .unwrap();
+        assert!(element_map.text.contains(
+            "WITH [id(e2), type(e2), [property_key IN keys(e2) | [property_key, e2[property_key]]], id(v1), coalesce(head(labels(v1)), ''), id(v0), coalesce(head(labels(v0)), '')] AS result WITH DISTINCT result"
+        ));
+        assert_eq!(element_map.kind, ResultKind::ElementMap { edge: true });
+
+        // valueMap(false, keys...) is the property-only overload and compiles identically.
+        for keys in [vec![], vec![string("name"), string("age")]] {
+            let plain = compile(&request(vec![
+                step("V", vec![]),
+                step("valueMap", keys.clone()),
+            ]))
+            .unwrap();
+            let mut with_false = vec![Value::Boolean(false)];
+            with_false.extend(keys);
+            let explicit = compile(&request(vec![
+                step("V", vec![]),
+                step("valueMap", with_false),
+            ]))
+            .unwrap();
+            assert_eq!(plain, explicit);
+            assert_eq!(explicit.kind, ResultKind::ValueMap { edge: false });
+        }
+
+        for traversal in [
+            vec![step("V", vec![]), step("values", vec![])],
+            vec![
+                step("V", vec![]),
+                step("valueMap", vec![Value::Boolean(true)]),
+            ],
+            vec![
+                step("V", vec![]),
+                step("valueMap", vec![Value::Boolean(true), string("name")]),
+            ],
+            vec![
+                step("V", vec![]),
+                step("valueMap", vec![string("name"), Value::Boolean(false)]),
+            ],
+            vec![
+                step("V", vec![]),
+                step(
+                    "valueMap",
+                    vec![Value::Boolean(false), Value::Boolean(false)],
+                ),
+            ],
+            vec![
+                step("V", vec![]),
+                step("elementMap", vec![Value::Boolean(false)]),
+            ],
+            vec![step("V", vec![]), step("elementMap", vec![Value::Int(1)])],
+            vec![
+                step("V", vec![]),
+                step("id", vec![]),
+                step("valueMap", vec![]),
+            ],
+            vec![
+                step("V", vec![]),
+                step("valueMap", vec![]),
+                step("out", vec![]),
+            ],
+        ] {
+            assert!(compile(&request(traversal)).is_err());
+        }
     }
 
     #[test]

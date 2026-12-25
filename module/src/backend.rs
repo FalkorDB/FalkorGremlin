@@ -1,4 +1,4 @@
-use gremlin_core::{CompiledQuery, GraphValue, ResultKind, Vertex};
+use gremlin_core::{CompiledQuery, Direction, GraphValue, ResultKind, Token, Vertex};
 use redis::Value as RedisValue;
 use serde_json::Value as JsonValue;
 use std::io;
@@ -348,11 +348,12 @@ fn parse_row(columns: &[RedisValue], kind: ResultKind) -> Result<GraphValue, Str
     };
     match (kind, columns) {
         (ResultKind::Scalar, [value]) => parse_scalar(value, None),
-        (ResultKind::Property, [value, json]) => {
-            let json = compact_string(json)?;
-            let exact = serde_json::from_str(&json)
-                .map_err(|error| format!("FalkorDB returned invalid property JSON: {error}"))?;
-            parse_scalar(value, Some(&exact))
+        (ResultKind::Property, [value, json]) => exact_value(value, json),
+        (ResultKind::ValueMap { edge }, [value, json]) => {
+            property_map(exact_value(value, json)?, !edge, Vec::new())
+        }
+        (ResultKind::ElementMap { edge }, [value, json]) => {
+            element_map(exact_value(value, json)?, edge)
         }
         (ResultKind::Vertex, [id, label]) => Ok(GraphValue::Vertex(vertex(id, label)?)),
         (ResultKind::Edge, [id, label, in_id, in_label, out_id, out_label]) => {
@@ -366,6 +367,73 @@ fn parse_row(columns: &[RedisValue], kind: ResultKind) -> Result<GraphValue, Str
         }
         _ => Err("FalkorDB returned an unexpected number of columns".into()),
     }
+}
+
+fn exact_value(value: &RedisValue, json: &RedisValue) -> Result<GraphValue, String> {
+    let json = compact_string(json)?;
+    let exact = serde_json::from_str(&json)
+        .map_err(|error| format!("FalkorDB returned invalid property JSON: {error}"))?;
+    parse_scalar(value, Some(&exact))
+}
+
+/// Converts `[[key, value], ...]` property pairs into a Gremlin map appended to `entries`.
+fn property_map(
+    pairs: GraphValue,
+    wrap_values: bool,
+    mut entries: Vec<(GraphValue, GraphValue)>,
+) -> Result<GraphValue, String> {
+    let GraphValue::List(pairs) = pairs else {
+        return Err("FalkorDB returned invalid property pairs".into());
+    };
+    for pair in pairs {
+        let GraphValue::List(pair) = pair else {
+            return Err("FalkorDB returned an invalid property pair".into());
+        };
+        let Ok([key @ GraphValue::String(_), value]) = <[GraphValue; 2]>::try_from(pair) else {
+            return Err("FalkorDB returned an invalid property pair".into());
+        };
+        // Gremlin represents vertex properties in valueMap() as lists of values.
+        let value = if wrap_values {
+            GraphValue::List(vec![value])
+        } else {
+            value
+        };
+        entries.push((key, value));
+    }
+    Ok(GraphValue::Map(entries))
+}
+
+fn element_reference(id: GraphValue, label: GraphValue) -> Result<GraphValue, String> {
+    match (&id, &label) {
+        (GraphValue::Long(_), GraphValue::String(_)) => Ok(GraphValue::Map(vec![
+            (GraphValue::Token(Token::Id), id),
+            (GraphValue::Token(Token::Label), label),
+        ])),
+        _ => Err("FalkorDB returned an invalid element id or label".into()),
+    }
+}
+
+fn element_map(value: GraphValue, edge: bool) -> Result<GraphValue, String> {
+    let GraphValue::List(columns) = value else {
+        return Err("FalkorDB returned an invalid element map".into());
+    };
+    let mut columns = columns.into_iter();
+    let expected = if edge { 7 } else { 3 };
+    if columns.len() != expected {
+        return Err("FalkorDB returned an invalid element map".into());
+    }
+    let mut next = || columns.next().expect("length checked");
+    let GraphValue::Map(mut entries) = element_reference(next(), next())? else {
+        unreachable!("element references are maps");
+    };
+    let pairs = next();
+    if edge {
+        let in_vertex = element_reference(next(), next())?;
+        let out_vertex = element_reference(next(), next())?;
+        entries.push((GraphValue::Direction(Direction::In), in_vertex));
+        entries.push((GraphValue::Direction(Direction::Out), out_vertex));
+    }
+    property_map(pairs, false, entries)
 }
 
 fn compact(value: &RedisValue) -> Result<(i64, &RedisValue), String> {
@@ -436,10 +504,10 @@ fn estimate_size(value: &GraphValue) -> usize {
             size.saturating_add(estimate_size(value))
         }),
         GraphValue::Map(values) => values.iter().fold(8usize, |size, (key, value)| {
-            size.saturating_add(key.len())
-                .saturating_add(8)
+            size.saturating_add(estimate_size(key))
                 .saturating_add(estimate_size(value))
         }),
+        GraphValue::Token(_) | GraphValue::Direction(_) => 16,
         GraphValue::Vertex(vertex) => vertex.label.len().saturating_add(24),
         GraphValue::Edge {
             label,
@@ -591,6 +659,90 @@ mod tests {
                 GraphValue::String("true".into()),
             ])
         );
+    }
+
+    fn list(values: Vec<RedisValue>) -> RedisValue {
+        tagged(6, RedisValue::Array(values))
+    }
+
+    fn pair(key: &str, value: RedisValue) -> RedisValue {
+        list(vec![tagged(2, text(key)), value])
+    }
+
+    #[test]
+    fn converts_property_maps_to_gremlin_shapes() {
+        let pairs = list(vec![
+            pair("score", tagged(5, text("1"))),
+            pair("tags", list(vec![tagged(3, RedisValue::Int(1))])),
+        ]);
+        let json = tagged(2, text(r#"[["score",1.0000000000000002],["tags",[1]]]"#));
+        let score = (
+            GraphValue::String("score".into()),
+            GraphValue::Double(1.0000000000000002),
+        );
+        let tags = GraphValue::List(vec![GraphValue::Long(1)]);
+        assert_eq!(
+            parse_row(
+                &[pairs.clone(), json.clone()],
+                ResultKind::ValueMap { edge: false }
+            )
+            .unwrap(),
+            GraphValue::Map(vec![
+                (score.0.clone(), GraphValue::List(vec![score.1.clone()])),
+                (
+                    GraphValue::String("tags".into()),
+                    GraphValue::List(vec![tags.clone()])
+                ),
+            ])
+        );
+        assert_eq!(
+            parse_row(&[pairs, json], ResultKind::ValueMap { edge: true }).unwrap(),
+            GraphValue::Map(vec![
+                score.clone(),
+                (GraphValue::String("tags".into()), tags),
+            ])
+        );
+
+        let element = list(vec![
+            tagged(3, RedisValue::Int(7)),
+            tagged(2, text("KNOWS")),
+            list(vec![pair("score", tagged(5, text("1")))]),
+            tagged(3, RedisValue::Int(2)),
+            tagged(2, text("Person")),
+            tagged(3, RedisValue::Int(1)),
+            tagged(2, text("Person")),
+        ]);
+        let json = tagged(
+            2,
+            text(r#"[7,"KNOWS",[["score",1.0000000000000002]],2,"Person",1,"Person"]"#),
+        );
+        let reference = |id| {
+            GraphValue::Map(vec![
+                (GraphValue::Token(Token::Id), GraphValue::Long(id)),
+                (
+                    GraphValue::Token(Token::Label),
+                    GraphValue::String("Person".into()),
+                ),
+            ])
+        };
+        assert_eq!(
+            parse_row(
+                &[element.clone(), json.clone()],
+                ResultKind::ElementMap { edge: true }
+            )
+            .unwrap(),
+            GraphValue::Map(vec![
+                (GraphValue::Token(Token::Id), GraphValue::Long(7)),
+                (
+                    GraphValue::Token(Token::Label),
+                    GraphValue::String("KNOWS".into())
+                ),
+                (GraphValue::Direction(Direction::In), reference(2)),
+                (GraphValue::Direction(Direction::Out), reference(1)),
+                score,
+            ])
+        );
+        assert!(parse_row(&[element, json], ResultKind::ElementMap { edge: false }).is_err());
     }
 
     #[tokio::test]

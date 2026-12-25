@@ -103,25 +103,57 @@ FalkorDB query. Read traversals always use `GRAPH.RO_QUERY`.
 
 | Step | Support and restrictions |
 | --- | --- |
-| `V()` | All vertices, or up to 128 numeric FalkorDB IDs |
+| `V()` | All vertices, or up to 128 integer FalkorDB vertex IDs |
+| `E()` | All edges, or up to 128 integer FalkorDB edge IDs |
 | `hasLabel(labels...)` | Vertex traversers; matches any supplied string label |
-| `has(key, value)` | Element traversers; one property key and scalar equality (`boolean`, finite number, or string) |
-| `out(labels...)`, `in(labels...)` | Vertex traversers; optional relationship labels |
-| `outE(labels...)`, `inE(labels...)` | Vertex traversers; optional relationship labels; returns native edge references |
+| `has(key, value)` | Element traversers; scalar equality (`boolean`, finite number, or string) |
+| `has(key, predicate)` | Element traversers; one of the predicates below |
+| `hasId(ids...)`, `hasId(predicate)` | Vertex or edge traversers; integer IDs or `eq`/`neq`/`within`/`without` over integer IDs |
+| `out(labels...)`, `in(labels...)`, `both(labels...)` | Vertex traversers; optional relationship labels |
+| `outE(labels...)`, `inE(labels...)`, `bothE(labels...)` | Vertex traversers; optional relationship labels; returns native edge references |
 | `inV()`, `outV()` | Edge traversers only |
+| `otherV()` | Edges reached with `outE()`, `inE()`, or `bothE()`; not directly after `E()` |
 | `id()` | Vertex or edge traversers; returns numeric IDs |
 | `label()` | Vertex or edge traversers; for multi-label vertices returns the first FalkorDB label |
-| `values(key)` | One property key; supports strings, signed integers, booleans, finite doubles, and lists of supported values. Absent/null properties are omitted |
+| `values(keys...)` | One or more property keys; supports strings, signed integers, booleans, finite doubles, and lists of supported values. Absent/null properties are omitted |
+| `valueMap(keys...)` | Element traversers; all properties when no key is given. Vertex values are single-element lists; edge values are not |
+| `elementMap(keys...)` | Element traversers; includes `T.id` and `T.label`, plus `Direction.IN`/`Direction.OUT` vertex references for edges |
 | `dedup()` | May appear once after traversal/projection steps and before only `limit()` or `count()` |
 | `limit(n)` | One non-negative integer, at most `max-results`; final step or directly before `count()` |
 | `count()` | Terminal step; counts traversers, including duplicates unless preceded by `dedup()` |
 
-Multiple FalkorDB labels are all considered by `hasLabel()`, while a returned
-Gremlin vertex's single label is the first FalkorDB label. `V()` IDs must be
-integer graph IDs. `has()` does not support predicates or collections.
-Traversal strategies/source instructions, scripts, lambdas, sessions,
-transactions, other processors, aliases besides `g`, and unlisted steps and
-request arguments are unsupported.
+Supported predicates:
+
+| Predicate | Meaning |
+| --- | --- |
+| `P.eq(value)`, `P.neq(value)` | Equality or inequality with one scalar; elements without the property never match |
+| `P.within(values...)`, `P.without(values...)` | Membership in up to 128 scalars (as varargs or one collection); `within()` matches nothing, and `without()` matches every element that has the property |
+| `TextP.startingWith(s)`, `TextP.endingWith(s)`, `TextP.containing(s)` | Case-sensitive string matching with one string argument |
+
+Traversers keep Gremlin multiplicity: parallel edges produce duplicate
+traversers, and `both()`/`bothE()` traverse a self-loop once in each direction.
+`values(keys...)`, `valueMap()`, and `elementMap()` ignore repeated keys and
+omit absent properties. Multiple FalkorDB labels are all considered by
+`hasLabel()`, while a returned Gremlin vertex's single label is the first
+FalkorDB label. IDs must be integer graph IDs. Unlike TinkerGraph, which raises
+an error, `TextP` predicates skip non-string property values. Within one element,
+the order of `values(keys...)` results and map entries may differ from
+TinkerGraph.
+
+FalkorDB stores every integer as a 64-bit value, so integer properties are
+returned as GraphBinary `Long` in `values()`, `valueMap()`, and `elementMap()`.
+That includes values written as Java `Integer`, `Short`, or `Byte`. Results are
+numerically equal to TinkerGraph's, but a client that compares boxed types
+sees, for example, `29L` instead of `29`. FalkorDB does not record the original
+width, so FalkorGremlin does not narrow results.
+
+Other predicates (`lt`, `gt`, `between`, `inside`, `outside`, `not*` and regex
+`TextP` variants, `P.and`/`P.or`/`P.not`), `has(label, key, value)`, `has(key)`,
+`hasNot()`, `is()`, `values()` without keys, `valueMap(true)` and `with()`
+modulators, `hasLabel()` with predicates, and `T` tokens as `has()` keys are
+unsupported. Traversal strategies/source instructions, scripts, lambdas,
+sessions, transactions, other processors, aliases besides `g`, and unlisted
+steps and request arguments are unsupported.
 
 ### Opt-in writes
 
@@ -176,7 +208,7 @@ tests/integration/run.sh
 The runner requires Docker with host-network support, `redis-cli`, Python 3.10+
 with `venv`, a JDK, and Maven. It builds the release module, downloads pinned
 Python drivers and Java dependencies, seeds the same graph for both drivers,
-compares supported traversals against TinkerGraph, verifies command and
+compares supported traversals and predicates against TinkerGraph, verifies command and
 graph-key ACL checks, tests oversized request closure and bounded large-result
 rejection/recovery, and checks safe module unload. Set
 `FALKORGREMLIN_IMAGE` to choose another FalkorDB image, or
