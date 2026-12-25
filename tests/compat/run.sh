@@ -48,7 +48,7 @@ for port in "$GREMLIN_PORT" "$VALKEY_PORT"; do
 done
 docker run --detach --rm --name "$CONTAINER" --network host \
   -e "VALKEY_ARGS=--bind 127.0.0.1 --port $VALKEY_PORT --requirepass secret" \
-  -e "FALKORDB_ARGS=--loadmodule /tmp/libfalkorgremlin_module.so graph social port $GREMLIN_PORT valkey-port $VALKEY_PORT allow-writes true" \
+  -e "FALKORDB_ARGS=--loadmodule /tmp/libfalkorgremlin_module.so graph social port $GREMLIN_PORT valkey-port $VALKEY_PORT allow-writes true allow-drop-all true" \
   -v "$MODULE:/tmp/libfalkorgremlin_module.so:ro" \
   "$IMAGE" >/dev/null
 

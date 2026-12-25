@@ -54,6 +54,8 @@ pub struct CompiledQuery {
     pub kind: ResultKind,
     pub max_results: usize,
     pub is_write: bool,
+    /// Deletes every vertex or edge because nothing narrows the traversal.
+    pub drops_all: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1249,6 +1251,7 @@ impl Compiler {
             kind,
             max_results: self.max_results,
             is_write,
+            drops_all: false,
         }
     }
 
@@ -2054,6 +2057,7 @@ pub fn compile_with_result_limit(
     if discard {
         compiled.kind = ResultKind::Empty;
     }
+    compiled.drops_all = drops_all(steps);
     Ok(compiled)
 }
 
@@ -2089,6 +2093,26 @@ fn merge_entries<'a>(
 fn merge_scalar(value: &Value, step: &str) -> Result<Scalar, QueryError> {
     scalar(value)
         .ok_or_else(|| QueryError(format!("{step}() property values must be non-null scalars")))
+}
+
+/// `V()` or `E()` without IDs that reaches `drop()` through steps that keep every element.
+fn drops_all(steps: &[Instruction]) -> bool {
+    let [source, middle @ .., last] = steps else {
+        return false;
+    };
+    last.operator == "drop"
+        && matches!(source.operator.as_str(), "V" | "E")
+        && source.args.is_empty()
+        && middle.iter().all(
+            |step| match (step.operator.as_str(), step.args.as_slice()) {
+                ("identity" | "as" | "dedup" | "order", _) => true,
+                // Ordering by a property key drops the elements that lack it.
+                ("by", args) => !matches!(args.first(), Some(Value::String(_))),
+                ("skip", [low]) => window_bound(low) == Some(0),
+                ("range", [low, Value::Int(-1) | Value::Long(-1)]) => window_bound(low) == Some(0),
+                _ => false,
+            },
+        )
 }
 
 /// `V(id)` or `E(id)` followed directly by `property()`. Bare `V()` and `E()` also take this path,
@@ -2934,6 +2958,60 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn detects_drops_of_every_element() {
+        let drops_all = |mut steps: Vec<Instruction>| {
+            steps.push(step("drop", vec![]));
+            let plain = compile(&request(steps.clone())).unwrap().drops_all;
+            steps.push(step("discard", vec![]));
+            assert_eq!(compile(&request(steps)).unwrap().drops_all, plain);
+            plain
+        };
+        for source in ["V", "E"] {
+            assert!(drops_all(vec![step(source, vec![])]));
+            assert!(!drops_all(vec![step(source, vec![Value::Int(1)])]));
+            assert!(!drops_all(vec![
+                step(source, vec![]),
+                step("has", vec![string("k"), Value::Int(1)]),
+            ]));
+        }
+        assert!(drops_all(vec![
+            step("V", vec![]),
+            step("identity", vec![]),
+            step("as", vec![string("a")]),
+            step("order", vec![]),
+            step("by", vec![Value::Token(Token::Id)]),
+        ]));
+        for source in ["V", "E"] {
+            let source = || step(source, vec![]);
+            for steps in [
+                vec![step("dedup", vec![])],
+                vec![step("skip", vec![Value::Int(0)])],
+                vec![step("range", vec![Value::Long(0), Value::Int(-1)])],
+            ] {
+                assert!(drops_all([vec![source()], steps].concat()));
+            }
+            for steps in [
+                vec![step("order", vec![]), step("by", vec![string("k")])],
+                vec![step("skip", vec![Value::Int(1)])],
+                vec![step("range", vec![Value::Int(0), Value::Int(5)])],
+                vec![step("range", vec![Value::Int(1), Value::Int(-1)])],
+            ] {
+                assert!(!drops_all([vec![source()], steps].concat()));
+            }
+        }
+        assert!(!drops_all(vec![
+            step("V", vec![]),
+            step("limit", vec![Value::Int(1)]),
+        ]));
+        assert!(!drops_all(vec![step("V", vec![]), step("outE", vec![])]));
+        assert!(
+            !compile(&request(vec![step("V", vec![])]))
+                .unwrap()
+                .drops_all
+        );
     }
 
     #[test]

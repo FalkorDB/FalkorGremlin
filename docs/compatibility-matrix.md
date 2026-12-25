@@ -21,7 +21,7 @@ Results of running the upstream Apache TinkerPop 3.8.1 Gherkin feature suite (`g
 | GraphBinary v1 | Supported for the value types listed in the README; other types are rejected with status 498 |
 | GraphSON, scripts, sessions, transactions | Unsupported (not exercised by the suite) |
 | Traversal strategies and source instructions | Unsupported (rejected with status 498) |
-| Writes | `allow-writes true`; only the README's write subset |
+| Writes | `allow-writes true` and `allow-drop-all true`; only the README's write subset |
 
 Datasets are copied from TinkerGraph into the single FalkorDB graph the module serves. Empty-graph initializers run on a local TinkerGraph and are copied the same way, so only the scenario's traversal is sent to FalkorGremlin. FalkorDB assigns its own element IDs and stores integers as 64-bit values.
 

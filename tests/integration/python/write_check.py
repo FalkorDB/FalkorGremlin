@@ -102,6 +102,14 @@ with Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="sec
         assert g.E().has("w", 1.5).count().next() == 3
         assert g.V().has_label("Missing").property("n", 1).to_list() == []
         g.V().has_label("DropTest").has("i", 7).property("i", 1).iterate()
+        for drop_all in (g.V().drop(), g.E().drop(), g.V().order().drop(), g.V().skip(0).drop()):
+            try:
+                drop_all.iterate()
+            except GremlinServerError as error:
+                assert error.status_code == 498 and "allow-drop-all" in str(error), error
+            else:
+                raise AssertionError("dropping every element must be opt-in")
+        assert count("(v)") > 0 and count("()-[]->()") > 0
         target = g.V().has_label("DropTarget").next()
         for _ in range(2):
             g.V(target.id, target.id).drop().iterate()

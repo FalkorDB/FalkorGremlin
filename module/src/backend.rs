@@ -660,6 +660,7 @@ mod tests {
                 kind: ResultKind::Scalar,
                 max_results: 1,
                 is_write,
+                drops_all: false,
             };
             let error = query(&mut connection, "test", &compiled, 1000)
                 .await
@@ -685,6 +686,7 @@ mod tests {
             kind: ResultKind::Empty,
             max_results: 1,
             is_write: true,
+            drops_all: false,
         };
         let statistics = || RedisValue::Array(vec![text("Nodes deleted: 1")]);
         let rows = RedisValue::Array(vec![RedisValue::Int(1); 3]);
@@ -706,6 +708,7 @@ mod tests {
             kind: ResultKind::Scalar,
             max_results: 1,
             is_write: true,
+            drops_all: false,
         };
         let row = || RedisValue::Array(vec![tagged(3, RedisValue::Int(1))]);
         let reply = || {

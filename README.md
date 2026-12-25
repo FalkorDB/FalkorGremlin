@@ -19,7 +19,7 @@ the remaining options shown below are defaults:
 
 ```text
 loadmodule /path/to/falkordb.so
-loadmodule /path/to/libfalkorgremlin_module.so graph social port 8182 valkey-port 6379 max-connections 64 max-results 10000 query-timeout-ms 5000 allow-writes false
+loadmodule /path/to/libfalkorgremlin_module.so graph social port 8182 valkey-port 6379 max-connections 64 max-results 10000 query-timeout-ms 5000 allow-writes false allow-drop-all false
 ```
 
 The listener is always bound to `127.0.0.1`; `port` changes only its TCP port.
@@ -42,6 +42,7 @@ Options are key/value pairs. Unknown options, invalid values, and an absent
 | `max-results` | `10000` | `1`–`100000` results per traversal |
 | `query-timeout-ms` | `5000` | `10`–`60000` per-traversal timeout |
 | `allow-writes` | `false` | Set to `true` to enable the supported write traversals; caller ACLs still apply |
+| `allow-drop-all` | `false` | Set to `true` to let `g.V().drop()` and `g.E().drop()` delete every element; also needs `allow-writes` |
 
 Requests are limited to 1 MiB; larger WebSocket messages are closed without a
 GraphBinary error because their request ID is not decoded. Authentication
@@ -250,8 +251,13 @@ unsupported.
 vertex also deletes its edges. Missing IDs are ignored and duplicate matches are
 deleted once. FalkorDB can reuse the ID of a deleted element, so check the graph
 before retrying an ID-based drop: after other writes it could delete a new
-element. `max-results` does not limit `drop()`: **`g.V().drop()` deletes every vertex and edge
-in the graph.** `drop()` after `values()` or another projection is unsupported.
+element. `max-results` does not limit `drop()`.
+
+`g.V().drop()` and `g.E().drop()` are rejected unless the module is loaded with
+`allow-drop-all true`. The same applies when the only steps between are
+`identity()`, `as()`, `dedup()`, `order()` without a property key, `skip(0)`, or
+`range(0, -1)`. Other traversals that happen to keep every element are not detected. This prevents accidents and is not an access control:
+**a filter that matches every element still deletes every element.** `drop()` after `values()` or another projection is unsupported.
 
 Creation can end with `property(key, value)` steps, and updates can set
 multiple distinct keys. Labels and property keys must start with an ASCII
@@ -341,5 +347,5 @@ paths in `FILE` are relative to `org/apache/tinkerpop/gremlin/test/features`, fo
 example `filter/Has.feature`; `--update` with `--features` replaces only those
 features' rows. The runner has the same requirements and port variables as the
 integration runner but defaults to ports 17379 (Valkey) and 19182 (Gremlin) so
-both runners can run concurrently. It loads the module with `allow-writes true`, and writes the
+both runners can run concurrently. It loads the module with `allow-writes true allow-drop-all true`, and writes the
 latest results and Cucumber log to `target/compat/`.
