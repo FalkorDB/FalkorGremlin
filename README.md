@@ -98,6 +98,8 @@ run the Gremlin client in that namespace.
 
 See the [protocol compatibility roadmap](docs/protocol-roadmap.md) for supported
 clients, serializers, and request forms, and for planned extensions.
+The [roadmap](docs/roadmap.md) covers project status, planned traversal steps, and
+releases.
 
 ## Supported traversal subset
 
