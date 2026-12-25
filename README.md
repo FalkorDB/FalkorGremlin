@@ -161,7 +161,10 @@ traversal, so `limit(2).has(...)` and `has(...).limit(2)` differ. Filters,
 - As in Gremlin, `order().by(key)` drops elements that do not have the property.
 - Values of different types sort as booleans, then numbers, then strings, then
   anything else. `Order.desc` reverses that. Integers and doubles compare
-  numerically, and strings compare by code point.
+  numerically, and strings compare by code point. TinkerGraph compares UTF-16
+  units instead, which differs only for characters above U+FFFF. Lists compare
+  in FalkorDB's own order, which can differ from Gremlin's when their members
+  have different types.
 - Elements that tie on every key are returned in ascending ID order, so
   consecutive pages of an unchanged graph neither overlap nor skip elements. A
   later `order()` uses earlier ones to break ties.

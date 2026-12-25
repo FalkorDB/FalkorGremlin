@@ -952,6 +952,9 @@ impl Compiler {
     }
 
     /// Applies ordering or pagination to the current traversers.
+    ///
+    /// Later filters, projections, and DISTINCT rely on FalkorDB streaming rows in order. Cypher
+    /// does not guarantee that, so the integration suite checks it against the pinned image.
     fn sequence(&mut self, suffix: &str) {
         self.sequenced = true;
         if self.in_tail() {
