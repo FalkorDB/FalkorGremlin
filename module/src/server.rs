@@ -250,8 +250,8 @@ async fn serve_connection(stream: TcpStream, config: Config) {
                         .await;
                         return;
                     };
-                    let auth_result = timeout(
-                        Duration::from_secs(5),
+                    let auth_result = timeout_at(
+                        deadline.min(Instant::now() + Duration::from_secs(5)),
                         authenticate_connection(&request, &mut backend, &config),
                     )
                     .await;
