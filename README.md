@@ -159,7 +159,8 @@ Supported predicates:
 Traversers keep Gremlin multiplicity: parallel edges produce duplicate
 traversers, and `both()`/`bothE()` traverse a self-loop once in each direction.
 `values(keys...)`, `valueMap()`, and `elementMap()` ignore repeated keys and
-omit absent properties. Multiple FalkorDB labels are all considered by
+omit absent properties. A property key that contains a backtick works only in
+`valueMap()`, `elementMap()`, and `values()` with several keys. Multiple FalkorDB labels are all considered by
 `hasLabel()`, while a returned Gremlin vertex's single label is the first
 FalkorDB label. IDs must be integer graph IDs. Unlike TinkerGraph, which raises
 an error, `TextP` predicates skip non-string property values. Within one element,
