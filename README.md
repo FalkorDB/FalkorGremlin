@@ -190,7 +190,21 @@ permission to run that command on the configured graph.
 | `g.V(id).addE(label).to(__.V(targetId))` | Create one directed edge between the two vertices |
 | `g.V(id).property(key, value)` | Set or replace a property on one vertex |
 | `g.E(id).property(key, value)` | Set or replace a property on one edge |
+| `g.mergeV(map)` | Match vertices by properties and optional `T.label`, or create one |
+| `g.mergeE(map)` | Match edges by `T.label`, `Direction.OUT`, `Direction.IN`, and properties, or create one |
 | `<element traversal>.drop()` | Delete every selected vertex or edge; returns no results |
+
+`mergeV()` and `mergeE()` may be followed by `option(Merge.onCreate, map)` and
+`option(Merge.onMatch, map)`, which set properties on the created element or on
+every match. They return the created element or all matches. Each merge is one
+atomic query, so retrying it does not create a second element unless `onMatch` or
+another write changed the properties it matches on. `mergeV()` without `T.label`
+matches any label and creates a vertex with the `T.label` from `onCreate`, or
+`vertex` by default. An empty map matches every vertex. `mergeE()` requires
+`T.label` and both directions, as integer vertex IDs; if either vertex does not
+exist, nothing is created and no result is returned. Traversals as
+arguments, `T.id`, `Merge.outV`/`Merge.inV`, and merges after another step are
+unsupported.
 
 `drop()` may end any supported traversal that yields vertices or edges, such as
 `g.V().hasLabel("Tmp").drop()` or `g.V(id).outE("KNOWS").drop()`. Deleting a
@@ -204,10 +218,10 @@ Creation can end with `property(key, value)` steps, and updates can set
 multiple distinct keys. Labels and property keys must start with an ASCII
 letter or underscore and contain only ASCII letters, digits, or underscores.
 Values must be strings, booleans, or finite numbers. IDs must be non-negative
-integers. These traversals return the affected vertex or edge, or no result if
+integers. `property()` accepts `Cardinality.single`; `list` and `set` are
+rejected because FalkorDB properties hold one value. These traversals return the affected vertex or edge, or no result if
 a required ID does not exist. Bulk creates and updates, property deletion,
-`mergeV()`/`mergeE()`, property cardinality arguments, and additional traversal
-steps after a write are unsupported.
+and additional traversal steps after a write are unsupported.
 
 A timeout, lost connection, or unreadable reply can leave the write outcome
 unknown. If the error says the write may have been applied, check the graph

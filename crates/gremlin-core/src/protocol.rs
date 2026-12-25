@@ -17,7 +17,9 @@ const TYPE_MAP: u8 = 0x0a;
 const TYPE_EDGE: u8 = 0x0d;
 const TYPE_VERTEX: u8 = 0x11;
 const TYPE_DIRECTION: u8 = 0x18;
+const TYPE_CARDINALITY: u8 = 0x16;
 const TYPE_ORDER: u8 = 0x1a;
+const TYPE_MERGE: u8 = 0x2e;
 const TYPE_P: u8 = 0x1e;
 const TYPE_T: u8 = 0x20;
 const TYPE_TEXT_P: u8 = 0x28;
@@ -47,10 +49,23 @@ pub enum Value {
         name: String,
         args: Vec<Value>,
     },
+    /// A map with at least one non-string key, such as a `mergeV()` argument.
+    Entries(Vec<(Value, Value)>),
     /// `T.id` or `T.label`.
     Token(Token),
+    Direction(Direction),
+    /// `Merge.onCreate` or `Merge.onMatch`.
+    Merge(Merge),
+    /// `Cardinality.single`, the only cardinality FalkorDB properties have.
+    SingleCardinality,
     /// `Order.asc` or `Order.desc`.
     Order(Order),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Merge {
+    OnCreate,
+    OnMatch,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -360,6 +375,42 @@ impl<'a> Reader<'a> {
         Ok(values)
     }
 
+    /// Decodes a map argument, whose keys may be enums as well as strings.
+    fn map_value(&mut self) -> Result<Value, String> {
+        let length = self.raw_length()?;
+        let mut entries: Vec<(Value, Value)> = Vec::new();
+        let mut strings = BTreeMap::new();
+        for _ in 0..length {
+            let key = self.value()?;
+            let value = self.value()?;
+            let duplicate = match key {
+                Value::String(key) => strings.insert(key, value).is_some(),
+                Value::Token(_) | Value::Direction(_) => {
+                    let duplicate = entries.iter().any(|(existing, _)| *existing == key);
+                    entries.push((key, value));
+                    duplicate
+                }
+                _ => {
+                    return Err(
+                        "GraphBinary map keys must be strings, T tokens, or directions".into(),
+                    )
+                }
+            };
+            if duplicate {
+                return Err("Duplicate keys in GraphBinary map".into());
+            }
+        }
+        if entries.is_empty() {
+            return Ok(Value::Map(strings));
+        }
+        entries.extend(
+            strings
+                .into_iter()
+                .map(|(key, value)| (Value::String(key), value)),
+        );
+        Ok(Value::Entries(entries))
+    }
+
     fn value(&mut self) -> Result<Value, String> {
         if self.depth >= 64 {
             return Err("GraphBinary nesting exceeds the depth limit".into());
@@ -414,7 +465,7 @@ impl<'a> Reader<'a> {
                 }
                 Ok(Value::List(values))
             }
-            TYPE_MAP => Ok(Value::Map(self.map_contents()?)),
+            TYPE_MAP => self.map_value(),
             TYPE_BYTECODE => self.bytecode(),
             TYPE_P | TYPE_TEXT_P => {
                 let name = self.string_contents()?;
@@ -433,6 +484,20 @@ impl<'a> Reader<'a> {
                 "id" => Ok(Value::Token(Token::Id)),
                 "label" => Ok(Value::Token(Token::Label)),
                 name => Err(format!("Unsupported token 'T.{name}'")),
+            },
+            TYPE_DIRECTION => match self.enum_name()?.as_str() {
+                "IN" => Ok(Value::Direction(Direction::In)),
+                "OUT" => Ok(Value::Direction(Direction::Out)),
+                name => Err(format!("Unsupported direction 'Direction.{name}'")),
+            },
+            TYPE_MERGE => match self.enum_name()?.as_str() {
+                "onCreate" => Ok(Value::Merge(Merge::OnCreate)),
+                "onMatch" => Ok(Value::Merge(Merge::OnMatch)),
+                name => Err(format!("Unsupported merge option 'Merge.{name}'")),
+            },
+            TYPE_CARDINALITY => match self.enum_name()?.as_str() {
+                "single" => Ok(Value::SingleCardinality),
+                name => Err(format!("Unsupported cardinality 'Cardinality.{name}'")),
             },
             TYPE_ORDER => match self.enum_name()?.as_str() {
                 "asc" => Ok(Value::Order(Order::Asc)),
@@ -637,6 +702,37 @@ mod tests {
     }
 
     #[test]
+    fn decodes_maps_with_token_keys() {
+        let map = |keys: &[(u8, &str)]| {
+            let mut bytes = vec![TYPE_MAP, 0];
+            bytes.extend_from_slice(&(keys.len() as i32).to_be_bytes());
+            for (type_code, name) in keys {
+                if *type_code != TYPE_STRING {
+                    bytes.extend_from_slice(&[*type_code, 0]);
+                }
+                string(name, &mut bytes, true);
+                string("v", &mut bytes, true);
+            }
+            Reader::new(&bytes).value()
+        };
+        let value = || Value::String("v".into());
+        assert_eq!(
+            map(&[(TYPE_STRING, "k"), (TYPE_T, "label")]),
+            Ok(Value::Entries(vec![
+                (Value::Token(Token::Label), value()),
+                (Value::String("k".into()), value()),
+            ]))
+        );
+        assert_eq!(
+            map(&[(TYPE_STRING, "k")]),
+            Ok(Value::Map(BTreeMap::from([("k".into(), value())])))
+        );
+        assert!(map(&[(TYPE_T, "id"), (TYPE_T, "id")]).is_err());
+        assert!(map(&[(TYPE_STRING, "k"), (TYPE_STRING, "k")]).is_err());
+        assert!(map(&[(TYPE_ORDER, "asc")]).is_err());
+    }
+
+    #[test]
     fn decodes_order_and_token_arguments() {
         let decode = |type_code: u8, name: &str| {
             let mut bytes = vec![type_code, 0];
@@ -650,6 +746,20 @@ mod tests {
         assert_eq!(decode(TYPE_T, "label"), Ok(Value::Token(Token::Label)));
         assert_eq!(decode(TYPE_ORDER, "asc"), Ok(Value::Order(Order::Asc)));
         assert_eq!(decode(TYPE_ORDER, "desc"), Ok(Value::Order(Order::Desc)));
+        assert_eq!(
+            decode(TYPE_DIRECTION, "OUT"),
+            Ok(Value::Direction(Direction::Out))
+        );
+        assert_eq!(
+            decode(TYPE_MERGE, "onMatch"),
+            Ok(Value::Merge(Merge::OnMatch))
+        );
+        assert_eq!(
+            decode(TYPE_CARDINALITY, "single"),
+            Ok(Value::SingleCardinality)
+        );
+        assert!(decode(TYPE_MERGE, "outV").is_err());
+        assert!(decode(TYPE_CARDINALITY, "list").is_err());
         assert!(decode(TYPE_T, "key").unwrap_err().contains("T.key"));
         assert!(decode(TYPE_ORDER, "shuffle")
             .unwrap_err()

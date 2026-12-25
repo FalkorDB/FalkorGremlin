@@ -7,6 +7,6 @@ pub use compiler::{
 };
 pub use protocol::{
     decode_request, encode_authenticate, encode_error, encode_success, request_id, Instruction,
-    Order, Request, Value,
+    Merge, Order, Request, Value,
 };
 pub use value::{Direction, GraphValue, Token, Vertex};

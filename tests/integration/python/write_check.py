@@ -5,7 +5,7 @@ from gremlin_python.driver.driver_remote_connection import DriverRemoteConnectio
 from gremlin_python.driver.protocol import GremlinServerError
 from gremlin_python.process.anonymous_traversal import traversal
 from gremlin_python.process.graph_traversal import __
-from gremlin_python.process.traversal import Order
+from gremlin_python.process.traversal import Cardinality, Direction, Merge, Order, T
 from redis import Redis
 
 
@@ -35,6 +35,38 @@ with Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="sec
         assert edge_reply[1] == [[2]], edge_reply
         weights = g.V().has("name", "Alice").out_e("WRITER_TEST").values("weight").to_list()
         assert weights == [2], weights
+
+        # Merges create once, then match, so a retry has no duplicate side effects.
+        person = {T.label: "MergeTest", "name": 'M"1'}
+        merged = [
+            g.merge_v(person).option(Merge.on_create, {"hits": 1}).option(Merge.on_match, {"hits": 2}).next()
+            for _ in range(2)
+        ]
+        assert merged[0].id == merged[1].id
+        assert g.V(merged[0].id).values("hits").next() == 2
+        other = g.merge_v({T.label: "MergeTest", "name": "M2"}).next()
+        assert g.V().has_label("MergeTest").count().next() == 2
+        assert len(g.merge_v({T.label: "MergeTest"}).option(Merge.on_match, {"all": True}).to_list()) == 2
+        assert g.V().has("all", True).count().next() == 2
+        link = {T.label: "MERGE_TEST", Direction.OUT: other.id, Direction.IN: merged[0].id, "w": 1}
+        edges = [g.merge_e(link).option(Merge.on_create, {"c": 1}).next() for _ in range(2)]
+        assert edges[0].id == edges[1].id and edges[0].outV.id == other.id and edges[0].inV.id == merged[0].id
+        reverse = g.merge_e({**link, Direction.OUT: merged[0].id, Direction.IN: other.id}).next()
+        assert reverse.id != edges[0].id
+        assert g.merge_e({**link, Direction.IN: 987654321}).to_list() == []
+        assert g.V().has_label("MergeTest").out_e("MERGE_TEST").count().next() == 2
+        g.V(other.id).property(Cardinality.single, "name", "M3").iterate()
+        assert g.V(other.id).values("name").next() == "M3"
+        unlabeled = [g.merge_v({"unlabeled": 1}).next() for _ in range(2)]
+        assert unlabeled[0].id == unlabeled[1].id and unlabeled[0].label == "vertex"
+        g.V(unlabeled[0].id).drop().iterate()
+        try:
+            g.merge_e({Direction.OUT: other.id, Direction.IN: other.id}).next()
+        except GremlinServerError as error:
+            assert error.status_code == 498 and "T.label" in str(error), error
+        else:
+            raise AssertionError("mergeE() without T.label must be rejected")
+        g.V().has_label("MergeTest").drop().iterate()
 
         g.add_v("IterateTest").iterate()
         assert g.V().has_label("IterateTest").count().next() == 1
@@ -76,6 +108,12 @@ with Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="sec
                 assert error.status_code == 500 and "noperm" in str(error).lower(), error
             else:
                 raise AssertionError(f"{user} unexpectedly wrote to the configured graph")
+            try:
+                g.merge_v({T.label: "DeniedWrite"}).next()
+            except GremlinServerError as error:
+                assert error.status_code == 500 and "noperm" in str(error).lower(), error
+            else:
+                raise AssertionError(f"{user} unexpectedly merged a vertex")
             try:
                 g.V(vertex.id).drop().iterate()
             except GremlinServerError as error:
