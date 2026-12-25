@@ -691,14 +691,14 @@ integrated/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_
 integrated/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_V_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
 integrated/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_V_out_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
 integrated/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_addVXpersonX_propertyXname_aliceX_addXselfX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-integrated/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_injectX0X__mergeV_optionXonCreateX	unsupported	rejected: 498 Unsupported GraphBinary type 0x2e (MERGE)
-integrated/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_injectX0X_mergeV	unsupported	rejected: 498 GraphBinary map keys must be strings
-integrated/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_injectX0XmergeE	unsupported	rejected: 498 GraphBinary map keys must be strings
+integrated/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_injectX0X__mergeV_optionXonCreateX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+integrated/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_injectX0X_mergeV	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+integrated/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_injectX0XmergeE	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
 integrated/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_injectXzeroX_addVXpersonX_propertyXname_aliceX_addXselfX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-integrated/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_mergeE	unsupported	rejected: 498 GraphBinary map keys must be strings
-integrated/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_mergeV	unsupported	rejected: 498 GraphBinary map keys must be strings
-integrated/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_mergeVXlabel_person_name_aliceX_optionXonMatch_name_bobX	unsupported	rejected: 498 GraphBinary map keys must be strings
-integrated/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_mergeV_optionXonCreateX	unsupported	rejected: 498 Unsupported GraphBinary type 0x2e (MERGE)
+integrated/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_mergeE	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+integrated/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_mergeV	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+integrated/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_mergeVXlabel_person_name_aliceX_optionXonMatch_name_bobX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+integrated/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_mergeV_optionXonCreateX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
 integrated/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_a_bXX_V_bothE_dedup_weight	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
 integrated/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_a_bXX_V_both_dedup_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
 integrated/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_a_bXX_V_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
@@ -845,9 +845,9 @@ map/AddVertex.feature	g_V_addVXanimalX_propertyXage_0X	unsupported	rejected: 498
 map/AddVertex.feature	g_V_addVXanimalX_propertyXname_valuesXnameXX_propertyXname_an_animalX_propertyXvaluesXnameX_labelX	unsupported	rejected: 498 V() in a write traversal requires exactly one non-negative integer graph ID
 map/AddVertex.feature	g_V_addVXanimalvarX_propertyXage_0varX	unsupported	rejected: 498 V() in a write traversal requires exactly one non-negative integer graph ID
 map/AddVertex.feature	g_V_asXaX_hasXname_markoX_outXcreatedX_asXbX_addVXselectXaX_labelX_propertyXtest_selectXbX_labelX_valueMap_withXtokensX	unsupported	rejected: 498 V() in a write traversal requires exactly one non-negative integer graph ID
-map/AddVertex.feature	g_V_hasLabelXpersonX_propertyXname_nullX	unsupported	rejected: 498 Unsupported GraphBinary type 0x16 (CARDINALITY)
-map/AddVertex.feature	g_V_hasXname_fooX_propertyXname_setXbarX_age_43X	unsupported	rejected: 498 Unsupported GraphBinary type 0x16 (CARDINALITY)
-map/AddVertex.feature	g_V_hasXname_fooX_propertyXset_name_bar_age_singleX43XX	unsupported	rejected: 498 Unsupported GraphBinary type 0x16 (CARDINALITY)
+map/AddVertex.feature	g_V_hasLabelXpersonX_propertyXname_nullX	unsupported	rejected: 498 V() in a write traversal requires exactly one non-negative integer graph ID
+map/AddVertex.feature	g_V_hasXname_fooX_propertyXname_setXbarX_age_43X	unsupported	rejected: 498 Unsupported cardinality 'Cardinality.set'
+map/AddVertex.feature	g_V_hasXname_fooX_propertyXset_name_bar_age_singleX43XX	unsupported	rejected: 498 Unsupported cardinality 'Cardinality.set'
 map/AddVertex.feature	g_V_hasXname_markoX_propertyXfriendWeight_outEXknowsX_weight_sum__acl_privateX	unsupported	rejected: 498 V() in a write traversal requires exactly one non-negative integer graph ID
 map/AddVertex.feature	g_V_hasXperson_name_aliceX_propertyXsingle_age_unionXage_constantX1XX_sumX	unsupported	rejected: 498 V() in a write traversal requires exactly one non-negative integer graph ID
 map/AddVertex.feature	g_V_limitX3X_addVXsoftwareX_aggregateXa1X_byXlabelX_aggregateXa2X_byXlabelX_capXa1_a2X_selectXa_bX_byXunfoldX_foldX	unsupported	rejected: 498 V() in a write traversal requires exactly one non-negative integer graph ID
@@ -856,8 +856,8 @@ map/AddVertex.feature	g_addVXanimalX_propertyXname_mateoX_propertyXname_gateoX_p
 map/AddVertex.feature	g_addVXpersonX_propertyXname_joshX_propertyXage_nullX	unsupported	rejected: 498 property() requires a non-null scalar value
 map/AddVertex.feature	g_addVXpersonX_propertyXname_markoX_propertyXfriendWeight_null_acl_nullX	unsupported	rejected: 498 property() requires a key and a scalar value
 map/AddVertex.feature	g_addVXpersonX_propertyXname_stephenX	unsupported	rejected: 498 has() supports exactly a property key and a scalar value or predicate
-map/AddVertex.feature	g_addVXpersonX_propertyXsingle_name_stephenX_propertyXsingle_name_stephenmX	unsupported	rejected: 498 Unsupported GraphBinary type 0x16 (CARDINALITY)
-map/AddVertex.feature	g_addVXpersonX_propertyXsingle_name_stephenX_propertyXsingle_name_stephenm_since_2010X	unsupported	rejected: 498 Unsupported GraphBinary type 0x16 (CARDINALITY)
+map/AddVertex.feature	g_addVXpersonX_propertyXsingle_name_stephenX_propertyXsingle_name_stephenmX	unsupported	rejected: 498 Only property() steps with distinct keys may follow a mutation
+map/AddVertex.feature	g_addVXpersonX_propertyXsingle_name_stephenX_propertyXsingle_name_stephenm_since_2010X	unsupported	rejected: 498 property() requires a key and a scalar value
 map/AddVertex.feature	g_addVXpersonvarX_propertyXname_stephenvarX	unsupported	rejected: 498 has() supports exactly a property key and a scalar value or predicate
 map/AddVertex.feature	g_addV_propertyXemptyX	unsupported	rejected: 498 values() requires at least one property key
 map/AddVertex.feature	g_addV_propertyXid_1X	unsupported	rejected: 498 addV() requires one label
@@ -870,11 +870,11 @@ map/AddVertex.feature	g_addV_propertyXname_marko_since_2010X_withXkey_valueX_pro
 map/AddVertex.feature	g_addV_propertyXnullX	unsupported	rejected: 498 values() requires at least one property key
 map/AddVertex.feature	g_addV_propertyXset_emptyX	unsupported	rejected: 498 values() requires at least one property key
 map/AddVertex.feature	g_addV_propertyXset_nullX	unsupported	rejected: 498 values() requires at least one property key
-map/AddVertex.feature	g_addV_propertyXsingle_mapX	unsupported	rejected: 498 Unsupported GraphBinary type 0x16 (CARDINALITY)
+map/AddVertex.feature	g_addV_propertyXsingle_mapX	unsupported	rejected: 498 addV() requires one label
 map/AddVertex.feature	g_withSideEffectXa_markoX_addV_propertyXname_selectXaXX_name	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
 map/AddVertex.feature	g_withSideEffectXa_nameX_addV_propertyXselectXaX_markoX_name	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
 map/AddVertex.feature	g_withSideEffectXa_testX_V_hasLabelXsoftwareX_propertyXtemp_selectXaXX_valueMapXname_tempX	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
-map/AddVertex.feature	get_g_addVXpersonX_propertyXsingle_name_stephenX_propertyXsingle_name_stephenm_since_2010X	unsupported	rejected: 498 Unsupported GraphBinary type 0x16 (CARDINALITY)
+map/AddVertex.feature	get_g_addVXpersonX_propertyXsingle_name_stephenX_propertyXsingle_name_stephenm_since_2010X	unsupported	rejected: 498 property() requires a key and a scalar value
 map/AsBool.feature	g_VXX_localX_outE_countX_asBool	unsupported	rejected: 498 Unsupported traversal step 'local'
 map/AsBool.feature	g_V_sackXassignX_byX_hasLabelXpersonX_count_asBoolX_sackXandX_byX_outE_count_asBoolX_sack_path	unsupported	rejected: 498 Unsupported GraphBinary type 0x19 (OPERATOR)
 map/AsBool.feature	g_injectX0X_asBool	unsupported	rejected: 498 Only V() and E() traversals are supported
@@ -941,10 +941,10 @@ map/AsString.feature	g_injectX1_nullX_asString	unsupported	rejected: 498 Only V(
 map/AsString.feature	g_injectX1_nullX_asStringXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/AsString.feature	g_injectXlist_1_2X_asStringXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Call.feature	g_V_callXdcX	unsupported	rejected: 498 Unsupported traversal step 'as'
-map/Call.feature	g_V_callXdcX_withXdirection_OUTX	unsupported	rejected: 498 Unsupported GraphBinary type 0x18 (DIRECTION)
-map/Call.feature	g_V_callXdc_mapX_withXdirection_OUTX	unsupported	rejected: 498 Unsupported GraphBinary type 0x18 (DIRECTION)
-map/Call.feature	g_V_callXdc_map_traversalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x18 (DIRECTION)
-map/Call.feature	g_V_callXdc_traversalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x18 (DIRECTION)
+map/Call.feature	g_V_callXdcX_withXdirection_OUTX	unsupported	rejected: 498 Unsupported traversal step 'as'
+map/Call.feature	g_V_callXdc_mapX_withXdirection_OUTX	unsupported	rejected: 498 Unsupported traversal step 'as'
+map/Call.feature	g_V_callXdc_map_traversalX	unsupported	rejected: 498 Unsupported traversal step 'as'
+map/Call.feature	g_V_callXdc_traversalX	unsupported	rejected: 498 Unsupported traversal step 'as'
 map/Call.feature	g_V_whereXcallXdcXX	unsupported	rejected: 498 Unsupported traversal step 'where'
 map/Call.feature	g_call	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/Call.feature	g_callXlistX	unsupported	rejected: 498 Only V() and E() traversals are supported
@@ -1283,95 +1283,95 @@ map/Merge.feature	g_injectXa_null_bX_mergeXa_cX	unsupported	rejected: 498 Only V
 map/Merge.feature	g_injectXa_null_bX_mergeXa_null_cX	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/Merge.feature	g_injectXmarkoX_mergeXV_valuesXnameX_foldX	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/Merge.feature	g_injectXnullX_mergeXinjectX1XX	unsupported	rejected: 498 Only V() and E() traversals are supported
-map/MergeEdge.feature	g_V_asXvX_mergeEXxx1X_optionXMerge_onMatch_xx2X_optionXMerge_outV_selectXvXX_optionXMerge_inV_selectXvXX	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeEdge.feature	g_V_hasXperson_name_marko_X_mergeEXlabel_knowsX_optionXonCreate_created_YX_optionXonMatch_created_NX_exists_updated	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeEdge.feature	g_V_hasXperson_name_marko_X_mergeEXlabel_self_out_vadas1_in_vadas1X	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeEdge.feature	g_V_limitX1X_mergeEXnullvarX	unsupported	rejected: 498 Unsupported traversal step 'mergeE'
-map/MergeEdge.feature	g_V_mergeEXemptyX_optionXonCreate_nullX	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeEdge.feature	g_V_mergeEXemptyX_two_exist	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeEdge.feature	g_V_mergeEXlabel_knows_out_marko_in_vadasX_optionXonMatch_sideEffectXpropertyXweight_0XX_constantXemptyXX	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeEdge.feature	g_V_mergeEXlabel_selfX_optionXonMatch_emptyX	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeEdge.feature	g_V_mergeEXlabel_selfX_optionXonMatch_nullX	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeEdge.feature	g_V_mergeEXnullX	unsupported	rejected: 498 Unsupported traversal step 'mergeE'
-map/MergeEdge.feature	g_V_mergeE_inlineXemptyX_optionXonCreate_nullX	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeEdge.feature	g_V_mergeE_inlineXemptyX_two_exist	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeEdge.feature	g_mergeEXemptyX	unsupported	rejected: 498 Only V() and E() traversals are supported
-map/MergeEdge.feature	g_mergeEXemptyX_exists	unsupported	rejected: 498 Only V() and E() traversals are supported
-map/MergeEdge.feature	g_mergeEXlabel_knows_in_vadasX_optionXonCreate_created_YX_optionXonMatch_created_NX_exists_updated	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeEdge.feature	g_mergeEXlabel_knows_out_marko1_in_vadas1X	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeEdge.feature	g_mergeEXlabel_knows_out_marko_in_vadasX	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeEdge.feature	g_mergeEXlabel_knows_out_marko_in_vadasX_aliased_direction	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeEdge.feature	g_mergeEXlabel_knows_out_marko_in_vadasX_optionXonCreate_created_YX_optionXonMatch_created_NX	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeEdge.feature	g_mergeEXlabel_knows_out_marko_in_vadasX_optionXonCreate_created_YX_optionXonMatch_created_NX_exists	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeEdge.feature	g_mergeEXlabel_knows_out_marko_in_vadasX_optionXonCreate_created_YX_optionXonMatch_created_NX_exists_updated	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeEdge.feature	g_mergeEXlabel_knows_out_marko_in_vadasX_optionXonMatch_sideEffectXpropertyXweight_0XX_constantXemptyXX	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeEdge.feature	g_mergeEXlabel_knows_out_marko_in_vadasX_optionXonMatch_weight_nullX	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeEdge.feature	g_mergeEXlabel_knows_out_marko_in_vadasX_optionXonMatch_weight_nullX_allowed	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeEdge.feature	g_mergeEXlabel_knows_out_marko_in_vadas_weight_05X	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeEdge.feature	g_mergeEXlabel_knows_out_marko_in_vadas_weight_05X_exists	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeEdge.feature	g_mergeEXlabel_knows_out_vadasX_optionXonCreate_created_YX_optionXonMatch_created_NX_exists_updated	unsupported	rejected: 498 GraphBinary map keys must be strings
+map/MergeEdge.feature	g_V_asXvX_mergeEXxx1X_optionXMerge_onMatch_xx2X_optionXMerge_outV_selectXvXX_optionXMerge_inV_selectXvXX	unsupported	rejected: 498 Unsupported merge option 'Merge.outV'
+map/MergeEdge.feature	g_V_hasXperson_name_marko_X_mergeEXlabel_knowsX_optionXonCreate_created_YX_optionXonMatch_created_NX_exists_updated	unsupported	rejected: 498 mergeV() and mergeE() must start the traversal
+map/MergeEdge.feature	g_V_hasXperson_name_marko_X_mergeEXlabel_self_out_vadas1_in_vadas1X	unsupported	rejected: 498 mergeV() and mergeE() must start the traversal
+map/MergeEdge.feature	g_V_limitX1X_mergeEXnullvarX	unsupported	rejected: 498 mergeV() and mergeE() must start the traversal
+map/MergeEdge.feature	g_V_mergeEXemptyX_optionXonCreate_nullX	unsupported	rejected: 498 Unsupported merge option 'Merge.outV'
+map/MergeEdge.feature	g_V_mergeEXemptyX_two_exist	unsupported	rejected: 498 Unsupported merge option 'Merge.outV'
+map/MergeEdge.feature	g_V_mergeEXlabel_knows_out_marko_in_vadasX_optionXonMatch_sideEffectXpropertyXweight_0XX_constantXemptyXX	unsupported	rejected: 498 mergeV() and mergeE() must start the traversal
+map/MergeEdge.feature	g_V_mergeEXlabel_selfX_optionXonMatch_emptyX	unsupported	rejected: 498 mergeV() and mergeE() must start the traversal
+map/MergeEdge.feature	g_V_mergeEXlabel_selfX_optionXonMatch_nullX	unsupported	rejected: 498 mergeV() and mergeE() must start the traversal
+map/MergeEdge.feature	g_V_mergeEXnullX	unsupported	rejected: 498 mergeV() and mergeE() must start the traversal
+map/MergeEdge.feature	g_V_mergeE_inlineXemptyX_optionXonCreate_nullX	unsupported	rejected: 498 Unsupported merge option 'Merge.outV'
+map/MergeEdge.feature	g_V_mergeE_inlineXemptyX_two_exist	unsupported	rejected: 498 Unsupported merge option 'Merge.outV'
+map/MergeEdge.feature	g_mergeEXemptyX	unsupported	rejected: 498 mergeE() requires T.label in its map
+map/MergeEdge.feature	g_mergeEXemptyX_exists	unsupported	rejected: 498 mergeE() requires T.label in its map
+map/MergeEdge.feature	g_mergeEXlabel_knows_in_vadasX_optionXonCreate_created_YX_optionXonMatch_created_NX_exists_updated	unsupported	rejected: 498 mergeE() requires Direction.OUT and Direction.IN in its map
+map/MergeEdge.feature	g_mergeEXlabel_knows_out_marko1_in_vadas1X	unsupported	rejected: 498 has() supports exactly a property key and a scalar value or predicate
+map/MergeEdge.feature	g_mergeEXlabel_knows_out_marko_in_vadasX	unsupported	rejected: 498 has() supports exactly a property key and a scalar value or predicate
+map/MergeEdge.feature	g_mergeEXlabel_knows_out_marko_in_vadasX_aliased_direction	unsupported	rejected: 498 has() supports exactly a property key and a scalar value or predicate
+map/MergeEdge.feature	g_mergeEXlabel_knows_out_marko_in_vadasX_optionXonCreate_created_YX_optionXonMatch_created_NX	unsupported	rejected: 498 mergeE() Direction.OUT and Direction.IN must be non-negative integer vertex ids
+map/MergeEdge.feature	g_mergeEXlabel_knows_out_marko_in_vadasX_optionXonCreate_created_YX_optionXonMatch_created_NX_exists	unsupported	rejected: 498 mergeE() option maps support property keys, and T.label for onCreate
+map/MergeEdge.feature	g_mergeEXlabel_knows_out_marko_in_vadasX_optionXonCreate_created_YX_optionXonMatch_created_NX_exists_updated	unsupported	rejected: 498 mergeE() option maps support property keys, and T.label for onCreate
+map/MergeEdge.feature	g_mergeEXlabel_knows_out_marko_in_vadasX_optionXonMatch_sideEffectXpropertyXweight_0XX_constantXemptyXX	unsupported	rejected: 498 mergeE() supports only literal maps, not traversals
+map/MergeEdge.feature	g_mergeEXlabel_knows_out_marko_in_vadasX_optionXonMatch_weight_nullX	unsupported	rejected: 498 mergeE() property values must be non-null scalars
+map/MergeEdge.feature	g_mergeEXlabel_knows_out_marko_in_vadasX_optionXonMatch_weight_nullX_allowed	unsupported	rejected: 498 mergeE() property values must be non-null scalars
+map/MergeEdge.feature	g_mergeEXlabel_knows_out_marko_in_vadas_weight_05X	unsupported	rejected: 498 mergeE() Direction.OUT and Direction.IN must be non-negative integer vertex ids
+map/MergeEdge.feature	g_mergeEXlabel_knows_out_marko_in_vadas_weight_05X_exists	unsupported	rejected: 498 has() supports exactly a property key and a scalar value or predicate
+map/MergeEdge.feature	g_mergeEXlabel_knows_out_vadasX_optionXonCreate_created_YX_optionXonMatch_created_NX_exists_updated	unsupported	rejected: 498 mergeE() requires Direction.OUT and Direction.IN in its map
 map/MergeEdge.feature	g_mergeEXlabel_knows_out_vadasX_optionXonCreate_created_YX_optionXonMatch_created_NX_exists_updated_override_prohibited	pass	client-side: the expected error is raised before any request reaches FalkorGremlin
-map/MergeEdge.feature	g_mergeEXnullX	unsupported	rejected: 498 Only V() and E() traversals are supported
-map/MergeEdge.feature	g_mergeEXnullvarX	unsupported	rejected: 498 Only V() and E() traversals are supported
-map/MergeEdge.feature	g_mergeEXout_vadasX_optionXonCreate_created_YX_optionXonMatch_created_NX_exists_updated_error	unsupported	rejected: 498 Unsupported GraphBinary type 0x18 (DIRECTION)
+map/MergeEdge.feature	g_mergeEXnullX	unsupported	rejected: 498 mergeE() requires T.label in its map
+map/MergeEdge.feature	g_mergeEXnullvarX	unsupported	rejected: 498 mergeE() requires T.label in its map
+map/MergeEdge.feature	g_mergeEXout_vadasX_optionXonCreate_created_YX_optionXonMatch_created_NX_exists_updated_error	unsupported	rejected: 498 mergeE() requires T.label in its map
 map/MergeEdge.feature	g_mergeEXout_vadasX_optionXonCreate_created_YX_optionXonMatch_created_NX_exists_updated_override_prohibited	pass	client-side: the expected error is raised before any request reaches FalkorGremlin
 map/MergeEdge.feature	g_mergeE_id_override_prohibited	pass	client-side: the expected error is raised before any request reaches FalkorGremlin
 map/MergeEdge.feature	g_mergeE_inV_override_prohibited	pass	client-side: the expected error is raised before any request reaches FalkorGremlin
-map/MergeEdge.feature	g_mergeE_inline_with_outVinV_options_map	unsupported	rejected: 498 Unsupported GraphBinary type 0x18 (DIRECTION)
-map/MergeEdge.feature	g_mergeE_inline_with_outVinV_options_select	unsupported	rejected: 498 Unsupported GraphBinary type 0x18 (DIRECTION)
-map/MergeEdge.feature	g_mergeE_label_dynamic_override_prohibited	unsupported	rejected: 498 Unsupported GraphBinary type 0x18 (DIRECTION)
+map/MergeEdge.feature	g_mergeE_inline_with_outVinV_options_map	unsupported	rejected: 498 Unsupported merge option 'Merge.outV'
+map/MergeEdge.feature	g_mergeE_inline_with_outVinV_options_select	unsupported	rejected: 498 Unsupported merge option 'Merge.outV'
+map/MergeEdge.feature	g_mergeE_label_dynamic_override_prohibited	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
 map/MergeEdge.feature	g_mergeE_label_override_prohibited	pass	client-side: the expected error is raised before any request reaches FalkorGremlin
 map/MergeEdge.feature	g_mergeE_outV_override_prohibited	pass	client-side: the expected error is raised before any request reaches FalkorGremlin
-map/MergeEdge.feature	g_mergeE_with_eid_specified_and_inheritance_1	unsupported	rejected: 498 Unsupported GraphBinary type 0x18 (DIRECTION)
-map/MergeEdge.feature	g_mergeE_with_eid_specified_and_inheritance_2	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeEdge.feature	g_mergeE_with_outVinV_options_map	unsupported	rejected: 498 Unsupported GraphBinary type 0x18 (DIRECTION)
-map/MergeEdge.feature	g_mergeE_with_outVinV_options_select	unsupported	rejected: 498 Unsupported GraphBinary type 0x18 (DIRECTION)
-map/MergeEdge.feature	g_mergeV_mergeE_combination_existing_vertices	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeEdge.feature	g_mergeV_mergeE_combination_new_vertices	unsupported	rejected: 498 GraphBinary map keys must be strings
+map/MergeEdge.feature	g_mergeE_with_eid_specified_and_inheritance_1	unsupported	rejected: 498 mergeE() option maps support property keys, and T.label for onCreate
+map/MergeEdge.feature	g_mergeE_with_eid_specified_and_inheritance_2	unsupported	rejected: 498 mergeE() does not support T.id or this map key
+map/MergeEdge.feature	g_mergeE_with_outVinV_options_map	unsupported	rejected: 498 Unsupported merge option 'Merge.outV'
+map/MergeEdge.feature	g_mergeE_with_outVinV_options_select	unsupported	rejected: 498 Unsupported merge option 'Merge.outV'
+map/MergeEdge.feature	g_mergeV_mergeE_combination_existing_vertices	unsupported	rejected: 498 Unsupported merge option 'Merge.outV'
+map/MergeEdge.feature	g_mergeV_mergeE_combination_new_vertices	unsupported	rejected: 498 Unsupported merge option 'Merge.outV'
 map/MergeEdge.feature	g_unionXselectXmapX_selectXmapX_constantXcreated_NXX_fold_asXmX_mergeEXselectXmX_limitXlocal_1X_unfoldX_optionXonCreate_selectXmX_rangeXlocal_1_2X_unfoldX_optionXonMatch_selectXmX_tailXlocalX_unfoldX_to_create	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/MergeEdge.feature	g_unionXselectXmapX_selectXmapX_constantXcreated_NXX_fold_asXmX_mergeEXselectXmX_limitXlocal_1X_unfoldX_optionXonCreate_selectXmX_rangeXlocal_1_2X_unfoldX_optionXonMatch_selectXmX_tailXlocalX_unfoldX_to_match	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
-map/MergeEdge.feature	g_withSideEffectXa_label_knows_out_marko_in_vadasX_mergeEXselectXaXX	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeEdge.feature	g_withSideEffectXc_created_YX_withSideEffectXm_matchedX_mergeEXlabel_knows_out_marko1_in_vadas1X_optionXonCreate_selectXcXX_optionXonMatch_selectXmXX	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeEdge.feature	g_withSideEffectXc_created_YX_withSideEffectXm_matchedX_mergeEXlabel_knows_out_marko_in_vadasX_optionXonCreate_selectXcXX_optionXonMatch_selectXmXX	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeEdge.feature	g_withSideEffectXc_created_YX_withSideEffectXm_matchedX_mergeEXlabel_knows_out_marko_in_vadasX_optionXonCreate_selectXcXX_optionXonMatch_selectXmXX_exists	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeEdge.feature	g_withSideEffectXc_created_YX_withSideEffectXm_matchedX_mergeEXlabel_knows_out_marko_in_vadasX_optionXonCreate_selectXcXX_optionXonMatch_sideEffectXpropertiesXweightX_dropX_selectXmXX_exists	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeEdge.feature	g_withSideEffectXlabel_knows_out_marko_in_vadasX_injectX1X_selectXmX_mergeE	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeEdge.feature	g_withSideEffectXm1_label_knows_out_marko_in_vadas_m2_label_self_out_vadas_in_vadasX_unionXselectXm1X_selectXm2XX_mergeE	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeEdge.feature	g_withSideEffect_mergeEXout_vadasX_optionXonCreate_created_YX_optionXonMatch_created_NX_exists_updated_dynamic_override_sketchily_allowed	unsupported	rejected: 498 Unsupported GraphBinary type 0x18 (DIRECTION)
-map/MergeEdge.feature	g_withSideEffect_mergeE_id_dynamic_override_prohibited	unsupported	rejected: 498 Unsupported GraphBinary type 0x18 (DIRECTION)
-map/MergeEdge.feature	g_withSideEffect_mergeE_inV_dynamic_override_prohibited	unsupported	rejected: 498 Unsupported GraphBinary type 0x18 (DIRECTION)
-map/MergeEdge.feature	g_withSideEffect_withSideEffect_mergeE_outV_dynamic_override_prohibited	unsupported	rejected: 498 Unsupported GraphBinary type 0x18 (DIRECTION)
-map/MergeVertex.feature	g_V_mapXmergeXlabel_person_name_joshXX	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeVertex.feature	g_V_mergeVXemptyX_optionXonMatch_nullX	unsupported	rejected: 498 Unsupported GraphBinary type 0x2e (MERGE)
-map/MergeVertex.feature	g_V_mergeVXemptyX_two_exist	unsupported	rejected: 498 Unsupported traversal step 'mergeV'
-map/MergeVertex.feature	g_V_mergeVXlabel_person_name_stephenX_optionXonCreate_nullX	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeVertex.feature	g_V_mergeVXnullX	unsupported	rejected: 498 Unsupported traversal step 'mergeV'
-map/MergeVertex.feature	g_V_mergeVXnullX_optionXonCreate_emptyX	unsupported	rejected: 498 Unsupported GraphBinary type 0x2e (MERGE)
+map/MergeEdge.feature	g_withSideEffectXa_label_knows_out_marko_in_vadasX_mergeEXselectXaXX	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
+map/MergeEdge.feature	g_withSideEffectXc_created_YX_withSideEffectXm_matchedX_mergeEXlabel_knows_out_marko1_in_vadas1X_optionXonCreate_selectXcXX_optionXonMatch_selectXmXX	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
+map/MergeEdge.feature	g_withSideEffectXc_created_YX_withSideEffectXm_matchedX_mergeEXlabel_knows_out_marko_in_vadasX_optionXonCreate_selectXcXX_optionXonMatch_selectXmXX	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
+map/MergeEdge.feature	g_withSideEffectXc_created_YX_withSideEffectXm_matchedX_mergeEXlabel_knows_out_marko_in_vadasX_optionXonCreate_selectXcXX_optionXonMatch_selectXmXX_exists	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
+map/MergeEdge.feature	g_withSideEffectXc_created_YX_withSideEffectXm_matchedX_mergeEXlabel_knows_out_marko_in_vadasX_optionXonCreate_selectXcXX_optionXonMatch_sideEffectXpropertiesXweightX_dropX_selectXmXX_exists	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
+map/MergeEdge.feature	g_withSideEffectXlabel_knows_out_marko_in_vadasX_injectX1X_selectXmX_mergeE	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
+map/MergeEdge.feature	g_withSideEffectXm1_label_knows_out_marko_in_vadas_m2_label_self_out_vadas_in_vadasX_unionXselectXm1X_selectXm2XX_mergeE	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
+map/MergeEdge.feature	g_withSideEffect_mergeEXout_vadasX_optionXonCreate_created_YX_optionXonMatch_created_NX_exists_updated_dynamic_override_sketchily_allowed	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
+map/MergeEdge.feature	g_withSideEffect_mergeE_id_dynamic_override_prohibited	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
+map/MergeEdge.feature	g_withSideEffect_mergeE_inV_dynamic_override_prohibited	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
+map/MergeEdge.feature	g_withSideEffect_withSideEffect_mergeE_outV_dynamic_override_prohibited	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
+map/MergeVertex.feature	g_V_mapXmergeXlabel_person_name_joshXX	unsupported	rejected: 498 Unsupported traversal step 'map'
+map/MergeVertex.feature	g_V_mergeVXemptyX_optionXonMatch_nullX	unsupported	rejected: 498 mergeV() and mergeE() must start the traversal
+map/MergeVertex.feature	g_V_mergeVXemptyX_two_exist	unsupported	rejected: 498 mergeV() and mergeE() must start the traversal
+map/MergeVertex.feature	g_V_mergeVXlabel_person_name_stephenX_optionXonCreate_nullX	unsupported	rejected: 498 mergeV() and mergeE() must start the traversal
+map/MergeVertex.feature	g_V_mergeVXnullX	unsupported	rejected: 498 mergeV() and mergeE() must start the traversal
+map/MergeVertex.feature	g_V_mergeVXnullX_optionXonCreate_emptyX	unsupported	rejected: 498 mergeV() and mergeE() must start the traversal
 map/MergeVertex.feature	g_V_mergeVXnullX_optionXonCreate_label_null_name_markoX	pass	client-side: the expected error is raised before any request reaches FalkorGremlin
-map/MergeVertex.feature	g_injectX0X_mergeVXemptyX_no_existing	unsupported	rejected: 498 Only V() and E() traversals are supported
-map/MergeVertex.feature	g_injectX0X_mergeVXlabel_person_name_markoX	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeVertex.feature	g_injectX0X_mergeVXlabel_person_name_markoX_optionXonMatch_age_19X_option	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeVertex.feature	g_injectX0X_mergeVXlabel_person_name_markoX_propertyXname_vadas_acl_publicX	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeVertex.feature	g_injectX0X_mergeVXlabel_person_name_stephenX	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeVertex.feature	g_injectX0X_mergeVXlabel_person_name_stephenX_optionXonCreate_label_person_name_stephen_age_19X_option	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeVertex.feature	g_injectXlabel_person_name_marko_label_person_name_stephenX_mergeV	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeVertex.feature	g_injectXlabel_person_name_marko_label_person_name_stephenX_mergeVXidentityX	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeVertex.feature	g_injectXlist1_list2_list3X_fold_asXmX_mergeVXselectXmX_limitXlocal_1X_unfoldX_optionXonCreate_selectXmX_rangeXlocal_1_2X_unfoldX_optionXonMatch_selectXmX_tailXlocalX_unfoldX_to_create	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeVertex.feature	g_injectXlist1_list2_list3X_fold_asXmX_mergeVXselectXmX_limitXlocal_1X_unfoldX_optionXonCreate_selectXmX_rangeXlocal_1_2X_unfoldX_optionXonMatch_selectXmX_tailXlocalX_unfoldX_to_match	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeVertex.feature	g_mergeVXemptyX	unsupported	rejected: 498 Only V() and E() traversals are supported
-map/MergeVertex.feature	g_mergeVXemptyX_no_existing	unsupported	rejected: 498 Only V() and E() traversals are supported
-map/MergeVertex.feature	g_mergeVXemptyX_optionXonMatch_nullX	unsupported	rejected: 498 Unsupported GraphBinary type 0x2e (MERGE)
-map/MergeVertex.feature	g_mergeVXlabel_person_name_markoX	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeVertex.feature	g_mergeVXlabel_person_name_markoX_optionXonMatch_age_19X_option	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeVertex.feature	g_mergeVXlabel_person_name_markoX_propertyXname_vadas_acl_publicX	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeVertex.feature	g_mergeVXlabel_person_name_stephenX	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeVertex.feature	g_mergeVXlabel_person_name_stephenX_optionXonCreate_label_person_name_stephen_age_19X_option	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeVertex.feature	g_mergeVXlabel_person_name_stephenX_optionXonCreate_nullX	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeVertex.feature	g_mergeVXlabel_person_name_stephenX_propertyXlist_name_steveX	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeVertex.feature	g_mergeVXname_aliceX_optionXonCreate_age_81_label_person_setX	unsupported	rejected: 498 Unsupported GraphBinary type 0x2e (MERGE)
-map/MergeVertex.feature	g_mergeVXname_aliceX_optionXonCreate_age_81_setX	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeVertex.feature	g_mergeVXname_aliceX_optionXonCreate_age_setX81XX	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeVertex.feature	g_mergeVXname_aliceX_optionXonCreate_age_singleX81XX	unsupported	rejected: 498 GraphBinary map keys must be strings
+map/MergeVertex.feature	g_injectX0X_mergeVXemptyX_no_existing	unsupported	rejected: 498 mergeV() and mergeE() must start the traversal
+map/MergeVertex.feature	g_injectX0X_mergeVXlabel_person_name_markoX	unsupported	rejected: 498 mergeV() and mergeE() must start the traversal
+map/MergeVertex.feature	g_injectX0X_mergeVXlabel_person_name_markoX_optionXonMatch_age_19X_option	unsupported	rejected: 498 mergeV() and mergeE() must start the traversal
+map/MergeVertex.feature	g_injectX0X_mergeVXlabel_person_name_markoX_propertyXname_vadas_acl_publicX	unsupported	rejected: 498 mergeV() and mergeE() must start the traversal
+map/MergeVertex.feature	g_injectX0X_mergeVXlabel_person_name_stephenX	unsupported	rejected: 498 mergeV() and mergeE() must start the traversal
+map/MergeVertex.feature	g_injectX0X_mergeVXlabel_person_name_stephenX_optionXonCreate_label_person_name_stephen_age_19X_option	unsupported	rejected: 498 mergeV() and mergeE() must start the traversal
+map/MergeVertex.feature	g_injectXlabel_person_name_marko_label_person_name_stephenX_mergeV	unsupported	rejected: 498 mergeV() and mergeE() must start the traversal
+map/MergeVertex.feature	g_injectXlabel_person_name_marko_label_person_name_stephenX_mergeVXidentityX	unsupported	rejected: 498 mergeV() and mergeE() must start the traversal
+map/MergeVertex.feature	g_injectXlist1_list2_list3X_fold_asXmX_mergeVXselectXmX_limitXlocal_1X_unfoldX_optionXonCreate_selectXmX_rangeXlocal_1_2X_unfoldX_optionXonMatch_selectXmX_tailXlocalX_unfoldX_to_create	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
+map/MergeVertex.feature	g_injectXlist1_list2_list3X_fold_asXmX_mergeVXselectXmX_limitXlocal_1X_unfoldX_optionXonCreate_selectXmX_rangeXlocal_1_2X_unfoldX_optionXonMatch_selectXmX_tailXlocalX_unfoldX_to_match	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
+map/MergeVertex.feature	g_mergeVXemptyX	unsupported	rejected: 498 has() supports exactly a property key and a scalar value or predicate
+map/MergeVertex.feature	g_mergeVXemptyX_no_existing	pass	
+map/MergeVertex.feature	g_mergeVXemptyX_optionXonMatch_nullX	unsupported	rejected: 498 has() supports exactly a property key and a scalar value or predicate
+map/MergeVertex.feature	g_mergeVXlabel_person_name_markoX	unsupported	rejected: 498 has() supports exactly a property key and a scalar value or predicate
+map/MergeVertex.feature	g_mergeVXlabel_person_name_markoX_optionXonMatch_age_19X_option	unsupported	rejected: 498 has() supports exactly a property key and a scalar value or predicate
+map/MergeVertex.feature	g_mergeVXlabel_person_name_markoX_propertyXname_vadas_acl_publicX	unsupported	rejected: 498 Only option(Merge.onCreate, map) and option(Merge.onMatch, map) may follow mergeV()
+map/MergeVertex.feature	g_mergeVXlabel_person_name_stephenX	unsupported	rejected: 498 has() supports exactly a property key and a scalar value or predicate
+map/MergeVertex.feature	g_mergeVXlabel_person_name_stephenX_optionXonCreate_label_person_name_stephen_age_19X_option	unsupported	rejected: 498 has() supports exactly a property key and a scalar value or predicate
+map/MergeVertex.feature	g_mergeVXlabel_person_name_stephenX_optionXonCreate_nullX	unsupported	rejected: 498 has() supports exactly a property key and a scalar value or predicate
+map/MergeVertex.feature	g_mergeVXlabel_person_name_stephenX_propertyXlist_name_steveX	unsupported	rejected: 498 Unsupported cardinality 'Cardinality.list'
+map/MergeVertex.feature	g_mergeVXname_aliceX_optionXonCreate_age_81_label_person_setX	unsupported	rejected: 498 Unsupported cardinality 'Cardinality.set'
+map/MergeVertex.feature	g_mergeVXname_aliceX_optionXonCreate_age_81_setX	unsupported	rejected: 498 Unsupported cardinality 'Cardinality.set'
+map/MergeVertex.feature	g_mergeVXname_aliceX_optionXonCreate_age_setX81XX	unsupported	rejected: 498 mergeV() property values must be non-null scalars
+map/MergeVertex.feature	g_mergeVXname_aliceX_optionXonCreate_age_singleX81XX	unsupported	rejected: 498 mergeV() property values must be non-null scalars
 map/MergeVertex.feature	g_mergeVXname_markoX_optionXonMatch_age_33_singleX	unsupported	dataset: initializer graph: multi-properties are not representable in FalkorDB
 map/MergeVertex.feature	g_mergeVXname_markoX_optionXonMatch_age_listX33XX	unsupported	dataset: initializer graph: multi-properties are not representable in FalkorDB
 map/MergeVertex.feature	g_mergeVXname_markoX_optionXonMatch_age_setX31XX	unsupported	dataset: initializer graph: multi-properties are not representable in FalkorDB
@@ -1379,32 +1379,32 @@ map/MergeVertex.feature	g_mergeVXname_markoX_optionXonMatch_age_setX33XX	unsuppo
 map/MergeVertex.feature	g_mergeVXname_markoX_optionXonMatch_age_singleX33XX	unsupported	dataset: initializer graph: multi-properties are not representable in FalkorDB
 map/MergeVertex.feature	g_mergeVXname_markoX_optionXonMatch_name_allen_age_setX31X_singleX	unsupported	dataset: initializer graph: multi-properties are not representable in FalkorDB
 map/MergeVertex.feature	g_mergeVXname_markoX_optionXonMatch_name_allen_age_singleX31X_singleX	unsupported	dataset: initializer graph: multi-properties are not representable in FalkorDB
-map/MergeVertex.feature	g_mergeVXnullX	unsupported	rejected: 498 Only V() and E() traversals are supported
-map/MergeVertex.feature	g_mergeVXnullX_optionXonCreate_emptyX	unsupported	rejected: 498 Unsupported GraphBinary type 0x2e (MERGE)
+map/MergeVertex.feature	g_mergeVXnullX	pass	
+map/MergeVertex.feature	g_mergeVXnullX_optionXonCreate_emptyX	pass	
 map/MergeVertex.feature	g_mergeVXnullX_optionXonCreate_label_null_name_markoX	pass	client-side: the expected error is raised before any request reaches FalkorGremlin
-map/MergeVertex.feature	g_mergeVXnullvarX	unsupported	rejected: 498 Only V() and E() traversals are supported
-map/MergeVertex.feature	g_mergeV_hidden_id_key_onCreate_prohibited	unsupported	rejected: 498 Unsupported GraphBinary type 0x2e (MERGE)
-map/MergeVertex.feature	g_mergeV_hidden_id_key_onMatch_matched_prohibited	unsupported	rejected: 498 Unsupported GraphBinary type 0x2e (MERGE)
+map/MergeVertex.feature	g_mergeVXnullvarX	pass	
+map/MergeVertex.feature	g_mergeV_hidden_id_key_onCreate_prohibited	unsupported	rejected: 498 Mutation labels and property keys must start with an ASCII letter or underscore and contain only ASCII letters, digits, or underscores
+map/MergeVertex.feature	g_mergeV_hidden_id_key_onMatch_matched_prohibited	unsupported	rejected: 498 Mutation labels and property keys must start with an ASCII letter or underscore and contain only ASCII letters, digits, or underscores
 map/MergeVertex.feature	g_mergeV_hidden_id_key_prohibited	pass	client-side: the expected error is raised before any request reaches FalkorGremlin
-map/MergeVertex.feature	g_mergeV_hidden_label_key_matched_onMatch_matched_prohibited	unsupported	rejected: 498 Unsupported GraphBinary type 0x2e (MERGE)
-map/MergeVertex.feature	g_mergeV_hidden_label_key_onCreate_prohibited	unsupported	rejected: 498 Unsupported GraphBinary type 0x2e (MERGE)
-map/MergeVertex.feature	g_mergeV_hidden_label_key_onMatch_matched_prohibited	unsupported	rejected: 498 Unsupported GraphBinary type 0x2e (MERGE)
+map/MergeVertex.feature	g_mergeV_hidden_label_key_matched_onMatch_matched_prohibited	unsupported	rejected: 498 Mutation labels and property keys must start with an ASCII letter or underscore and contain only ASCII letters, digits, or underscores
+map/MergeVertex.feature	g_mergeV_hidden_label_key_onCreate_prohibited	unsupported	rejected: 498 Mutation labels and property keys must start with an ASCII letter or underscore and contain only ASCII letters, digits, or underscores
+map/MergeVertex.feature	g_mergeV_hidden_label_key_onMatch_matched_prohibited	unsupported	rejected: 498 Mutation labels and property keys must start with an ASCII letter or underscore and contain only ASCII letters, digits, or underscores
 map/MergeVertex.feature	g_mergeV_hidden_label_key_prohibited	pass	client-side: the expected error is raised before any request reaches FalkorGremlin
-map/MergeVertex.feature	g_mergeV_hidden_label_value_onCreate_prohibited	unsupported	rejected: 498 Unsupported GraphBinary type 0x2e (MERGE)
+map/MergeVertex.feature	g_mergeV_hidden_label_value_onCreate_prohibited	unsupported	rejected: 498 Mutation labels and property keys must start with an ASCII letter or underscore and contain only ASCII letters, digits, or underscores
 map/MergeVertex.feature	g_mergeV_hidden_label_value_prohibited	pass	client-side: the expected error is raised before any request reaches FalkorGremlin
 map/MergeVertex.feature	g_mergeV_id_override_prohibited	pass	client-side: the expected error is raised before any request reaches FalkorGremlin
 map/MergeVertex.feature	g_mergeV_label_override_prohibited	pass	client-side: the expected error is raised before any request reaches FalkorGremlin
-map/MergeVertex.feature	g_mergeV_onCreate_inheritance_existing	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeVertex.feature	g_mergeV_onCreate_inheritance_new_1	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeVertex.feature	g_mergeV_onCreate_inheritance_new_2	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeVertex.feature	g_mergeXlabel_person_name_vadasX_optionXonMatch_age_35X	unsupported	rejected: 498 GraphBinary map keys must be strings
-map/MergeVertex.feature	g_withSideEffectXc_label_person_name_markoX_withSideEffectXm_age_19X_injectX0X_mergeVXselectXcXX_optionXonMatch_selectXmXX_option	unsupported	rejected: 498 Unsupported GraphBinary type 0x2e (MERGE)
-map/MergeVertex.feature	g_withSideEffectXc_label_person_name_markoX_withSideEffectXm_age_19X_mergeVXselectXcXX_optionXonMatch_selectXmXX_option	unsupported	rejected: 498 Unsupported GraphBinary type 0x2e (MERGE)
+map/MergeVertex.feature	g_mergeV_onCreate_inheritance_existing	unsupported	rejected: 498 mergeV() does not support T.id or this map key
+map/MergeVertex.feature	g_mergeV_onCreate_inheritance_new_1	unsupported	rejected: 498 mergeV() does not support T.id or this map key
+map/MergeVertex.feature	g_mergeV_onCreate_inheritance_new_2	unsupported	rejected: 498 mergeV() option maps support property keys, and T.label for onCreate
+map/MergeVertex.feature	g_mergeXlabel_person_name_vadasX_optionXonMatch_age_35X	pass	
+map/MergeVertex.feature	g_withSideEffectXc_label_person_name_markoX_withSideEffectXm_age_19X_injectX0X_mergeVXselectXcXX_optionXonMatch_selectXmXX_option	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
+map/MergeVertex.feature	g_withSideEffectXc_label_person_name_markoX_withSideEffectXm_age_19X_mergeVXselectXcXX_optionXonMatch_selectXmXX_option	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
 map/MergeVertex.feature	g_withSideEffectXc_label_person_name_markoX_withSideEffectXm_age_19X_mergeVXselectXcXX_optionXonMatch_sideEffectXpropertiesXageX_dropX_selectXmXX_option	unsupported	dataset: initializer graph: multi-properties are not representable in FalkorDB
-map/MergeVertex.feature	g_withSideEffectXc_label_person_name_stephenX_withSideEffectXm_label_person_name_stephen_age_19X_injectX0X_mergeVXselectXcXX_optionXonCreate_selectXmXX_option	unsupported	rejected: 498 Unsupported GraphBinary type 0x2e (MERGE)
-map/MergeVertex.feature	g_withSideEffectXc_label_person_name_stephenX_withSideEffectXm_label_person_name_stephen_age_19X_mergeVXselectXcXX_optionXonCreate_selectXmXX_option	unsupported	rejected: 498 Unsupported GraphBinary type 0x2e (MERGE)
+map/MergeVertex.feature	g_withSideEffectXc_label_person_name_stephenX_withSideEffectXm_label_person_name_stephen_age_19X_injectX0X_mergeVXselectXcXX_optionXonCreate_selectXmXX_option	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
+map/MergeVertex.feature	g_withSideEffectXc_label_person_name_stephenX_withSideEffectXm_label_person_name_stephen_age_19X_mergeVXselectXcXX_optionXonCreate_selectXmXX_option	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
 map/MergeVertex.feature	g_withSideEffectXm_age_19X_V_hasXperson_name_markoX_mergeVXselectXcXX_optionXonMatch_sideEffectXpropertiesXageX_dropX_selectXmXX_option	unsupported	dataset: initializer graph: multi-properties are not representable in FalkorDB
-map/MergeVertex.feature	g_withSideEffect_mergeV_label_dynamic_override_prohibited	unsupported	rejected: 498 GraphBinary map keys must be strings
+map/MergeVertex.feature	g_withSideEffect_mergeV_label_dynamic_override_prohibited	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
 map/Min.feature	g_VX1X_valuesXageX_minXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Min.feature	g_V_age_fold_minXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Min.feature	g_V_age_min	unsupported	rejected: 498 Unsupported traversal step 'min'
@@ -1614,7 +1614,7 @@ map/ShortestPath.feature	g_V_hasXname_markoX_shortestPath_targetXhasXname_joshXX
 map/ShortestPath.feature	g_V_hasXname_vadasX_shortestPath_distanceXweightX_maxDistanceX1_3X	unsupported	rejected: 498 Unsupported traversal step 'shortestPath'
 map/ShortestPath.feature	g_V_hasXsong_name_MIGHT_AS_WELLX_shortestPath_targetXhasXsong_name_MAYBE_YOU_KNOW_HOW_I_FEELXX_edgesXoutEXfollowedByXX_distanceXweightX	unsupported	rejected: 498 has() supports exactly a property key and a scalar value or predicate
 map/ShortestPath.feature	g_V_shortestPath	unsupported	rejected: 498 Unsupported traversal step 'identity'
-map/ShortestPath.feature	g_V_shortestPath_directionXINX	unsupported	rejected: 498 Unsupported GraphBinary type 0x18 (DIRECTION)
+map/ShortestPath.feature	g_V_shortestPath_directionXINX	unsupported	rejected: 498 Unsupported traversal step 'identity'
 map/ShortestPath.feature	g_V_shortestPath_edgesIncluded	unsupported	rejected: 498 Unsupported traversal step 'identity'
 map/ShortestPath.feature	g_V_shortestPath_edgesIncluded_edgesXoutEX	unsupported	rejected: 498 Unsupported traversal step 'identity'
 map/ShortestPath.feature	g_V_shortestPath_edgesXoutEX	unsupported	rejected: 498 Unsupported traversal step 'identity'
@@ -1716,7 +1716,7 @@ map/Vertex.feature	g_VX1X_outXknows_createdX	pass
 map/Vertex.feature	g_VX1X_outXknowsvar_createdvarX	pass	
 map/Vertex.feature	g_VX1X_out_name	pass	
 map/Vertex.feature	g_VX1X_out_out_out	pass	
-map/Vertex.feature	g_VX1X_to_XOUT_knowsX	unsupported	rejected: 498 Unsupported GraphBinary type 0x18 (DIRECTION)
+map/Vertex.feature	g_VX1X_to_XOUT_knowsX	unsupported	rejected: 498 Unsupported traversal step 'to'
 map/Vertex.feature	g_VX1_2_3_4X_name	unsupported	rejected: 498 has() supports exactly a property key and a scalar value or predicate
 map/Vertex.feature	g_VX1_nullX	unsupported	rejected: 498 V() ids must be integer graph ids
 map/Vertex.feature	g_VX2X_in	pass	
@@ -2015,7 +2015,7 @@ sideEffect/Sack.feature	g_withSackXhelloX_V_outE_sackXassignX_byXlabelX_inV_sack
 sideEffect/SideEffect.feature	g_V_group_byXvaluesXnameX_sideEffectXconstantXzyxXX_substringX1XX_byXconstantX1X_sideEffectXconstantXxyzXXX	unsupported	rejected: 498 Unsupported traversal step 'group'
 sideEffect/SideEffect.feature	g_V_sideEffectXidentityX	unsupported	rejected: 498 Unsupported traversal step 'sideEffect'
 sideEffect/SideEffect.feature	g_V_sideEffectXidentity_valuesXnameXX	unsupported	rejected: 498 Unsupported traversal step 'sideEffect'
-sideEffect/SideEffect.feature	g_V_sideEffectXpropertyXsingle_age_22X	unsupported	rejected: 498 Unsupported GraphBinary type 0x16 (CARDINALITY)
+sideEffect/SideEffect.feature	g_V_sideEffectXpropertyXsingle_age_22X	unsupported	rejected: 498 Unsupported traversal step 'sideEffect'
 sideEffect/SideEffect.feature	g_withSideEffectXx_setX_V_both_both_sideEffectXlocalXaggregateXxX_byXnameXX_capXxX_unfold	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
 sideEffect/SideEffectCap.feature	g_V_chooseXlabel_person__age_groupCountXaX__name_groupCountXbXX_capXa_bX_unfold	unsupported	rejected: 498 Unsupported traversal step 'choose'
 sideEffect/SideEffectCap.feature	g_V_groupXaX_byXageX_capXaX	unsupported	rejected: 498 Unsupported traversal step 'group'
