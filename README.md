@@ -407,7 +407,7 @@ branch for 20 minutes each week. To run it, install a nightly Rust toolchain,
 python3 fuzz/seeds.py fuzz/seeds fuzz/seeds.dict
 mkdir -p fuzz/corpus/request
 cargo +nightly fuzz run request fuzz/corpus/request fuzz/seeds -- \
-  -dict=fuzz/seeds.dict -max_total_time=60
+  -dict=fuzz/seeds.dict -timeout=5 -max_total_time=60
 ```
 
 ## Security

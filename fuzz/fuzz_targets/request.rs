@@ -63,15 +63,25 @@ fuzz_target!(|bytes: &[u8]| {
     }
 });
 
+/// Replaces some quote characters. U+E000 marks each replacement and is itself replaced, so that
+/// different strings stay different.
+fn without(quotes: &str, text: &str) -> String {
+    let mut replaced = String::with_capacity(text.len());
+    for character in text.chars() {
+        match quotes.find(character) {
+            Some(index) => replaced.extend(['\u{e000}', char::from(b'1' + index as u8)]),
+            None if character == '\u{e000}' => replaced.push_str("\u{e000}0"),
+            None => replaced.push(character),
+        }
+    }
+    replaced
+}
+
 /// Replaces the characters that could end a quoted name or string.
 fn replace_quotes(value: &mut Value) {
     match value {
         Value::String(text) => {
-            *text = text
-                .replace('`', "\u{e000}")
-                .replace('"', "\u{e001}")
-                .replace('\\', "\u{e002}")
-                .replace('\'', "\u{e003}");
+            *text = without("`\"\\'", text);
         }
         Value::List(values) | Value::Predicate { args: values, .. } => {
             values.iter_mut().for_each(replace_quotes);
@@ -83,14 +93,14 @@ fn replace_quotes(value: &mut Value) {
                 .into_iter()
                 .map(|(key, mut value)| {
                     replace_quotes(&mut value);
-                    (key.replace('`', "\u{e000}"), value)
+                    (without("`", &key), value)
                 })
                 .collect();
         }
         Value::Entries(entries) => {
             for (key, value) in entries {
                 if let Value::String(key) = key {
-                    *key = key.replace('`', "\u{e000}");
+                    *key = without("`", key);
                 }
                 replace_quotes(value);
             }
