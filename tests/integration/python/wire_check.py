@@ -18,15 +18,17 @@ async def main():
             assert result.type in (WSMsgType.CLOSE, WSMsgType.CLOSED, WSMsgType.ERROR), result
             assert result.type != WSMsgType.BINARY, result
         async with session.ws_connect(url) as socket:
-            request_id = uuid4()
-            await socket.send_bytes(
-                b"\x20application/vnd.graphbinary-v1.0\x81" + request_id.bytes
-            )
-            response = GraphBinarySerializersV1().deserialize_message(
-                await asyncio.wait_for(socket.receive_bytes(), 5)
-            )
-            assert response["requestId"] == str(request_id), response
-            assert response["status"]["code"] == 498, response
+            # A rejected request must not close the connection for the next one.
+            for _ in range(3):
+                request_id = uuid4()
+                await socket.send_bytes(
+                    b"\x20application/vnd.graphbinary-v1.0\x81" + request_id.bytes
+                )
+                response = GraphBinarySerializersV1().deserialize_message(
+                    await asyncio.wait_for(socket.receive_bytes(), 5)
+                )
+                assert response["requestId"] == str(request_id), response
+                assert response["status"]["code"] == 498, response
         async with session.ws_connect(url) as socket:
             unload = await asyncio.create_subprocess_exec(
                 "redis-cli", "-e", "-p", os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"],
