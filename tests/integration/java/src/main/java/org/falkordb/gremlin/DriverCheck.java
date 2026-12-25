@@ -282,6 +282,7 @@ public final class DriverCheck {
 
         same("where out", g -> g.V().where(__.out("KNOWS")).values("name"));
         same("where keeps multiplicity", g -> g.V().out().where(__.out()).values("name"));
+        same("where two hops", g -> g.V().both().where(__.both().both()).values("name"));
         same("where nested filter", g -> g.V().where(__.out("KNOWS").has("name", "Carol")).values("name"));
         same("where values", g -> g.V().where(__.values("age")).values("name"));
         same("where not", g -> g.V().where(__.not(__.out("KNOWS"))).values("name"));
@@ -302,6 +303,9 @@ public final class DriverCheck {
         same("union duplicate traversers", g -> g.V().out().union(__.out(), __.identity()).values("name"));
         same("union edges", g -> g.V().union(__.outE("KNOWS"), __.bothE("LIKES")).elementMap());
         same("union edges inV", g -> g.V().union(__.outE("KNOWS"), __.inE("LIKES")).inV().values("name"));
+        same("union edges otherV", g -> g.V().union(__.outE("KNOWS"), __.inE("KNOWS"), __.bothE("LIKES")).otherV().values("name"));
+        same("nested union otherV", g -> g.V().bothE().union(__.identity(), __.union(__.identity(), __.identity())).otherV().values("name"));
+        same("choose edges otherV", g -> g.V().choose(__.out("KNOWS"), __.outE(), __.inE()).otherV().values("name"));
         same("union values", g -> g.V().union(__.values("name", "age"), __.out().values("name"), __.values("score")));
         same("union ids and labels", g -> g.V().union(__.id(), any(__.label())));
         same("union then traverse", g -> g.V().union(__.out("KNOWS"), __.identity()).out("LIKES").values("name"));
