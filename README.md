@@ -191,7 +191,10 @@ traversal, so `limit(2).has(...)` and `has(...).limit(2)` differ. Filters,
 - As in Gremlin, `order().by(key)` drops elements that do not have the property.
 - Values of different types sort as booleans, then numbers, then strings, then
   anything else. `Order.desc` reverses that. Integers and doubles compare
-  numerically, and strings compare by code point.
+  numerically, and strings compare by code point. TinkerGraph compares UTF-16
+  units instead, which differs only for characters above U+FFFF. Lists compare
+  in FalkorDB's own order, which can differ from Gremlin's when their members
+  have different types.
 - Elements that tie on every key are returned in ascending ID order, so
   consecutive pages of an unchanged graph neither overlap nor skip elements. A
   later `order()` uses earlier ones to break ties.
@@ -251,6 +254,11 @@ integers. `property()` accepts `Cardinality.single`; `list` and `set` are
 rejected because FalkorDB properties hold one value. These traversals return the affected vertex or edge, or no result if
 a required ID does not exist. Bulk creates and updates, property deletion,
 and additional traversal steps after a write are unsupported.
+
+`max-results` does not apply to writes, because the change is already made when
+results are returned. A reply over 16 MiB is still reported as an error that
+says the write may have been applied; use `iterate()` for large writes, which
+returns no elements.
 
 A timeout, lost connection, or unreadable reply can leave the write outcome
 unknown. If the error says the write may have been applied, check the graph

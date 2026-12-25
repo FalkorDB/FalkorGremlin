@@ -997,8 +997,10 @@ impl Compiler {
         } else {
             VERTEX_COLUMNS
         };
-        query.push_str(" RETURN ");
-        query.push_str(columns);
+        if !self.count {
+            query.push_str(" RETURN ");
+            query.push_str(columns);
+        }
         Ok(self.finish(query, kind, true))
     }
 
@@ -1034,9 +1036,9 @@ impl Compiler {
                     label = Some(write_identifier(value)?);
                 }
                 Value::Direction(direction) if edge => {
-                    let id = integer_id(value).ok_or_else(|| {
+                    let id = non_negative_id(value).ok_or_else(|| {
                         QueryError(
-                            "mergeE() Direction.OUT and Direction.IN must be integer vertex ids"
+                            "mergeE() Direction.OUT and Direction.IN must be non-negative integer vertex ids"
                                 .into(),
                         )
                     })?;
@@ -1159,7 +1161,9 @@ impl Compiler {
         } else {
             (ResultKind::Vertex, VERTEX_COLUMNS)
         };
-        query.push_str(&format!(" RETURN {columns}"));
+        if !self.count {
+            query.push_str(&format!(" RETURN {columns}"));
+        }
         Ok(self.finish(query, kind, true))
     }
 
@@ -1629,6 +1633,9 @@ impl Compiler {
     }
 
     /// Applies ordering or pagination to the current traversers.
+    ///
+    /// Later filters, projections, and DISTINCT rely on FalkorDB streaming rows in order. Cypher
+    /// does not guarantee that, so the integration suite checks it against the pinned image.
     fn sequence(&mut self, suffix: &str) {
         self.sequenced = true;
         if self.in_tail() {
@@ -1953,7 +1960,7 @@ pub fn compile_with_result_limit(
     };
     let mut compiler = Compiler::new();
     compiler.max_results = max_results;
-    // Counting evaluates a read without transferring the values it discards.
+    // Evaluate without transferring discarded rows: reads return a count, writes nothing.
     compiler.count = discard;
     let mut compiled = if steps
         .iter()
@@ -2006,6 +2013,10 @@ fn merge_entries<'a>(
 fn merge_scalar(value: &Value, step: &str) -> Result<Scalar, QueryError> {
     scalar(value)
         .ok_or_else(|| QueryError(format!("{step}() property values must be non-null scalars")))
+}
+
+fn non_negative_id(value: &Value) -> Option<Scalar> {
+    window_bound(value).and_then(|_| integer_id(value))
 }
 
 fn write_id(instruction: &Instruction) -> Result<Scalar, QueryError> {
@@ -2684,6 +2695,7 @@ mod tests {
             vec![step("mergeV", vec![Value::Entries(ends(Value::Int(1)))])],
             vec![step("mergeE", vec![Value::Entries(vec![label("K")])])],
             vec![step("mergeE", vec![Value::Entries(ends(string("1")))])],
+            vec![step("mergeE", vec![Value::Entries(ends(Value::Int(-1)))])],
             vec![step("V", vec![]), person()],
             vec![person(), step("values", vec![string("k")])],
             vec![person(), step("property", vec![string("k"), Value::Int(2)])],
@@ -2758,12 +2770,18 @@ mod tests {
             (vec![step("V", vec![]), step("count", vec![])], false),
             (vec![step("V", vec![]), step("drop", vec![])], true),
             (vec![step("addV", vec![string("Person")])], true),
+            (vec![step("mergeV", vec![Value::Null])], true),
         ] {
             let plain = compile(&request(steps.clone())).unwrap();
             let mut iterated = steps;
             iterated.push(step("discard", vec![]));
             let discarded = compile(&request(iterated)).unwrap();
-            assert_eq!(discarded.text, plain.text);
+            if is_write {
+                assert!(!discarded.text.contains("RETURN"));
+                assert!(plain.text.starts_with(&discarded.text));
+            } else {
+                assert_eq!(discarded.text, plain.text);
+            }
             assert_eq!(discarded.is_write, is_write);
             assert_eq!(discarded.kind, ResultKind::Empty);
         }
