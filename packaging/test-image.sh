@@ -15,7 +15,7 @@ for port in 6379 8182; do
   fi
 done
 docker run --detach --rm --name "$CONTAINER" --network host -e BROWSER=0 \
-  -e VALKEY_ARGS="--requirepass secret" -e GREMLIN_GRAPH=social "$IMAGE" >/dev/null
+  -e VALKEY_ARGS="--bind 127.0.0.1 --requirepass secret" -e GREMLIN_GRAPH=social "$IMAGE" >/dev/null
 for _ in $(seq 120); do
   docker logs "$CONTAINER" 2>&1 | grep -q "FalkorGremlin is listening on 127.0.0.1:8182" && break
   sleep 0.25

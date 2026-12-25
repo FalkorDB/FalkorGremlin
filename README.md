@@ -18,13 +18,16 @@ and run an example from [Driver connection](#driver-connection):
 
 ```sh
 docker run -d --name falkorgremlin --network host \
-  -e VALKEY_ARGS="--requirepass secret" -e GREMLIN_GRAPH=social falkorgremlin
+  -e VALKEY_ARGS="--bind 127.0.0.1 --requirepass secret" \
+  -e GREMLIN_GRAPH=social falkorgremlin
+until docker exec falkorgremlin redis-cli -a secret PING 2>/dev/null | grep -q PONG; do sleep 1; done
 docker exec falkorgremlin redis-cli -a secret GRAPH.QUERY social \
   "CREATE (:Person {name: 'Alice'})-[:KNOWS]->(:Person {name: 'Bob'})"
 ```
 
 `GREMLIN_GRAPH` is the graph to serve, `g` by default. `GREMLIN_ARGS` adds
-[module options](#build-and-load), such as `allow-writes true`. Host networking is
+[module options](#build-and-load), such as `allow-writes true`. The example keeps
+Valkey local too; choose a strong password if you change that. Host networking is
 needed because the module accepts only local connections by default. To publish port
 8182 instead, set up [TLS](#remote-connections).
 
