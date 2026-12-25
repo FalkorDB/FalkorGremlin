@@ -957,6 +957,9 @@ impl Compiler {
                         properties,
                     )
                 } else {
+                    for property in properties {
+                        reject_edge_cardinality(property)?;
+                    }
                     (
                         format!("MATCH (out_vertex)-[result]->(in_vertex) WHERE id(result) = {id}"),
                         ResultKind::Edge,
@@ -2016,6 +2019,16 @@ fn merge_scalar(value: &Value, step: &str) -> Result<Scalar, QueryError> {
         .ok_or_else(|| QueryError(format!("{step}() property values must be non-null scalars")))
 }
 
+/// Gremlin allows a cardinality on a new edge, but not when updating an existing one.
+fn reject_edge_cardinality(property: &Instruction) -> Result<(), QueryError> {
+    if matches!(property.args.first(), Some(Value::SingleCardinality)) {
+        return Err(QueryError(
+            "property() on an existing edge does not accept a cardinality".into(),
+        ));
+    }
+    Ok(())
+}
+
 fn non_negative_id(value: &Value) -> Option<Scalar> {
     window_bound(value).and_then(|_| integer_id(value))
 }
@@ -2755,6 +2768,14 @@ mod tests {
         ]))
         .unwrap();
         assert!(single.text.contains("SET result.`k` = $p0"));
+        let edge_update = |args| {
+            compile(&request(vec![
+                step("E", vec![Value::Int(1)]),
+                step("property", args),
+            ]))
+        };
+        assert!(edge_update(vec![string("k"), Value::Int(1)]).is_ok());
+        assert!(edge_update(vec![Value::SingleCardinality, string("k"), Value::Int(1)]).is_err());
     }
 
     #[test]
