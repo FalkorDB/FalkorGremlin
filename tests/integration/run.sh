@@ -16,6 +16,13 @@ cleanup() {
 trap cleanup EXIT
 
 cargo build --locked --release --manifest-path "$ROOT/Cargo.toml" -p falkorgremlin-module
+for port in "$GREMLIN_PORT" "$VALKEY_PORT"; do
+  # With host networking, tests would otherwise run against, and modify, whatever is listening.
+  if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
+    echo "Port $port is already in use" >&2
+    exit 1
+  fi
+done
 docker run --detach --rm --name "$CONTAINER" --network host \
   -e "VALKEY_ARGS=--bind 127.0.0.1 --port $VALKEY_PORT --requirepass secret --enable-module-command local" \
   -e "FALKORDB_ARGS=--loadmodule /tmp/libfalkorgremlin_module.so graph social port $GREMLIN_PORT valkey-port $VALKEY_PORT" \
@@ -44,6 +51,10 @@ while time.monotonic() < deadline:
 else:
     raise SystemExit("Valkey or FalkorGremlin did not become ready")
 PY
+if [[ $(docker inspect --format '{{.State.Running}}' "$CONTAINER" 2>/dev/null) != true ]]; then
+  echo "The test container exited during startup" >&2
+  exit 1
+fi
 
 redis-cli -p "$VALKEY_PORT" -a secret --no-auth-warning GRAPH.QUERY social \
   "CREATE (:Person:Employee {name:'Alice', active:true, score:1.0000000000000002, samples:[1, 1.0000000000000002], wide:9.223372036854776e18, widened:0.10000000149011612}), (:Person {name:'Bob', age:37}), (:Person {name:'Carol'})" >/dev/null

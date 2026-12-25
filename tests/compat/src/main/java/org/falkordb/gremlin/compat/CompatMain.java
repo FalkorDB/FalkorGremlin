@@ -77,6 +77,12 @@ public final class CompatMain {
             System.exit(1);
         }
 
+        // Harness and transport failures say nothing about compatibility, so they must not become a baseline.
+        if (counts.get(Matrix.ERROR) > 0) {
+            System.err.println(counts.get(Matrix.ERROR) + " scenario(s) failed with a harness or transport error; see " + results);
+            System.exit(1);
+        }
+
         final Set<String> ranFeatures = new HashSet<>();
         for (Matrix.Row row : actual) ranFeatures.add(row.feature);
         // A requested feature with no results would otherwise skip both comparison and --update.

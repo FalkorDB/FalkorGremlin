@@ -39,6 +39,13 @@ trap cleanup EXIT
 mkdir -p "$OUT_DIR"
 OUT_DIR=$(CDPATH= cd -- "$OUT_DIR" && pwd)
 cargo build --locked --release --manifest-path "$ROOT/Cargo.toml" -p falkorgremlin-module
+for port in "$GREMLIN_PORT" "$VALKEY_PORT"; do
+  # With host networking, tests would otherwise run against, and modify, whatever is listening.
+  if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
+    echo "Port $port is already in use" >&2
+    exit 1
+  fi
+done
 docker run --detach --rm --name "$CONTAINER" --network host \
   -e "VALKEY_ARGS=--bind 127.0.0.1 --port $VALKEY_PORT --requirepass secret" \
   -e "FALKORDB_ARGS=--loadmodule /tmp/libfalkorgremlin_module.so graph social port $GREMLIN_PORT valkey-port $VALKEY_PORT allow-writes true" \
@@ -67,10 +74,16 @@ while time.monotonic() < deadline:
 else:
     raise SystemExit("Valkey or FalkorGremlin did not become ready")
 PY
+if [[ $(docker inspect --format '{{.State.Running}}' "$CONTAINER" 2>/dev/null) != true ]]; then
+  echo "The test container exited during startup" >&2
+  exit 1
+fi
 
 mvn -q -f "$COMPAT/pom.xml" compile dependency:build-classpath -Dmdep.outputFile="$OUT_DIR/classpath"
 FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
 FALKORGREMLIN_TEST_VALKEY_PORT="$VALKEY_PORT" \
+FALKORGREMLIN_TEST_PASSWORD=secret \
+FALKORGREMLIN_TEST_GRAPH=social \
 java --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.util.concurrent.atomic=ALL-UNNAMED -cp "$COMPAT/target/classes:$(cat "$OUT_DIR/classpath")" org.falkordb.gremlin.compat.CompatMain \
   --baseline "$COMPAT/capability-matrix.tsv" \
   --results "$OUT_DIR/results.tsv" \
