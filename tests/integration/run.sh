@@ -25,10 +25,11 @@ for port in "$GREMLIN_PORT" "$VALKEY_PORT"; do
   fi
 done
 # Without FalkorDB the module must refuse to load, which stops the server.
+LOAD_STATUS=0
 LOAD_OUTPUT=$(docker run --rm --network none --entrypoint timeout -v "$MODULE:/tmp/libfalkorgremlin_module.so:ro" "$IMAGE" \
-  20 redis-server --loadmodule /tmp/libfalkorgremlin_module.so graph social 2>&1) || true
-if [[ $LOAD_OUTPUT != *"load FalkorDB 6.4 or later before FalkorGremlin"* ]]; then
-  printf 'The module did not refuse to load without FalkorDB:\n%s\n' "$LOAD_OUTPUT" >&2
+  20 redis-server --loadmodule /tmp/libfalkorgremlin_module.so graph social 2>&1) || LOAD_STATUS=$?
+if [[ $LOAD_STATUS != 1 || $LOAD_OUTPUT != *"load FalkorDB 6.4 or later before FalkorGremlin"* ]]; then
+  printf 'The module did not refuse to load without FalkorDB (status %s):\n%s\n' "$LOAD_STATUS" "$LOAD_OUTPUT" >&2
   exit 1
 fi
 
