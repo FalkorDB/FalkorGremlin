@@ -29,6 +29,10 @@ pub enum ResultKind {
     ElementMap {
         edge: bool,
     },
+    /// `select()` with several labels, as `[[label, object], ...]` with tagged objects.
+    Select,
+    /// `path()` as `[[labels, object], ...]` with tagged objects.
+    Path,
     /// The traversal yields no results, whatever rows the query returns.
     Empty,
 }
@@ -68,6 +72,14 @@ struct EdgeContext {
     other: Option<String>,
 }
 
+/// An element the traverser visited, which stays bound for `select()` and `path()`.
+#[derive(Clone, Debug)]
+struct Binding {
+    variable: String,
+    kind: Element,
+    edge: Option<EdgeContext>,
+}
+
 #[derive(Clone, Debug)]
 enum Projection {
     Expression(String),
@@ -82,6 +94,13 @@ struct Window {
 }
 
 const MAX_ARGUMENTS: usize = 128;
+/// Total steps in all nested traversals of a request, which bounds the generated query.
+const MAX_NESTED_STEPS: usize = 64;
+/// Steps that keep their meaning when compiled into a per-traverser subquery.
+const NESTED_STEPS: [&str; 20] = [
+    "identity", "hasLabel", "has", "hasId", "out", "in", "both", "outE", "inE", "bothE", "inV",
+    "outV", "otherV", "id", "label", "values", "where", "not", "union", "choose",
+];
 
 struct Compiler {
     clauses: String,
@@ -103,6 +122,12 @@ struct Compiler {
     dedup_dropped_keys: bool,
     /// An order() or range step has fixed the traverser sequence.
     sequenced: bool,
+    /// Visited elements in path order, each with its `as()` labels.
+    history: Vec<(Binding, Vec<String>)>,
+    labels: Vec<(String, Binding)>,
+    /// Branches visit different elements, so the path after them is not known statically.
+    path_lost: bool,
+    nested_steps: usize,
     count: bool,
     drop: bool,
     terminal: bool,
@@ -132,6 +157,10 @@ impl Compiler {
             order_keys: Vec::new(),
             dedup_dropped_keys: false,
             sequenced: false,
+            history: Vec::new(),
+            labels: Vec::new(),
+            path_lost: false,
+            nested_steps: 0,
             count: false,
             drop: false,
             terminal: false,
@@ -283,6 +312,7 @@ impl Compiler {
             return Err(QueryError("Traversal bytecode must contain V()".into()));
         };
         let prefix = self.start(first)?;
+        self.visit();
 
         let mut remaining = instructions[1..].iter().peekable();
         while let Some(instruction) = remaining.next() {
@@ -304,39 +334,13 @@ impl Compiler {
                 self.flush_window();
             }
 
-            match instruction.operator.as_str() {
-                "hasLabel" => self.has_label(instruction)?,
-                "has" => self.has(instruction)?,
-                "hasId" => self.has_id(instruction)?,
-                "out" | "in" | "both" => self.traverse(instruction, false)?,
-                "outE" | "inE" | "bothE" => self.traverse(instruction, true)?,
-                "inV" => self.edge_endpoint(instruction, false)?,
-                "outV" => self.edge_endpoint(instruction, true)?,
-                "otherV" => self.other_vertex(instruction)?,
-                "id" => self.project(instruction, "id", ResultKind::Scalar)?,
-                "label" => self.project(instruction, "label", ResultKind::Scalar)?,
-                "values" => self.values(instruction)?,
-                "valueMap" => self.property_map(instruction, false)?,
-                "elementMap" => self.property_map(instruction, true)?,
-                "dedup" => self.dedup(instruction)?,
-                "order" => {
-                    let mut modulators = Vec::new();
-                    while let Some(modulator) = remaining.next_if(|next| next.operator == "by") {
-                        modulators.push(modulator);
-                    }
-                    self.order(instruction, &modulators)?;
-                }
-                "limit" => self.limit(instruction)?,
-                "range" => self.range(instruction)?,
-                "skip" => self.skip(instruction)?,
-                "count" => self.count(instruction)?,
-                "drop" => self.drop(instruction)?,
-                unsupported => {
-                    return Err(QueryError(format!(
-                        "Unsupported traversal step '{unsupported}'"
-                    )));
+            let mut modulators = Vec::new();
+            if matches!(operator, "order" | "select" | "path") {
+                while let Some(modulator) = remaining.next_if(|next| next.operator == "by") {
+                    modulators.push(modulator);
                 }
             }
+            self.apply(instruction, &modulators)?;
         }
 
         self.flush_predicates();
@@ -392,7 +396,9 @@ impl Compiler {
                 ResultKind::Vertex => VERTEX_COLUMNS,
                 ResultKind::Property
                 | ResultKind::ValueMap { .. }
-                | ResultKind::ElementMap { .. } => "result, toJSON(result)",
+                | ResultKind::ElementMap { .. }
+                | ResultKind::Select
+                | ResultKind::Path => "result, toJSON(result)",
                 ResultKind::Scalar | ResultKind::Empty => "result",
             };
             query.push_str(&format!(" RETURN {projection}{window}"));
@@ -404,6 +410,500 @@ impl Compiler {
             self.result_kind
         };
         Ok(self.finish(query, kind, false))
+    }
+
+    fn apply(
+        &mut self,
+        instruction: &Instruction,
+        modulators: &[&Instruction],
+    ) -> Result<(), QueryError> {
+        match instruction.operator.as_str() {
+            "hasLabel" => self.has_label(instruction)?,
+            "has" => self.has(instruction)?,
+            "hasId" => self.has_id(instruction)?,
+            "out" | "in" | "both" => self.traverse(instruction, false)?,
+            "outE" | "inE" | "bothE" => self.traverse(instruction, true)?,
+            "inV" => self.edge_endpoint(instruction, false)?,
+            "outV" => self.edge_endpoint(instruction, true)?,
+            "otherV" => self.other_vertex(instruction)?,
+            "id" => self.project(instruction, "id", ResultKind::Scalar)?,
+            "label" => self.project(instruction, "label", ResultKind::Scalar)?,
+            "values" => self.values(instruction)?,
+            "valueMap" => self.property_map(instruction, false)?,
+            "elementMap" => self.property_map(instruction, true)?,
+            "dedup" => self.dedup(instruction)?,
+            "order" => self.order(instruction, modulators)?,
+            "identity" => {}
+            "as" => self.label_step(instruction)?,
+            "select" => self.select(instruction, modulators)?,
+            "path" => self.path(instruction, modulators)?,
+            "where" => self.where_step(instruction)?,
+            "not" => self.not(instruction)?,
+            "union" => self.union(instruction)?,
+            "choose" => self.choose(instruction)?,
+            "limit" => self.limit(instruction)?,
+            "range" => self.range(instruction)?,
+            "skip" => self.skip(instruction)?,
+            "count" => self.count(instruction)?,
+            "drop" => self.drop(instruction)?,
+            unsupported => {
+                return Err(QueryError(format!(
+                    "Unsupported traversal step '{unsupported}'"
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    /// Records the current element as the next object in the path.
+    fn visit(&mut self) {
+        self.history.push((
+            Binding {
+                variable: self.current.clone(),
+                kind: self.kind,
+                edge: self.edge.clone(),
+            },
+            Vec::new(),
+        ));
+    }
+
+    /// Closes the current clause so that a subquery can import every bound variable.
+    fn close_clause(&mut self) {
+        self.flush_predicates();
+        self.project_edges = false;
+        self.clauses
+            .push_str(&format!("WITH {} ", self.bound.join(", ")));
+    }
+
+    fn label_step(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+        self.require_element("as()")?;
+        if instruction.args.is_empty() || instruction.args.len() > MAX_ARGUMENTS {
+            return Err(QueryError("as() requires at least one label".into()));
+        }
+        for label in &instruction.args {
+            let Value::String(label) = label else {
+                return Err(QueryError("as() labels must be strings".into()));
+            };
+            let (binding, labels) = self.history.last_mut().expect("traversal has started");
+            if !labels.contains(label) {
+                labels.push(label.clone());
+            }
+            let binding = binding.clone();
+            // Reusing a label selects the latest element, as Pop.last does.
+            self.labels.retain(|(existing, _)| existing != label);
+            self.labels.push((label.clone(), binding));
+        }
+        Ok(())
+    }
+
+    fn labeled(&self, label: &str, step: &str) -> Result<Binding, QueryError> {
+        self.labels
+            .iter()
+            .find(|(existing, _)| existing == label)
+            .map(|(_, binding)| binding.clone())
+            .ok_or_else(|| {
+                QueryError(format!(
+                    "{step} label '{label}' is not defined by an earlier as()"
+                ))
+            })
+    }
+
+    /// Compiles the object that a `by()` modulator produces for an element, tagged with its type.
+    fn modulated(&mut self, binding: &Binding, args: &[Value]) -> Result<String, QueryError> {
+        let variable = &binding.variable;
+        match args {
+            [] => Ok(match &binding.edge {
+                Some(edge) => format!(
+                    "[1, id({variable}), type({variable}), id({in_vertex}), coalesce(head(labels({in_vertex})), ''), id({out_vertex}), coalesce(head(labels({out_vertex})), '')]",
+                    in_vertex = edge.in_vertex,
+                    out_vertex = edge.out_vertex
+                ),
+                None => format!("[0, id({variable}), {}]", label_expression(binding)),
+            }),
+            [Value::Token(Token::Id)] => Ok(format!("[2, id({variable})]")),
+            [Value::Token(Token::Label)] => Ok(format!("[2, {}]", label_expression(binding))),
+            [Value::String(key)] => {
+                let expression = format!("{variable}.{}", cypher_identifier(key)?);
+                // Gremlin drops traversers for which a by() modulator produces nothing.
+                self.predicates.push(format!("{expression} IS NOT NULL"));
+                Ok(format!("[2, {expression}]"))
+            }
+            _ => Err(QueryError(
+                "by() after select() or path() supports a property key, T.id, or T.label".into(),
+            )),
+        }
+    }
+
+    fn select(
+        &mut self,
+        instruction: &Instruction,
+        modulators: &[&Instruction],
+    ) -> Result<(), QueryError> {
+        self.require_element("select()")?;
+        let mut selected: Vec<(&String, Binding)> = Vec::new();
+        for label in &instruction.args {
+            let Value::String(label) = label else {
+                return Err(QueryError("select() supports only as() labels".into()));
+            };
+            if selected.iter().any(|(existing, _)| *existing == label) {
+                return Err(QueryError("select() labels must be distinct".into()));
+            }
+            selected.push((label, self.labeled(label, "select()")?));
+        }
+        if selected.is_empty() || modulators.len() > selected.len() {
+            return Err(QueryError(
+                "select() requires at least one label and at most one by() per label".into(),
+            ));
+        }
+        if let [(_, binding)] = selected.as_slice() {
+            let binding = binding.clone();
+            self.result_kind = match binding.kind {
+                Element::Edge => ResultKind::Edge,
+                _ => ResultKind::Vertex,
+            };
+            self.current = binding.variable;
+            self.kind = binding.kind;
+            // otherV() depends on how the path reached the edge, which select() changes.
+            self.edge = binding.edge.map(|edge| EdgeContext {
+                other: None,
+                ..edge
+            });
+            self.visit();
+            // A single modulated label is the plain value, exactly like values(), id(), or label().
+            let (operator, args) =
+                match modulators.first().map(|by| by.args.as_slice()) {
+                    None | Some([]) => return Ok(()),
+                    Some([Value::Token(Token::Id)]) => ("id", vec![]),
+                    Some([Value::Token(Token::Label)]) => ("label", vec![]),
+                    Some([key @ Value::String(_)]) => ("values", vec![key.clone()]),
+                    Some(_) => return Err(QueryError(
+                        "by() after select() or path() supports a property key, T.id, or T.label"
+                            .into(),
+                    )),
+                };
+            let projection = Instruction {
+                operator: operator.into(),
+                args,
+            };
+            return self.apply(&projection, &[]);
+        }
+        let mut pairs = Vec::with_capacity(selected.len());
+        for (index, (label, binding)) in selected.iter().enumerate() {
+            let args = match modulators {
+                [] => &[],
+                modulators => modulators[index % modulators.len()].args.as_slice(),
+            };
+            let object = self.modulated(binding, args)?;
+            let label = self.parameter(Scalar::String((*label).clone()));
+            pairs.push(format!("[{label}, {object}]"));
+        }
+        self.composite(pairs, ResultKind::Select);
+        Ok(())
+    }
+
+    fn path(
+        &mut self,
+        instruction: &Instruction,
+        modulators: &[&Instruction],
+    ) -> Result<(), QueryError> {
+        self.require_element("path()")?;
+        if !instruction.args.is_empty() {
+            return Err(QueryError("path() does not accept arguments".into()));
+        }
+        if self.path_lost {
+            return Err(QueryError(
+                "path() cannot follow union() or choose()".into(),
+            ));
+        }
+        let mut pairs = Vec::with_capacity(self.history.len());
+        for (index, (binding, labels)) in self.history.clone().into_iter().enumerate() {
+            let args = match modulators {
+                [] => &[],
+                modulators => modulators[index % modulators.len()].args.as_slice(),
+            };
+            let object = self.modulated(&binding, args)?;
+            let labels = labels
+                .into_iter()
+                .map(|label| self.parameter(Scalar::String(label)))
+                .collect::<Vec<_>>();
+            pairs.push(format!("[[{}], {object}]", labels.join(", ")));
+        }
+        self.composite(pairs, ResultKind::Path);
+        Ok(())
+    }
+
+    fn composite(&mut self, pairs: Vec<String>, result_kind: ResultKind) {
+        self.projection = Some(Projection::Expression(format!("[{}]", pairs.join(", "))));
+        self.kind = Element::Value;
+        self.edge = None;
+        self.result_kind = result_kind;
+    }
+
+    fn where_step(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+        let current = self.require_element("where()")?;
+        let (left, predicate) = match instruction.args.as_slice() {
+            [traversal @ Value::Bytecode { .. }] => {
+                let matches = self.condition(traversal, "where()")?;
+                self.predicates.push(format!("{matches} > 0"));
+                return Ok(());
+            }
+            [predicate] => (
+                Binding {
+                    variable: current,
+                    kind: self.kind,
+                    edge: None,
+                },
+                predicate,
+            ),
+            [Value::String(label), predicate] => (self.labeled(label, "where()")?, predicate),
+            _ => {
+                return Err(QueryError(
+                    "where() supports a traversal, or eq/neq with an as() label".into(),
+                ))
+            }
+        };
+        let (operator, right) = match predicate {
+            Value::Predicate {
+                text: false,
+                name,
+                args,
+            } => match (name.as_str(), args.as_slice()) {
+                ("eq", [Value::String(label)]) => ("=", self.labeled(label, "where()")?),
+                ("neq", [Value::String(label)]) => ("<>", self.labeled(label, "where()")?),
+                _ => {
+                    return Err(QueryError(
+                        "where() supports only P.eq(label) and P.neq(label)".into(),
+                    ))
+                }
+            },
+            _ => {
+                return Err(QueryError(
+                    "where() supports a traversal, or eq/neq with an as() label".into(),
+                ))
+            }
+        };
+        if left.kind != right.kind {
+            return Err(QueryError(
+                "where() cannot compare a vertex with an edge".into(),
+            ));
+        }
+        self.predicates.push(format!(
+            "id({}) {operator} id({})",
+            left.variable, right.variable
+        ));
+        Ok(())
+    }
+
+    fn not(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+        self.require_element("not()")?;
+        let [traversal] = instruction.args.as_slice() else {
+            return Err(QueryError("not() requires one traversal".into()));
+        };
+        let matches = self.condition(traversal, "not()")?;
+        self.predicates.push(format!("{matches} = 0"));
+        Ok(())
+    }
+
+    /// Binds the number of results that a nested traversal yields for each traverser.
+    fn condition(&mut self, traversal: &Value, step: &str) -> Result<String, QueryError> {
+        self.require_unsequenced(step)?;
+        self.close_clause();
+        let mut branch = self.branch(traversal, step, None)?;
+        let value = branch.fresh('u');
+        let body = branch.branch_rows(&value);
+        self.join(branch);
+        let matches = self.fresh('w');
+        self.clauses.push_str(&format!(
+            "CALL {{ {body}RETURN count(*) AS {matches} }} WITH {}, {matches} ",
+            self.bound.join(", ")
+        ));
+        self.bound.push(matches.clone());
+        Ok(matches)
+    }
+
+    fn require_unsequenced(&self, step: &str) -> Result<(), QueryError> {
+        if self.sequenced {
+            return Err(QueryError(format!(
+                "{step} with a nested traversal cannot follow order(), range(), skip(), or limit()"
+            )));
+        }
+        Ok(())
+    }
+
+    /// Compiles an anonymous traversal into the clauses of a subquery over the current traverser.
+    fn branch(
+        &mut self,
+        traversal: &Value,
+        step: &str,
+        guard: Option<String>,
+    ) -> Result<Compiler, QueryError> {
+        let steps = match traversal {
+            Value::Bytecode { steps, sources } if sources.is_empty() => steps,
+            _ => return Err(QueryError(format!("{step} requires anonymous traversals"))),
+        };
+        self.nested_steps += steps.len();
+        if self.nested_steps > MAX_NESTED_STEPS {
+            return Err(QueryError(format!(
+                "Nested traversals are limited to {MAX_NESTED_STEPS} steps in total"
+            )));
+        }
+        let bound = self.bound.join(", ");
+        let mut branch = Compiler {
+            // An importing WITH cannot carry WHERE, so a second one accepts the first filter.
+            clauses: format!("WITH {bound} WITH {bound} "),
+            predicates: guard.into_iter().collect(),
+            params: std::mem::take(&mut self.params),
+            bound: self.bound.clone(),
+            current: self.current.clone(),
+            kind: self.kind,
+            edge: self.edge.clone(),
+            result_kind: self.result_kind,
+            variable_index: self.variable_index,
+            labels: self.labels.clone(),
+            nested_steps: self.nested_steps,
+            ..Compiler::new()
+        };
+        for instruction in steps {
+            if !NESTED_STEPS.contains(&instruction.operator.as_str()) {
+                return Err(QueryError(format!(
+                    "Unsupported step '{}' inside {step}",
+                    instruction.operator
+                )));
+            }
+            branch.apply(instruction, &[])?;
+        }
+        branch.flush_predicates();
+        if branch.project_edges {
+            branch.close_clause();
+        }
+        Ok(branch)
+    }
+
+    /// Takes back the parameters and counters that a finished branch extended.
+    fn join(&mut self, branch: Compiler) {
+        self.params = branch.params;
+        self.variable_index = branch.variable_index;
+        self.nested_steps = branch.nested_steps;
+    }
+
+    /// The branch's clauses, with a projected value bound to `value`.
+    fn branch_rows(&self, value: &str) -> String {
+        match &self.projection {
+            None => self.clauses.clone(),
+            Some(Projection::Expression(expression)) => format!(
+                "{}WITH {expression} AS {value} WHERE {value} IS NOT NULL ",
+                self.clauses
+            ),
+            Some(Projection::Unwind(expression)) => format!(
+                "{}UNWIND {expression} AS {value} WITH {value} WHERE {value} IS NOT NULL ",
+                self.clauses
+            ),
+        }
+    }
+
+    fn union(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+        self.require_element("union()")?;
+        self.require_unsequenced("union()")?;
+        if instruction.args.is_empty() {
+            return Err(QueryError("union() requires at least one traversal".into()));
+        }
+        self.close_clause();
+        let branches = instruction
+            .args
+            .iter()
+            .map(|traversal| (traversal, None))
+            .collect::<Vec<_>>();
+        self.combine(&branches, "union()")
+    }
+
+    fn choose(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+        self.require_element("choose()")?;
+        let identity = Value::Bytecode {
+            steps: Vec::new(),
+            sources: Vec::new(),
+        };
+        let (condition, matched, otherwise) = match instruction.args.as_slice() {
+            [condition @ Value::Bytecode { .. }, matched] => (condition, matched, &identity),
+            [condition @ Value::Bytecode { .. }, matched, otherwise] => {
+                (condition, matched, otherwise)
+            }
+            _ => {
+                return Err(QueryError(
+                    "choose() requires a condition traversal and one or two branch traversals"
+                        .into(),
+                ))
+            }
+        };
+        let matches = self.condition(condition, "choose()")?;
+        self.combine(
+            &[
+                (matched, Some(format!("{matches} > 0"))),
+                (otherwise, Some(format!("{matches} = 0"))),
+            ],
+            "choose()",
+        )
+    }
+
+    /// Replaces each traverser with the results of every branch.
+    fn combine(
+        &mut self,
+        branches: &[(&Value, Option<String>)],
+        step: &str,
+    ) -> Result<(), QueryError> {
+        let value = self.fresh('u');
+        let (out_vertex, in_vertex) = (format!("{value}_out"), format!("{value}_in"));
+        let mut kind = None;
+        let mut bodies = Vec::with_capacity(branches.len());
+        for (traversal, guard) in branches {
+            let branch = self.branch(traversal, step, guard.clone())?;
+            if *kind.get_or_insert(branch.kind) != branch.kind {
+                return Err(QueryError(format!(
+                    "{step} branches must all return vertices, all return edges, or all return values"
+                )));
+            }
+            let rows = branch.branch_rows(&value);
+            let columns = match (branch.kind, &branch.edge) {
+                (Element::Value, _) => value.clone(),
+                (Element::Edge, Some(edge)) => format!(
+                    "{} AS {value}, {} AS {out_vertex}, {} AS {in_vertex}",
+                    branch.current, edge.out_vertex, edge.in_vertex
+                ),
+                _ => format!("{} AS {value}", branch.current),
+            };
+            bodies.push(format!("{rows}RETURN {columns}"));
+            self.join(branch);
+        }
+        let kind = kind.expect("at least one branch");
+        let mut columns = vec![value.clone()];
+        self.edge = None;
+        match kind {
+            Element::Vertex => self.result_kind = ResultKind::Vertex,
+            Element::Edge => {
+                columns.extend([out_vertex.clone(), in_vertex.clone()]);
+                self.result_kind = ResultKind::Edge;
+                self.edge = Some(EdgeContext {
+                    out_vertex,
+                    in_vertex,
+                    other: None,
+                });
+            }
+            Element::Value => {
+                self.result_kind = ResultKind::Property;
+                self.projection = Some(Projection::Expression(value.clone()));
+            }
+        }
+        self.clauses.push_str(&format!(
+            "CALL {{ {} }} WITH {}, {} ",
+            bodies.join(" UNION ALL "),
+            self.bound.join(", "),
+            columns.join(", ")
+        ));
+        self.bound.append(&mut columns);
+        self.current = value;
+        self.kind = kind;
+        self.path_lost = true;
+        self.visit();
+        Ok(())
     }
 
     fn compile_write(mut self, instructions: &[Instruction]) -> Result<CompiledQuery, QueryError> {
@@ -914,6 +1414,7 @@ impl Compiler {
             self.edge = None;
             self.result_kind = ResultKind::Vertex;
         }
+        self.visit();
         Ok(())
     }
 
@@ -944,6 +1445,7 @@ impl Compiler {
         };
         self.kind = Element::Vertex;
         self.result_kind = ResultKind::Vertex;
+        self.visit();
         Ok(())
     }
 
@@ -965,6 +1467,7 @@ impl Compiler {
         self.current = other;
         self.kind = Element::Vertex;
         self.result_kind = ResultKind::Vertex;
+        self.visit();
         Ok(())
     }
 
@@ -1173,10 +1676,13 @@ impl Compiler {
         }
         if matches!(
             self.result_kind,
-            ResultKind::ValueMap { .. } | ResultKind::ElementMap { .. }
+            ResultKind::ValueMap { .. }
+                | ResultKind::ElementMap { .. }
+                | ResultKind::Select
+                | ResultKind::Path
         ) {
             return Err(QueryError(
-                "order() cannot follow valueMap() or elementMap()".into(),
+                "order() cannot follow valueMap(), elementMap(), path(), or select() with several labels".into(),
             ));
         }
         if self.dedup_dropped_keys && self.kind != Element::Value {
@@ -1541,6 +2047,14 @@ fn window_bound(value: &Value) -> Option<i64> {
         _ => None,
     }
     .filter(|value| *value >= 0)
+}
+
+fn label_expression(binding: &Binding) -> String {
+    let variable = &binding.variable;
+    match binding.kind {
+        Element::Edge => format!("type({variable})"),
+        _ => format!("coalesce(head(labels({variable})), '')"),
+    }
 }
 
 fn integer_id(value: &Value) -> Option<Scalar> {
@@ -1934,6 +2448,157 @@ mod tests {
             vec![step("skip", vec![int(-1)])],
             vec![step("skip", vec![])],
         ] {
+            let mut traversal = vec![step("V", vec![])];
+            traversal.extend(steps);
+            assert!(
+                compile(&request(traversal.clone())).is_err(),
+                "{traversal:?}"
+            );
+        }
+    }
+
+    fn nested(steps: Vec<Instruction>) -> Value {
+        Value::Bytecode {
+            steps,
+            sources: vec![],
+        }
+    }
+
+    #[test]
+    fn compiles_labels_and_paths_from_bound_variables() {
+        let steps = |last: Vec<Instruction>| {
+            let mut steps = vec![
+                step("V", vec![]),
+                step("as", vec![string("a\"")]),
+                step("out", vec![]),
+            ];
+            steps.extend(last);
+            steps
+        };
+        let select = compile(&request(steps(vec![
+            step("as", vec![string("b")]),
+            step("select", vec![string("a\""), string("b")]),
+            step("by", vec![string("name")]),
+            step("by", vec![Value::Token(Token::Id)]),
+        ])))
+        .unwrap();
+        assert_eq!(select.kind, ResultKind::Select);
+        assert!(select.text.starts_with("CYPHER p0=\"a\\\"\" p1=\"b\" "));
+        assert!(select.text.contains(
+            "WHERE v0.`name` IS NOT NULL WITH v0, e2, v1 WITH [[$p0, [2, v0.`name`]], [$p1, [2, id(v1)]]] AS result"
+        ), "{}", select.text);
+
+        let path = compile(&request(steps(vec![step("path", vec![])]))).unwrap();
+        assert_eq!(path.kind, ResultKind::Path);
+        assert!(path.text.contains(
+            "[[[$p0], [0, id(v0), coalesce(head(labels(v0)), '')]], [[], [0, id(v1), coalesce(head(labels(v1)), '')]]]"
+        ), "{}", path.text);
+
+        let compare = compile(&request(steps(vec![step(
+            "where",
+            vec![Value::Predicate {
+                text: false,
+                name: "neq".into(),
+                args: vec![string("a\"")],
+            }],
+        )])))
+        .unwrap();
+        assert!(compare.text.contains("WHERE id(v1) <> id(v0)"));
+    }
+
+    #[test]
+    fn compiles_branches_to_subqueries() {
+        let out = |label: &str| nested(vec![step("out", vec![string(label)])]);
+        let filtered = compile(&request(vec![
+            step("V", vec![]),
+            step("where", vec![out("K")]),
+            step("not", vec![out("L")]),
+        ]))
+        .unwrap();
+        assert!(filtered.text.contains(
+            "MATCH (v0) WITH v0 CALL { WITH v0 WITH v0 MATCH (v0)-[e2]->(v1) WHERE type(e2) = $p0 WITH v0, e2, v1 RETURN count(*) AS w4 } WITH v0, w4 WHERE w4 > 0 WITH v0, w4 CALL {"
+        ), "{}", filtered.text);
+
+        let choose = compile(&request(vec![
+            step("V", vec![]),
+            step(
+                "choose",
+                vec![
+                    out("K"),
+                    nested(vec![step("values", vec![string("name")])]),
+                    nested(vec![step("id", vec![])]),
+                ],
+            ),
+        ]))
+        .unwrap();
+        assert_eq!(choose.kind, ResultKind::Property);
+        assert_eq!(choose.text.matches(" UNION ALL ").count(), 1);
+        assert!(choose.text.contains("WHERE w4 > 0") && choose.text.contains("WHERE w4 = 0"));
+    }
+
+    #[test]
+    fn rejects_unsupported_labels_and_branches() {
+        let identity = || nested(vec![step("identity", vec![])]);
+        let label = |name: &str| step("as", vec![string(name)]);
+        let compare = |name: &str, label: &str| Value::Predicate {
+            text: false,
+            name: name.into(),
+            args: vec![string(label)],
+        };
+        let mut rejected = vec![
+            vec![step("as", vec![])],
+            vec![step("select", vec![string("missing")])],
+            vec![label("a"), step("select", vec![string("a"), string("a")])],
+            vec![
+                label("a"),
+                step("select", vec![string("a")]),
+                step("by", vec![identity()]),
+            ],
+            vec![step("values", vec![string("k")]), step("path", vec![])],
+            vec![step("path", vec![]), step("order", vec![])],
+            vec![step("union", vec![identity()]), step("path", vec![])],
+            vec![step("union", vec![])],
+            vec![step(
+                "union",
+                vec![identity(), nested(vec![step("outE", vec![])])],
+            )],
+            vec![step(
+                "union",
+                vec![identity(), nested(vec![step("id", vec![])])],
+            )],
+            vec![step("choose", vec![identity()])],
+            vec![step("choose", vec![Value::Token(Token::Label), identity()])],
+            vec![step("order", vec![]), step("union", vec![identity()])],
+            vec![
+                step("limit", vec![Value::Int(1)]),
+                step("where", vec![identity()]),
+            ],
+            vec![label("a"), step("where", vec![compare("gt", "a")])],
+            vec![label("a"), step("where", vec![compare("eq", "b")])],
+            vec![
+                label("a"),
+                step("outE", vec![]),
+                step("where", vec![compare("eq", "a")]),
+            ],
+            vec![
+                step("outE", vec![]),
+                label("e"),
+                step("inV", vec![]),
+                step("select", vec![string("e")]),
+                step("otherV", vec![]),
+            ],
+            vec![step(
+                "where",
+                vec![nested(vec![step("out", vec![]); MAX_NESTED_STEPS + 1])],
+            )],
+        ];
+        for inner in [
+            "limit", "order", "dedup", "count", "as", "select", "path", "drop", "addV", "repeat",
+            "property",
+        ] {
+            rejected.push(vec![step("where", vec![nested(vec![step(inner, vec![])])])]);
+        }
+        for steps in rejected {
             let mut traversal = vec![step("V", vec![])];
             traversal.extend(steps);
             assert!(

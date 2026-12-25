@@ -17,6 +17,8 @@ const TYPE_MAP: u8 = 0x0a;
 const TYPE_EDGE: u8 = 0x0d;
 const TYPE_VERTEX: u8 = 0x11;
 const TYPE_DIRECTION: u8 = 0x18;
+const TYPE_SET: u8 = 0x0b;
+const TYPE_PATH: u8 = 0x0e;
 const TYPE_CARDINALITY: u8 = 0x16;
 const TYPE_ORDER: u8 = 0x1a;
 const TYPE_MERGE: u8 = 0x2e;
@@ -239,6 +241,22 @@ fn write_graph_value(value: &GraphValue, out: &mut Vec<u8>) -> Result<(), String
                 Direction::Out => "OUT",
             };
             write_string(name, out, true)?;
+        }
+        GraphValue::Path(steps) => {
+            out.extend_from_slice(&[TYPE_PATH, 0, TYPE_LIST, 0]);
+            write_length(steps.len(), out)?;
+            for (labels, _) in steps {
+                out.extend_from_slice(&[TYPE_SET, 0]);
+                write_length(labels.len(), out)?;
+                for label in labels {
+                    write_string(label, out, true)?;
+                }
+            }
+            out.extend_from_slice(&[TYPE_LIST, 0]);
+            write_length(steps.len(), out)?;
+            for (_, object) in steps {
+                write_graph_value(object, out)?;
+            }
         }
         GraphValue::Vertex(vertex) => {
             out.extend_from_slice(&[TYPE_VERTEX, 0, TYPE_LONG, 0]);
@@ -767,6 +785,26 @@ mod tests {
         assert!(Reader::new(&[TYPE_ORDER, 0, TYPE_INT, 0, 0, 0, 0, 1])
             .value()
             .is_err());
+    }
+
+    #[test]
+    fn response_serializes_paths() {
+        let mut out = Vec::new();
+        let path = GraphValue::Path(vec![
+            (vec!["a".into()], GraphValue::Long(1)),
+            (vec![], GraphValue::Long(2)),
+        ]);
+        write_graph_value(&path, &mut out).unwrap();
+        let mut expected = vec![
+            TYPE_PATH, 0, TYPE_LIST, 0, 0, 0, 0, 2, TYPE_SET, 0, 0, 0, 0, 1,
+        ];
+        string("a", &mut expected, true);
+        expected.extend_from_slice(&[TYPE_SET, 0, 0, 0, 0, 0, TYPE_LIST, 0, 0, 0, 0, 2]);
+        for value in [1_i64, 2] {
+            expected.extend_from_slice(&[TYPE_LONG, 0]);
+            expected.extend_from_slice(&value.to_be_bytes());
+        }
+        assert_eq!(out, expected);
     }
 
     #[test]

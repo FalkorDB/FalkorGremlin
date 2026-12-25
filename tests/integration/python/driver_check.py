@@ -65,6 +65,13 @@ try:
     else:
         raise AssertionError("drop() must be opt-in")
     g.V().iterate()
+    path = g.V().has("name", "Bob").as_("start").out("KNOWS").has("name", "Carol").path().next()
+    assert [vertex.id for vertex in path.objects] == [
+        g.V().has("name", name).id_().next() for name in ("Bob", "Carol")
+    ], path
+    assert [set(labels) for labels in path.labels] == [{"start"}, set()], path
+    pair = g.V().has("name", "Bob").as_("a").out("LIKES", "KNOWS").has("name", "Carol").as_("b").select("a", "b").by("name").next()
+    assert pair == {"a": "Bob", "b": "Carol"}, pair
     try:
         g.V().range_(2, 1).to_list()
     except GremlinServerError as error:

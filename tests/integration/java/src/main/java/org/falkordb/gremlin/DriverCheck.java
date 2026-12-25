@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 import java.util.function.Function;
 import org.apache.commons.configuration2.BaseConfiguration;
 import org.apache.tinkerpop.gremlin.driver.Cluster;
@@ -12,9 +13,11 @@ import org.apache.tinkerpop.gremlin.driver.exception.ResponseException;
 import org.apache.tinkerpop.gremlin.driver.remote.DriverRemoteConnection;
 import org.apache.tinkerpop.gremlin.process.traversal.Order;
 import org.apache.tinkerpop.gremlin.process.traversal.P;
+import org.apache.tinkerpop.gremlin.process.traversal.Path;
 import org.apache.tinkerpop.gremlin.process.traversal.TextP;
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversal;
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversalSource;
+import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.__;
 import org.apache.tinkerpop.gremlin.process.traversal.strategy.optimization.LazyBarrierStrategy;
 import org.apache.tinkerpop.gremlin.structure.Edge;
 import org.apache.tinkerpop.gremlin.structure.Graph;
@@ -42,6 +45,7 @@ public final class DriverCheck {
             checkPredicates();
             checkProjections();
             checkOrderAndRange();
+            checkPathsAndBranches();
         } finally {
             cluster.close();
             if (graph != null) {
@@ -241,6 +245,81 @@ public final class DriverCheck {
         rejected("traversal after order", g -> g.V().order().by("name").out());
     }
 
+    /** Lets branches return different types, which the Java signatures of union() and choose() do not allow. */
+    @SuppressWarnings("unchecked")
+    private static <A, B> GraphTraversal<A, B> any(GraphTraversal<?, ?> traversal) {
+        return (GraphTraversal<A, B>) traversal;
+    }
+
+    private static void checkPathsAndBranches() {
+        same("select one", g -> g.V().as("a").out("KNOWS").select("a"));
+        same("select one by", g -> g.V().as("a").out("KNOWS").select("a").by("name"));
+        same("select one by missing", g -> g.V().as("a").out().select("a").by("age"));
+        same("select one by id", g -> g.V().as("a").out().select("a").by(T.id));
+        same("select then traverse", g -> g.V().as("a").out("LIKES").select("a").out("KNOWS").values("name"));
+        same("select pairs", g -> g.V().as("a").out().as("b").select("a", "b"));
+        same("select pairs by", g -> g.V().as("a").out().as("b").select("a", "b").by("name"));
+        same("select pairs by two", g -> g.V().as("a").out().as("b").select("a", "b").by("name").by("age"));
+        same("select edge", g -> g.V().as("a").outE().as("e").inV().as("b").select("a", "e", "b"));
+        same("select edge by label", g -> g.V().as("a").bothE().as("e").select("e", "a").by(T.label).by(T.id));
+        same("select typed values", g -> g.V().as("a").as("b").select("a", "b").by("score").by("samples"));
+        same("select two labels on one step", g -> g.V().as("a", "b").select("a", "b").by("name").by(T.label));
+        same("select reused label", g -> g.V().as("a").out().as("a").select("a").values("name"));
+        same("select dedup", g -> g.V().as("a").out("KNOWS").as("b").select("a", "b").by("name").dedup());
+        same("select count", g -> g.V().as("a").both().as("b").select("a", "b").count());
+        same("path", g -> g.V().path());
+        same("path out", g -> g.V().as("a").out().as("b", "c").out().path());
+        same("path edges", g -> g.V().outE().inV().path());
+        same("path undirected edges", g -> g.V().bothE().otherV().path());
+        same("path endpoint", g -> g.V().bothE().outV().path());
+        same("path edge start", g -> g.E().as("e").inV().path());
+        same("path by", g -> g.V().out().out().path().by("name"));
+        same("path by missing", g -> g.V().out().path().by("name").by("age"));
+        same("path by round robin", g -> g.V().outE().inV().path().by("name").by(T.label));
+        same("path after select", g -> g.V().as("a").out().select("a").path().by("name"));
+        same("path after filter", g -> g.V().out().has("name", "Bob").path().by("name"));
+        sameSequence("ordered path", g -> g.V().order().by("name", Order.desc).limit(2).path().by("name"));
+
+        same("where out", g -> g.V().where(__.out("KNOWS")).values("name"));
+        same("where keeps multiplicity", g -> g.V().out().where(__.out()).values("name"));
+        same("where nested filter", g -> g.V().where(__.out("KNOWS").has("name", "Carol")).values("name"));
+        same("where values", g -> g.V().where(__.values("age")).values("name"));
+        same("where not", g -> g.V().where(__.not(__.out("KNOWS"))).values("name"));
+        same("not", g -> g.V().not(__.in("KNOWS")).values("name"));
+        same("consecutive where", g -> g.V().where(__.out("KNOWS")).where(__.in("KNOWS").has("age", 37)).values("name"));
+        same("where then traverse", g -> g.V().where(__.outE("LIKES")).out("KNOWS").values("name"));
+        same("where on edges", g -> g.V().outE().where(__.inV().has("name", "Bob")).id());
+        same("where never matches", g -> g.V().where(__.out("NOPE")).count());
+        same("where eq", g -> g.V().as("a").out().out().where(P.eq("a")).values("name"));
+        same("where neq", g -> g.V().as("a").both().both().where(P.neq("a")).values("name"));
+        same("where labels", g -> g.V().as("a").out().as("b").in().as("c").where("a", P.neq("c")).select("a", "b", "c").by("name"));
+
+        same("union", g -> g.V().union(__.out("KNOWS"), __.in("KNOWS")).values("name"));
+        same("union repeated branch", g -> g.V().union(__.out(), __.out()).values("name"));
+        same("union identity", g -> g.V().union(__.identity(), __.out("LIKES")).id());
+        same("union empty branch", g -> g.V().union(__.out("NOPE"), __.out("LIKES")).values("name"));
+        same("union all empty", g -> g.V().union(__.out("NOPE")).count());
+        same("union duplicate traversers", g -> g.V().out().union(__.out(), __.identity()).values("name"));
+        same("union edges", g -> g.V().union(__.outE("KNOWS"), __.bothE("LIKES")).elementMap());
+        same("union edges inV", g -> g.V().union(__.outE("KNOWS"), __.inE("LIKES")).inV().values("name"));
+        same("union values", g -> g.V().union(__.values("name", "age"), __.out().values("name"), __.values("score")));
+        same("union ids and labels", g -> g.V().union(__.id(), any(__.label())));
+        same("union then traverse", g -> g.V().union(__.out("KNOWS"), __.identity()).out("LIKES").values("name"));
+        same("union keeps labels", g -> g.V().as("a").union(__.out("KNOWS"), __.in("KNOWS")).as("b").select("a", "b").by("name"));
+        same("nested union", g -> g.V().union(__.union(__.out(), __.in()).where(__.out("LIKES")), __.identity()).values("name"));
+        sameSequence("union order", g -> g.V().union(__.out(), __.in()).order().by("name").limit(5).values("name"));
+        same("union dedup", g -> g.V().union(__.out(), __.in()).dedup());
+
+        same("choose", g -> g.V().choose(__.out("KNOWS"), __.out("KNOWS"), __.identity()).values("name"));
+        same("choose without else", g -> g.V().choose(__.has("name", "Bob"), __.out("KNOWS")).values("name"));
+        same("choose values", g -> g.V().choose(__.values("age"), __.values("age"), __.values("name")));
+        same("choose empty branch", g -> g.V().choose(__.hasLabel("Person"), __.out("NOPE"), __.identity()).count());
+        same("choose duplicates", g -> g.V().out().choose(__.out("KNOWS"), __.out("KNOWS"), __.identity()).values("name"));
+        same("nested choose", g -> g.V().choose(__.not(__.out("KNOWS")), any(__.choose(__.in("LIKES"), any(__.label()), any(__.id()))), __.values("name")));
+        rejected("limit in branch", g -> g.V().union(__.out().limit(1), __.identity()));
+        rejected("mixed branch types", g -> g.V().union(__.outE(), any(__.out())));
+    }
+
     /**
      * Like {@link #same}, but the result order must match too. LazyBarrierStrategy is disabled for the reference
      * because its bulking groups equal traversers and so reorders results after order().
@@ -319,6 +398,14 @@ public final class DriverCheck {
 
     // Maps are compared by entries regardless of iteration order; numbers by value.
     private static String canonical(Object value) {
+        if (value instanceof Path) {
+            final Path path = (Path) value;
+            final List<String> steps = new ArrayList<>();
+            for (int i = 0; i < path.size(); i++) {
+                steps.add(new TreeSet<>(path.labels().get(i)) + canonical(path.objects().get(i)));
+            }
+            return "path" + steps;
+        }
         if (value instanceof Map) {
             final List<String> entries = new ArrayList<>();
             for (Map.Entry<?, ?> entry : ((Map<?, ?>) value).entrySet()) {
