@@ -171,7 +171,8 @@ paths. Steps that would need state across rows in the module are rejected.
 - Nested traversals may contain `identity()`, `has()`, `hasLabel()`, `hasId()`,
   `out()`/`in()`/`both()` and their edge forms, `inV()`/`outV()`/`otherV()`,
   `id()`, `label()`, `values()`, `where()`, `not()`, `union()`, and `choose()`,
-  up to 64 nested steps per request.
+  up to 64 nested steps per request, where each nested traversal also counts as
+  one step.
 - The branches of one `union()` or `choose()` must all return vertices, all
   return edges, or all return values.
 - Rejected with an error: other steps inside a nested traversal, `as()` inside a

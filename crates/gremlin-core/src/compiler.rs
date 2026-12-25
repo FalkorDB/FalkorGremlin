@@ -741,7 +741,8 @@ impl Compiler {
             Value::Bytecode { steps, sources } if sources.is_empty() => steps,
             _ => return Err(QueryError(format!("{step} requires anonymous traversals"))),
         };
-        self.nested_steps += steps.len();
+        // Each branch costs a step, so empty branches cannot multiply the query for free.
+        self.nested_steps += steps.len() + 1;
         if self.nested_steps > MAX_NESTED_STEPS {
             return Err(QueryError(format!(
                 "Nested traversals are limited to {MAX_NESTED_STEPS} steps in total"
@@ -2603,6 +2604,10 @@ mod tests {
                 vec![nested(vec![step("out", vec![]); MAX_NESTED_STEPS + 1])],
             )],
         ];
+        rejected.push(vec![step(
+            "union",
+            vec![nested(vec![]); MAX_NESTED_STEPS + 1],
+        )]);
         for inner in [
             "limit", "order", "dedup", "count", "as", "select", "path", "drop", "addV", "repeat",
             "property",
