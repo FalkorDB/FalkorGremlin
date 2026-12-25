@@ -29,12 +29,12 @@ better judged by whether common application queries work.
 2. Support the queries that applications use most.
 3. Extend the protocol, then add specialized steps on request.
 
-"Unlocks" is the number of rejected scenarios whose missing steps are all covered
-once that milestone and the earlier ones are done. It is an **upper bound**,
+"Newly unlocked" is how many more rejected scenarios have all their missing steps
+covered when that milestone is done after the earlier ones. It is an **upper bound**,
 because some scenarios also need argument forms or data types that stay
 unsupported.
 
-| Milestone | Goal | Size | Unlocks up to |
+| Milestone | Goal | Size | Newly unlocked, at most |
 | --- | --- | --- | --- |
 | 1. First release (0.1) | Users can install and connect | M | – |
 | 2. Everyday filters (0.2) | Common `where` conditions work | S | 309 |
@@ -137,7 +137,8 @@ Lambdas, Gremlin scripts on the 3.8 endpoint, and GraphSON 1 and 2.
 
 ## Measuring progress
 
-- No scenario that passes may regress, which CI enforces.
+- No scenario that passes may regress. CI fails when a result differs from the
+  committed baseline, so a baseline update that removes a pass needs a stated reason.
 - No new differences from Gremlin without a documented reason.
 - Before 0.2, collect a small set of real application queries and track how many
   run. Use it, not the scenario count, to reorder milestones.
