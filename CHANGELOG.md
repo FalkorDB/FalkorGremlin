@@ -1,0 +1,24 @@
+# Changelog
+
+## 0.1.0 (unreleased)
+
+The first release. It requires FalkorDB 6.4 or later and supports the TinkerPop 3.8
+drivers for Java and Python.
+
+- Runs Gremlin bytecode over WebSocket and GraphBinary v1, and compiles each traversal
+  to one parameterized Cypher query.
+- Signs in with Valkey ACL users, whose permissions apply to every query.
+- Reads: steps between vertices and edges, filters, projections, paths, branches,
+  ordering, pagination, and counts. The README lists the supported forms.
+- Writes, when `allow-writes` is on: `addV()`, `addE()`, `property()`, `mergeV()`,
+  `mergeE()`, and `drop()`. Dropping every element also needs `allow-drop-all`.
+- Accepts remote connections with `bind` and TLS.
+
+Known limits:
+
+- One graph per module, and no transactions, scripts, or sessions.
+- 1,907 of 2,095 upstream TinkerPop scenarios use unsupported features and are
+  rejected with an error. 11 others give different results. See
+  `docs/compatibility-matrix.md`.
+- Clients that have not logged in can use up connections, so allow only trusted hosts
+  (#44).

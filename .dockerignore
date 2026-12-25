@@ -1,0 +1,6 @@
+target
+**/target
+.git
+fuzz
+tests
+dist
