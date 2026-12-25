@@ -44,8 +44,8 @@ unsupported.
 
 ### 1. First release (0.1)
 
-- **Human review.** The recent feature work was merged with automated review
-  only. Review the query compiler, authentication, and writes first.
+- **Focused AI review.** Review the query compiler, authentication, and writes as
+  a whole, beyond the per-change reviews they already had.
 - **Network access.** The listener accepts only loopback connections, so it is
   unreachable through a published container port. Add an opt-in bind address with
   TLS.
@@ -55,8 +55,8 @@ unsupported.
   and pin the Rust toolchain. Move the tests from TinkerPop 3.8.1 to 3.8.3.
 - **Security.** Fuzz the GraphBinary decoder, which reads input before
   authentication, and add a security policy.
-- **Whole-graph deletes.** Decide whether `g.V().drop()` needs a safeguard.
-  `property()` directly after `V()` is already rejected.
+- **Whole-graph deletes.** Reject `g.V().drop()` unless a separate module option
+  allows it. `property()` directly after `V()` is already rejected.
 
 **Done when** a new user can install a published build, connect from another
 host over TLS, and run the README examples.
@@ -127,13 +127,13 @@ This work is independent and can move earlier if a client needs it.
 
 Lambdas, Gremlin scripts on the 3.8 endpoint, and GraphSON 1 and 2.
 
-## Open decisions
+## Decisions
 
-| Decision | Recommendation |
+| Question | Decision (2026-12-25) |
 | --- | --- |
 | Allow connections from other hosts? | Yes, opt-in and with TLS |
 | Guard `g.V().drop()`? | Yes, behind a separate module option |
-| Is a human review required for merging? | Yes, starting with the 0.1 review |
+| Is a human review required for merging? | No. AI review and passing CI are enough |
 
 ## Measuring progress
 
