@@ -360,6 +360,28 @@ fn parse_row(columns: &[RedisValue], kind: ResultKind) -> Result<GraphValue, Str
         (ResultKind::ElementMap { edge }, [value, json]) => {
             element_map(exact_value(value, json)?, edge)
         }
+        (ResultKind::Select, [value, json]) => pairs(exact_value(value, json)?)?
+            .into_iter()
+            .map(|(label, object)| Ok((label, tagged_object(object)?)))
+            .collect::<Result<Vec<_>, String>>()
+            .map(GraphValue::Map),
+        (ResultKind::Path, [value, json]) => pairs(exact_value(value, json)?)?
+            .into_iter()
+            .map(|(labels, object)| {
+                let GraphValue::List(labels) = labels else {
+                    return Err("FalkorDB returned invalid path labels".to_owned());
+                };
+                let labels = labels
+                    .into_iter()
+                    .map(|label| match label {
+                        GraphValue::String(label) => Ok(label),
+                        _ => Err("FalkorDB returned invalid path labels".to_owned()),
+                    })
+                    .collect::<Result<Vec<_>, _>>()?;
+                Ok((labels, tagged_object(object)?))
+            })
+            .collect::<Result<Vec<_>, String>>()
+            .map(GraphValue::Path),
         (ResultKind::Vertex, [id, label]) => Ok(GraphValue::Vertex(vertex(id, label)?)),
         (ResultKind::Edge, [id, label, in_id, in_label, out_id, out_label]) => {
             let edge = vertex(id, label)?;
@@ -379,6 +401,53 @@ fn exact_value(value: &RedisValue, json: &RedisValue) -> Result<GraphValue, Stri
     let exact = serde_json::from_str(&json)
         .map_err(|error| format!("FalkorDB returned invalid property JSON: {error}"))?;
     parse_scalar(value, Some(&exact))
+}
+
+fn pairs(value: GraphValue) -> Result<Vec<(GraphValue, GraphValue)>, String> {
+    let invalid = || "FalkorDB returned invalid pairs".to_owned();
+    let GraphValue::List(values) = value else {
+        return Err(invalid());
+    };
+    values
+        .into_iter()
+        .map(|pair| match pair {
+            GraphValue::List(pair) => <[GraphValue; 2]>::try_from(pair)
+                .map(|[first, second]| (first, second))
+                .map_err(|_| invalid()),
+            _ => Err(invalid()),
+        })
+        .collect()
+}
+
+/// Converts a vertex `[0, id, label]`, an edge `[1, id, label, in id, in label, out id,
+/// out label]`, or a value `[2, value]` into its Gremlin object.
+fn tagged_object(value: GraphValue) -> Result<GraphValue, String> {
+    use GraphValue::{List, Long, String as Text};
+    let List(columns) = value else {
+        return Err("FalkorDB returned an invalid object".into());
+    };
+    match columns.as_slice() {
+        [Long(0), Long(id), Text(label)] => Ok(GraphValue::Vertex(Vertex {
+            id: *id,
+            label: label.clone(),
+        })),
+        [Long(1), Long(id), Text(label), Long(in_id), Text(in_label), Long(out_id), Text(out_label)] => {
+            Ok(GraphValue::Edge {
+                id: *id,
+                label: label.clone(),
+                in_vertex: Vertex {
+                    id: *in_id,
+                    label: in_label.clone(),
+                },
+                out_vertex: Vertex {
+                    id: *out_id,
+                    label: out_label.clone(),
+                },
+            })
+        }
+        [Long(2), value] => Ok(value.clone()),
+        _ => Err("FalkorDB returned an invalid object".into()),
+    }
 }
 
 /// Converts `[[key, value], ...]` property pairs into a Gremlin map appended to `entries`.
@@ -511,6 +580,14 @@ fn estimate_size(value: &GraphValue) -> usize {
         GraphValue::Map(values) => values.iter().fold(8usize, |size, (key, value)| {
             size.saturating_add(estimate_size(key))
                 .saturating_add(estimate_size(value))
+        }),
+        GraphValue::Path(steps) => steps.iter().fold(24usize, |size, (labels, object)| {
+            labels
+                .iter()
+                .fold(size.saturating_add(8), |size, label| {
+                    size.saturating_add(label.len()).saturating_add(8)
+                })
+                .saturating_add(estimate_size(object))
         }),
         GraphValue::Token(_) | GraphValue::Direction(_) => 16,
         GraphValue::Vertex(vertex) => vertex.label.len().saturating_add(24),

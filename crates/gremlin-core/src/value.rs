@@ -33,6 +33,8 @@ pub enum GraphValue {
     Map(Vec<(GraphValue, GraphValue)>),
     Token(Token),
     Direction(Direction),
+    /// Visited objects, each with its `as()` labels.
+    Path(Vec<(Vec<String>, GraphValue)>),
     Vertex(Vertex),
     Edge {
         id: i64,

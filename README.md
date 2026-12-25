@@ -116,6 +116,12 @@ FalkorDB query. Read traversals always use `GRAPH.RO_QUERY`.
 | `outE(labels...)`, `inE(labels...)`, `bothE(labels...)` | Vertex traversers; optional relationship labels; returns native edge references |
 | `inV()`, `outV()` | Edge traversers only |
 | `otherV()` | Edges reached with `outE()`, `inE()`, or `bothE()`; not directly after `E()` |
+| `as(labels...)`, `select(labels...)` | Names vertex or edge traversers and returns to them. One label selects the element itself; several return a map |
+| `path()` | Visited vertices and edges with their labels |
+| `where(traversal)`, `not(traversal)` | Keeps traversers for which the nested traversal has, or has no, results |
+| `where(P)`, `where(label, P)` | `P.eq(label)` or `P.neq(label)`, comparing elements by identity |
+| `union(traversals...)` | Results of every branch for each traverser |
+| `choose(condition, then)`, `choose(condition, then, else)` | The condition is a traversal; without `else`, other traversers pass through |
 | `id()` | Vertex or edge traversers; returns numeric IDs |
 | `label()` | Vertex or edge traversers; for multi-label vertices returns the first FalkorDB label |
 | `values(keys...)` | One or more property keys; supports strings, signed integers, booleans, finite doubles, and lists of supported values. Absent/null properties are omitted |
@@ -153,6 +159,30 @@ That includes values written as Java `Integer`, `Short`, or `Byte`. Results are
 numerically equal to TinkerGraph's, but a client that compares boxed types
 sees, for example, `29L` instead of `29`. FalkorDB does not record the original
 width, so FalkorGremlin does not narrow results.
+
+#### Labels, paths, and branches
+
+The whole traversal, including its branches, runs as one FalkorDB query.
+Labeled and visited elements stay bound as query variables, conditions are
+evaluated once per traverser, and branches are combined without removing
+duplicates. The module only converts the returned rows into Gremlin maps and
+paths. Steps that would need state across rows in the module are rejected.
+
+- `select()` and `path()` accept `by()` with a property key, `T.id`, or
+  `T.label`, applied in rotation. As in Gremlin, a traverser is dropped when a
+  `by()` key is missing. Reusing a label selects the latest element.
+- Nested traversals may contain `identity()`, `has()`, `hasLabel()`, `hasId()`,
+  `out()`/`in()`/`both()` and their edge forms, `inV()`/`outV()`/`otherV()`,
+  `id()`, `label()`, `values()`, `where()`, `not()`, `union()`, and `choose()`,
+  up to 64 nested steps per request, where each nested traversal also counts as
+  one step.
+- The branches of one `union()` or `choose()` must all return vertices, all
+  return edges, or all return values.
+- Rejected with an error: other steps inside a nested traversal, `as()` inside a
+  nested traversal, `select()` with `Pop` or an undefined label, `path()` after
+  a value projection, `union()`, or `choose()`, `choose()` with `option()` or a
+  predicate, and nested traversals after `order()` or a range step.
+- `repeat()` and other loops are unsupported.
 
 #### Ordering and pagination
 
