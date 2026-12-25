@@ -221,7 +221,7 @@ Creation can end with `property(key, value)` steps, and updates can set
 multiple distinct keys. Labels and property keys must start with an ASCII
 letter or underscore and contain only ASCII letters, digits, or underscores.
 Values must be strings, booleans, or finite numbers. IDs must be non-negative
-integers. `property()` accepts `Cardinality.single`; `list` and `set` are
+integers. `property()` accepts `Cardinality.single`, except when updating an existing edge; `list` and `set` are
 rejected because FalkorDB properties hold one value. These traversals return the affected vertex or edge, or no result if
 a required ID does not exist. Bulk creates and updates, property deletion,
 and additional traversal steps after a write are unsupported.
