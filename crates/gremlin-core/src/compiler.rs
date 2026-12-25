@@ -2103,12 +2103,16 @@ fn drops_all(steps: &[Instruction]) -> bool {
     last.operator == "drop"
         && matches!(source.operator.as_str(), "V" | "E")
         && source.args.is_empty()
-        && middle.iter().all(|step| {
-            matches!(
-                step.operator.as_str(),
-                "identity" | "as" | "dedup" | "order" | "by"
-            )
-        })
+        && middle.iter().all(
+            |step| match (step.operator.as_str(), step.args.as_slice()) {
+                ("identity" | "as" | "dedup" | "order", _) => true,
+                // Ordering by a property key drops the elements that lack it.
+                ("by", args) => !matches!(args.first(), Some(Value::String(_))),
+                ("skip", [low]) => window_bound(low) == Some(0),
+                ("range", [low, Value::Int(-1) | Value::Long(-1)]) => window_bound(low) == Some(0),
+                _ => false,
+            },
+        )
 }
 
 /// `V(id)` or `E(id)` followed directly by `property()`. Bare `V()` and `E()` also take this path,
@@ -2978,9 +2982,26 @@ mod tests {
             step("identity", vec![]),
             step("as", vec![string("a")]),
             step("order", vec![]),
-            step("by", vec![string("k")]),
+            step("by", vec![Value::Token(Token::Id)]),
         ]));
-        assert!(drops_all(vec![step("V", vec![]), step("dedup", vec![])]));
+        for source in ["V", "E"] {
+            let source = || step(source, vec![]);
+            for steps in [
+                vec![step("dedup", vec![])],
+                vec![step("skip", vec![Value::Int(0)])],
+                vec![step("range", vec![Value::Long(0), Value::Int(-1)])],
+            ] {
+                assert!(drops_all([vec![source()], steps].concat()));
+            }
+            for steps in [
+                vec![step("order", vec![]), step("by", vec![string("k")])],
+                vec![step("skip", vec![Value::Int(1)])],
+                vec![step("range", vec![Value::Int(0), Value::Int(5)])],
+                vec![step("range", vec![Value::Int(1), Value::Int(-1)])],
+            ] {
+                assert!(!drops_all([vec![source()], steps].concat()));
+            }
+        }
         assert!(!drops_all(vec![
             step("V", vec![]),
             step("limit", vec![Value::Int(1)]),
