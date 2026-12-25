@@ -239,17 +239,31 @@ public final class DriverCheck {
             }
             return "[" + String.join(", ", items) + "]";
         }
-        if (value instanceof Integer || value instanceof Long) {
-            return Long.toString(((Number) value).longValue());
+        // Scalars carry a type tag so a string "1" never matches the integer 1.
+        // Integer/Long are intentionally normalized, as are Float/Double.
+        if (value instanceof Byte || value instanceof Short || value instanceof Integer || value instanceof Long) {
+            return "int:" + ((Number) value).longValue();
+        }
+        if (value instanceof Float || value instanceof Double) {
+            return "double:" + ((Number) value).doubleValue();
+        }
+        if (value instanceof String) {
+            return "string:" + value;
+        }
+        if (value instanceof Boolean) {
+            return "boolean:" + value;
+        }
+        if (value == null) {
+            return "null";
         }
         if (value instanceof Edge) {
             final Edge edge = (Edge) value;
-            return "e[" + edge.id() + "][" + edge.outVertex().id() + "-" + edge.label() + "->" + edge.inVertex().id() + "]";
+            return "e[" + canonical(edge.id()) + "][" + canonical(edge.outVertex().id()) + "-" + edge.label() + "->" + canonical(edge.inVertex().id()) + "]";
         }
         if (value instanceof Vertex) {
-            return "v[" + ((Vertex) value).id() + "]";
+            return "v[" + canonical(((Vertex) value).id()) + "]";
         }
-        return String.valueOf(value);
+        return value.getClass().getName() + ":" + value;
     }
 
     private static void equal(String name, Object expected, Object actual) {

@@ -793,14 +793,17 @@ impl Compiler {
 
     /// Validates property-key arguments and removes repeated keys, as Gremlin does.
     fn property_keys(&mut self, instruction: &Instruction) -> Result<Vec<String>, QueryError> {
-        let step = &instruction.operator;
-        if instruction.args.len() > MAX_ARGUMENTS {
+        self.property_key_list(&instruction.operator, &instruction.args)
+    }
+
+    fn property_key_list(&mut self, step: &str, args: &[Value]) -> Result<Vec<String>, QueryError> {
+        if args.len() > MAX_ARGUMENTS {
             return Err(QueryError(format!(
                 "{step}() accepts at most {MAX_ARGUMENTS} property keys"
             )));
         }
-        let mut keys: Vec<&String> = Vec::with_capacity(instruction.args.len());
-        for key in &instruction.args {
+        let mut keys: Vec<&String> = Vec::with_capacity(args.len());
+        for key in args {
             let Value::String(key) = key else {
                 return Err(QueryError(format!(
                     "{step}() property keys must be strings"
@@ -844,17 +847,17 @@ impl Compiler {
     fn property_map(&mut self, instruction: &Instruction, element: bool) -> Result<(), QueryError> {
         let step = &instruction.operator;
         let variable = self.require_element(&format!("{step}()"))?;
-        if instruction
-            .args
-            .iter()
-            .any(|argument| matches!(argument, Value::Boolean(_)))
-        {
-            return Err(QueryError(
-                "valueMap(true) is unsupported; use elementMap() to include the id and label"
-                    .into(),
-            ));
-        }
-        let keys = self.property_keys(instruction)?;
+        // valueMap(false, keys...) is the property-only overload; only `true` adds tokens.
+        let args =
+            match instruction.args.first() {
+                Some(Value::Boolean(true)) if !element => return Err(QueryError(
+                    "valueMap(true) is unsupported; use elementMap() to include the id and label"
+                        .into(),
+                )),
+                Some(Value::Boolean(false)) if !element => &instruction.args[1..],
+                _ => &instruction.args[..],
+            };
+        let keys = self.property_key_list(step, args)?;
         let pairs = if keys.is_empty() {
             format!("[property_key IN keys({variable}) | [property_key, {variable}[property_key]]]")
         } else {
@@ -1597,11 +1600,48 @@ mod tests {
         ));
         assert_eq!(element_map.kind, ResultKind::ElementMap { edge: true });
 
+        // valueMap(false, keys...) is the property-only overload and compiles identically.
+        for keys in [vec![], vec![string("name"), string("age")]] {
+            let plain = compile(&request(vec![
+                step("V", vec![]),
+                step("valueMap", keys.clone()),
+            ]))
+            .unwrap();
+            let mut with_false = vec![Value::Boolean(false)];
+            with_false.extend(keys);
+            let explicit = compile(&request(vec![
+                step("V", vec![]),
+                step("valueMap", with_false),
+            ]))
+            .unwrap();
+            assert_eq!(plain, explicit);
+            assert_eq!(explicit.kind, ResultKind::ValueMap { edge: false });
+        }
+
         for traversal in [
             vec![step("V", vec![]), step("values", vec![])],
             vec![
                 step("V", vec![]),
                 step("valueMap", vec![Value::Boolean(true)]),
+            ],
+            vec![
+                step("V", vec![]),
+                step("valueMap", vec![Value::Boolean(true), string("name")]),
+            ],
+            vec![
+                step("V", vec![]),
+                step("valueMap", vec![string("name"), Value::Boolean(false)]),
+            ],
+            vec![
+                step("V", vec![]),
+                step(
+                    "valueMap",
+                    vec![Value::Boolean(false), Value::Boolean(false)],
+                ),
+            ],
+            vec![
+                step("V", vec![]),
+                step("elementMap", vec![Value::Boolean(false)]),
             ],
             vec![step("V", vec![]), step("elementMap", vec![Value::Int(1)])],
             vec![
