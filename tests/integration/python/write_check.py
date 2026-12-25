@@ -90,6 +90,15 @@ with Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="sec
         assert count("()-[:DROP_LOOP]->()") == 0
         g.V().has_label("DropTest").out("DROP_TEST").drop().iterate()
         assert g.V().has_label("DropTarget").order().by("i").values("i").to_list() == [1, 4, 5]
+        # property() updates every selected element once, even when the update changes the filter.
+        assert len(g.V().has_label("DropTest").has("i", 1).property("i", 7).property("u", "x").to_list()) == 1
+        assert g.V().has_label("DropTest").order().by("i").values("i").to_list() == [2, 3, 7]
+        assert len(g.V().has_label("DropTest").union(__.identity(), __.identity()).property("n", 1).to_list()) == 6
+        assert g.V().has_label("DropTest").has("n", 1).count().next() == 3
+        g.V().has_label("DropTest").out_e("DROP_TEST").property("w", 0.5).iterate()
+        assert g.E().has("w", 0.5).count().next() == count("(:DropTest)-[:DROP_TEST]->()")
+        assert g.V().has_label("Missing").property("n", 1).to_list() == []
+        g.V().has_label("DropTest").has("i", 7).property("i", 1).iterate()
         target = g.V().has_label("DropTarget").next()
         for _ in range(2):
             g.V(target.id, target.id).drop().iterate()

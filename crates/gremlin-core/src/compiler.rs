@@ -130,6 +130,8 @@ struct Compiler {
     nested_steps: usize,
     count: bool,
     drop: bool,
+    /// `property()` keys and values to set on every result.
+    updates: Vec<(String, String)>,
     terminal: bool,
     drop_null: bool,
     max_results: usize,
@@ -163,6 +165,7 @@ impl Compiler {
             nested_steps: 0,
             count: false,
             drop: false,
+            updates: Vec::new(),
             terminal: false,
             drop_null: false,
             max_results: 10_000,
@@ -323,10 +326,18 @@ impl Compiler {
                 )));
             }
             let operator = instruction.operator.as_str();
-            let window_step = matches!(operator, "limit" | "range" | "skip");
-            if self.dedup && !window_step && !matches!(operator, "order" | "count" | "drop") {
+            if !self.updates.is_empty() && operator != "property" {
                 return Err(QueryError(
-                    "dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), or drop()"
+                    "Only property() steps may follow a mutation".into(),
+                ));
+            }
+            let window_step = matches!(operator, "limit" | "range" | "skip");
+            if self.dedup
+                && !window_step
+                && !matches!(operator, "order" | "count" | "drop" | "property")
+            {
+                return Err(QueryError(
+                    "dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), drop(), or property()"
                         .into(),
                 ));
             }
@@ -373,6 +384,18 @@ impl Compiler {
         if self.drop {
             query.push_str(" DELETE result");
             return Ok(self.finish(query, ResultKind::Empty, true));
+        }
+        if !self.updates.is_empty() {
+            query.push_str(&self.set_clause());
+            if !self.count {
+                let columns = if self.result_kind == ResultKind::Edge {
+                    EDGE_COLUMNS
+                } else {
+                    VERTEX_COLUMNS
+                };
+                query.push_str(&format!(" RETURN {columns}"));
+            }
+            return Ok(self.finish(query, self.result_kind, true));
         }
         if self.count {
             if let Some(window) = self.window {
@@ -446,6 +469,10 @@ impl Compiler {
             "skip" => self.skip(instruction)?,
             "count" => self.count(instruction)?,
             "drop" => self.drop(instruction)?,
+            "property" => {
+                self.require_element("property()")?;
+                self.property(instruction)?;
+            }
             unsupported => {
                 return Err(QueryError(format!(
                     "Unsupported traversal step '{unsupported}'"
@@ -967,32 +994,15 @@ impl Compiler {
             _ => return Err(QueryError("Unsupported mutation traversal".into())),
         };
 
-        let mut keys = std::collections::BTreeSet::new();
-        let mut assignments = Vec::new();
         for property in properties {
-            let args = match property.args.as_slice() {
-                [Value::SingleCardinality, args @ ..] => args,
-                args => args,
-            };
-            let [Value::String(key), value] = args else {
+            if property.operator != "property" {
                 return Err(QueryError(
-                    "property() requires a key and a scalar value".into(),
-                ));
-            };
-            if property.operator != "property" || !keys.insert(key) {
-                return Err(QueryError(
-                    "Only property() steps with distinct keys may follow a mutation".into(),
+                    "Only property() steps may follow a mutation".into(),
                 ));
             }
-            let key = write_identifier(key)?;
-            let value = scalar(value)
-                .ok_or_else(|| QueryError("property() requires a non-null scalar value".into()))?;
-            assignments.push(format!("result.{key} = {}", self.parameter(value)));
+            self.property(property)?;
         }
-        if !assignments.is_empty() {
-            query.push_str(" SET ");
-            query.push_str(&assignments.join(", "));
-        }
+        query.push_str(&self.set_clause());
         let columns = if kind == ResultKind::Edge {
             EDGE_COLUMNS
         } else {
@@ -1003,6 +1013,40 @@ impl Compiler {
             query.push_str(columns);
         }
         Ok(self.finish(query, kind, true))
+    }
+
+    /// Adds one `property(key, value)` assignment on `result`.
+    fn property(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+        let args = match instruction.args.as_slice() {
+            [Value::SingleCardinality, args @ ..] => args,
+            args => args,
+        };
+        let [Value::String(key), value] = args else {
+            return Err(QueryError(
+                "property() requires a key and a scalar value".into(),
+            ));
+        };
+        let key = write_identifier(key)?;
+        if self.updates.iter().any(|(existing, _)| *existing == key) {
+            return Err(QueryError("property() steps require distinct keys".into()));
+        }
+        let value = scalar(value)
+            .ok_or_else(|| QueryError("property() requires a non-null scalar value".into()))?;
+        let value = self.parameter(value);
+        self.updates.push((key, value));
+        Ok(())
+    }
+
+    fn set_clause(&self) -> String {
+        if self.updates.is_empty() {
+            return String::new();
+        }
+        let assignments = self
+            .updates
+            .iter()
+            .map(|(key, value)| format!("result.{key} = {value}"))
+            .collect::<Vec<_>>();
+        format!(" SET {}", assignments.join(", "))
     }
 
     /// Compiles `mergeV(map)` or `mergeE(map)` with optional onCreate/onMatch maps into one
@@ -1970,7 +2014,8 @@ pub fn compile_with_result_limit(
         compiler.compile_merge(steps)?
     } else if steps
         .iter()
-        .any(|step| matches!(step.operator.as_str(), "addV" | "addE" | "property"))
+        .any(|step| matches!(step.operator.as_str(), "addV" | "addE"))
+        || single_element_update(steps)
     {
         compiler.compile_write(steps)?
     } else {
@@ -2014,6 +2059,15 @@ fn merge_entries<'a>(
 fn merge_scalar(value: &Value, step: &str) -> Result<Scalar, QueryError> {
     scalar(value)
         .ok_or_else(|| QueryError(format!("{step}() property values must be non-null scalars")))
+}
+
+/// `V(id)` or `E(id)` followed directly by `property()`. Bare `V()` and `E()` also take this path,
+/// which rejects them for lack of an id, so that an update cannot cover the whole graph by accident.
+fn single_element_update(steps: &[Instruction]) -> bool {
+    matches!(steps, [element, update, ..]
+        if matches!(element.operator.as_str(), "V" | "E")
+            && element.args.len() <= 1
+            && update.operator == "property")
 }
 
 fn non_negative_id(value: &Value) -> Option<Scalar> {
@@ -2758,6 +2812,41 @@ mod tests {
     }
 
     #[test]
+    fn updates_every_selected_element() {
+        let update = |key: &str| step("property", vec![string(key), Value::Int(1)]);
+        let query = compile(&request(vec![
+            step("V", vec![]),
+            step("outE", vec![string("K")]),
+            step("limit", vec![Value::Int(2)]),
+            update("a"),
+            update("b"),
+        ]))
+        .unwrap();
+        assert!(query.is_write);
+        assert_eq!(query.kind, ResultKind::Edge);
+        assert!(query.text.ends_with(&format!(
+            "WITH e2 AS result, v1 AS in_vertex, v0 AS out_vertex SET result.`a` = $p2, result.`b` = $p3 RETURN {EDGE_COLUMNS}"
+        )), "{}", query.text);
+
+        let ids = step("E", vec![Value::Int(1), Value::Int(2)]);
+        assert!(compile(&request(vec![ids, update("a")])).unwrap().is_write);
+
+        for steps in [
+            vec![step("values", vec![string("k")]), update("a")],
+            vec![update("a"), update("a")],
+            vec![update("a"), step("count", vec![])],
+            vec![update("a"), step("limit", vec![Value::Int(1)])],
+            vec![update("a"), step("drop", vec![])],
+            vec![step("count", vec![]), update("a")],
+            vec![update("bad key")],
+        ] {
+            let mut traversal = vec![step("V", vec![])];
+            traversal.extend(steps);
+            assert!(compile(&request(traversal)).is_err());
+        }
+    }
+
+    #[test]
     fn trailing_discard_runs_the_traversal_without_results() {
         let discarded = compile(&request(vec![
             step("V", vec![]),
@@ -2884,10 +2973,7 @@ mod tests {
         let property = step("property", vec![key.clone(), Value::String("Alice".into())]);
         for traversal in [
             vec![step("V", vec![]), property.clone()],
-            vec![
-                step("E", vec![Value::Int(1), Value::Int(2)]),
-                property.clone(),
-            ],
+            vec![step("E", vec![]), property.clone()],
             vec![step("V", vec![Value::Int(1)]), property.clone(), property],
             vec![
                 step("V", vec![Value::Int(1)]),
