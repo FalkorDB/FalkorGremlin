@@ -91,8 +91,10 @@ fn collect_strings<'a>(value: &'a Value, strings: &mut HashSet<&'a str>) {
 }
 
 /// Requires every quoted name and string to be exactly one that the client sent. Client text that
-/// ends its quotes early is split into pieces, which do not match.
+/// ends its quotes early is split into pieces, which do not match. The pieces could match other
+/// strings, so a string with a backtick must also never be quoted as a name.
 fn check_quoting(query: &str, strings: &HashSet<&str>) {
+    let mut unparameterized = String::new();
     let mut characters = query.chars();
     while let Some(quote) = characters.next() {
         if !matches!(quote, '"' | '\'' | '`') {
@@ -100,6 +102,7 @@ fn check_quoting(query: &str, strings: &HashSet<&str>) {
                 quote.is_ascii_alphanumeric() || " $_.,:=<>+-*|()[]{}".contains(quote),
                 "unexpected {quote:?} outside quotes in {query}"
             );
+            unparameterized.push(quote);
             continue;
         }
         let mut text = String::new();
@@ -110,6 +113,9 @@ fn check_quoting(query: &str, strings: &HashSet<&str>) {
                 Some(next) => text.push(next),
                 None => panic!("unterminated {quote} in {query}"),
             }
+        }
+        if quote != '"' {
+            unparameterized.push_str(&format!("{quote}{text}{quote}"));
         }
         if quote == '\'' {
             // Only the compiler writes these, for type names and empty strings.
@@ -123,6 +129,12 @@ fn check_quoting(query: &str, strings: &HashSet<&str>) {
                 "{quote}{text}{quote} was not sent by the client, in {query}"
             );
         }
+    }
+    for text in strings.iter().filter(|text| text.contains('`')) {
+        assert!(
+            !unparameterized.contains(&format!("`{text}`")),
+            "{text:?} is quoted as a name in {query}"
+        );
     }
 }
 
