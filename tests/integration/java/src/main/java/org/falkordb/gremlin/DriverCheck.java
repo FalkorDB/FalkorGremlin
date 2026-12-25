@@ -303,6 +303,10 @@ public final class DriverCheck {
         same("union duplicate traversers", g -> g.V().out().union(__.out(), __.identity()).values("name"));
         same("union edges", g -> g.V().union(__.outE("KNOWS"), __.bothE("LIKES")).elementMap());
         same("union edges inV", g -> g.V().union(__.outE("KNOWS"), __.inE("LIKES")).inV().values("name"));
+        same("union edge ids", g -> g.V().union(__.outE().id(), __.inE().id()));
+        same("union edge properties", g -> g.V().union(__.outE().values("since"), __.bothE().values("since")));
+        same("union edges to vertices", g -> g.V().union(__.outE().inV(), __.bothE().otherV()).values("name"));
+        same("choose edge labels", g -> g.V().choose(__.out("KNOWS"), __.outE().label(), __.inE().label()));
         same("union edges otherV", g -> g.V().union(__.outE("KNOWS"), __.inE("KNOWS"), __.bothE("LIKES")).otherV().values("name"));
         same("nested union otherV", g -> g.V().bothE().union(__.identity(), __.union(__.identity(), __.identity())).otherV().values("name"));
         same("choose edges otherV", g -> g.V().choose(__.out("KNOWS"), __.outE(), __.inE()).otherV().values("name"));
