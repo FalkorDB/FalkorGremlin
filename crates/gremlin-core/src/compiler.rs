@@ -872,7 +872,11 @@ impl Compiler {
                 ),
                 _ => format!("{} AS {value}", branch.current),
             };
-            let other = branch.edge.as_ref().and_then(|edge| edge.other.clone());
+            // A projected value keeps its edge context, but the edge's vertices are out of scope.
+            let other = match (branch.kind, &branch.edge) {
+                (Element::Edge, Some(edge)) => edge.other.clone(),
+                _ => None,
+            };
             bodies.push((format!("{rows}RETURN {columns}"), other));
             self.join(branch);
         }
@@ -2557,6 +2561,19 @@ mod tests {
         assert!(filtered.text.contains(
             "MATCH (v0) WITH v0 CALL { WITH v0 WITH v0 MATCH (v0)-[e2]->(v1) WHERE type(e2) = $p0 WITH v0, e2, v1 WITH 1 AS u3 LIMIT 1 RETURN count(*) AS w4 } WITH v0, w4 WHERE w4 > 0 WITH v0, w4 CALL {"
         ), "{}", filtered.text);
+
+        let edge_values = compile(&request(vec![
+            step("V", vec![]),
+            step(
+                "union",
+                vec![
+                    nested(vec![step("outE", vec![]), step("id", vec![])]),
+                    nested(vec![step("inE", vec![]), step("id", vec![])]),
+                ],
+            ),
+        ]))
+        .unwrap();
+        assert!(!edge_values.text.contains("_other"));
 
         let choose = compile(&request(vec![
             step("V", vec![]),
