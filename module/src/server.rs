@@ -445,9 +445,12 @@ async fn accept_websocket(
 /// Without TLS it could, by pointing its name at a loopback address.
 fn is_allowed_origin(origin: &str, host: &str, secure: bool) -> bool {
     if secure {
-        let origin_host = origin.strip_prefix("https://");
+        // Clients may leave out the default port.
+        let without_port = |host: &str| host.strip_suffix(":443").unwrap_or(host).to_owned();
+        let origin_host = origin.strip_prefix("https://").map(without_port);
+        let host = without_port(host);
         return !host.is_empty()
-            && origin_host.is_some_and(|origin_host| origin_host.eq_ignore_ascii_case(host));
+            && origin_host.is_some_and(|origin_host| origin_host.eq_ignore_ascii_case(&host));
     }
     is_loopback_origin(origin)
 }
@@ -592,6 +595,13 @@ mod tests {
             assert!(!is_allowed_origin(origin, host, true), "{origin}");
         }
         assert!(!is_allowed_origin("https://", "", true));
+        for (origin, host) in [
+            ("https://db.example.com:443", "db.example.com"),
+            ("https://db.example.com", "db.example.com:443"),
+        ] {
+            assert!(is_allowed_origin(origin, host, true), "{origin}");
+        }
+        assert!(!is_allowed_origin("https://:443", ":443", true));
         // Without TLS a matching host proves nothing.
         assert!(!is_allowed_origin(
             "http://evil.example:8182",

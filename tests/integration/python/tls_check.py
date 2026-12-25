@@ -5,6 +5,7 @@ import socket
 import ssl
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 from aiohttp import ClientSession, WSServerHandshakeError
 from gremlin_python.driver.driver_remote_connection import DriverRemoteConnection
@@ -48,10 +49,19 @@ async def check_origins(trusted):
             raise AssertionError("another site's origin must be rejected")
 
 
+def stall():
+    """Connects without starting TLS and returns the seconds until the server disconnects."""
+    start = time.monotonic()
+    with socket.create_connection(("127.0.0.1", PORT), timeout=10) as client:
+        assert client.recv(1) == b"", "a stalled handshake must be closed"
+    return time.monotonic() - start
+
+
 def main():
     # Clients that connect but never start TLS must not block others, and must be disconnected.
     start = time.monotonic()
-    stalled = [socket.create_connection(("127.0.0.1", PORT), timeout=10) for _ in range(5)]
+    executor = ThreadPoolExecutor(5)
+    stalled = [executor.submit(stall) for _ in range(5)]
 
     trusted = ssl.create_default_context(cafile=sys.argv[1])
     secure = f"wss://localhost:{PORT}/gremlin"
@@ -68,8 +78,7 @@ def main():
     asyncio.run(check_origins(trusted))
 
     for client in stalled:
-        assert client.recv(1) == b"", "a stalled handshake must be closed"
-    assert time.monotonic() - start < 9
+        assert 4 < client.result() < 7, "handshakes are limited to 5 seconds"
     print("Python TLS checks passed")
 
 

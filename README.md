@@ -136,8 +136,8 @@ docker run -p 8182:8182 \
 - Connect with `wss://` in Python, or `enableSsl(true)` in Java. For a private
   certificate authority, also pass `ssl_options=ssl.create_default_context(cafile=...)`
   in Python, or `trustStore(...)` in Java.
-- Limit access with a firewall as well. Failed logins are not throttled, and clients
-  that have not logged in count toward `max-connections`.
+- Allow only trusted hosts with a firewall. Clients that have not logged in count toward
+  `max-connections`, so they can block others, and failed logins are not slowed down.
 - Browser pages from other origins are always rejected.
 
 See the [protocol compatibility roadmap](docs/protocol-roadmap.md) for supported
