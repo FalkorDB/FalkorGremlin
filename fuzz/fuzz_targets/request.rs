@@ -2,9 +2,10 @@
 //! authentication, so it must not crash, hang, or use much memory for any input.
 #![no_main]
 
-use gremlin_core::{compile, decode_request, request_id};
+use gremlin_core::{compile, decode_request, request_id, Value};
 use libfuzzer_sys::fuzz_target;
 use std::alloc::{GlobalAlloc, Layout, System};
+use std::collections::HashSet;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
 /// Counts memory in use, because libFuzzer limits only single allocations and the whole process.
@@ -33,43 +34,111 @@ fuzz_target!(|bytes: &[u8]| {
     let id = request_id(bytes);
     let before = CURRENT.load(Relaxed);
     PEAK.store(before, Relaxed);
+    let check_memory = |step: &str, limit: usize| {
+        let used = PEAK.load(Relaxed) - before;
+        assert!(
+            used <= limit,
+            "{step} {} bytes used {used} bytes",
+            bytes.len()
+        );
+    };
     let decoded = decode_request(bytes);
     // A decoded value takes far more room than its bytes, but in proportion to them.
-    let used = PEAK.load(Relaxed) - before;
-    assert!(
-        used <= 64 * 1024 + 256 * bytes.len(),
-        "decoding {} bytes used {used} bytes",
-        bytes.len()
-    );
+    check_memory("decoding", 64 * 1024 + 256 * bytes.len());
     let Ok(request) = decoded else {
         return;
     };
     assert_eq!(id, Some(request.id), "a decoded request must have an ID");
-    if let Ok(query) = compile(&request) {
-        check_quoting(&query.text);
+    let compiled = compile(&request);
+    check_memory("compiling", 256 * 1024 + 1024 * bytes.len());
+    if let Ok(query) = compiled {
+        let mut strings = HashSet::from(["vertex"]);
+        request
+            .args
+            .values()
+            .for_each(|value| collect_strings(value, &mut strings));
+        check_quoting(&query.text, &strings);
     }
 });
 
-/// Client text may appear only inside quotes, so everything outside them must look like the Cypher
-/// that the compiler writes itself.
-fn check_quoting(query: &str) {
-    let mut characters = query.chars();
-    while let Some(character) = characters.next() {
-        match character {
-            '"' | '\'' | '`' => loop {
-                match characters.next() {
-                    Some('\\') if character != '`' => {
-                        characters.next();
-                    }
-                    Some(next) if next == character => break,
-                    Some(_) => {}
-                    None => panic!("unterminated {character} in {query}"),
-                }
-            },
-            _ => assert!(
-                character.is_ascii_alphanumeric() || " $_.,:=<>+-*|()[]{}".contains(character),
-                "unexpected {character:?} outside quotes in {query}"
-            ),
+/// Collects the strings that a query may quote.
+fn collect_strings<'a>(value: &'a Value, strings: &mut HashSet<&'a str>) {
+    match value {
+        Value::String(value) => {
+            strings.insert(value);
         }
+        Value::List(values) | Value::Predicate { args: values, .. } => {
+            values.iter().for_each(|v| collect_strings(v, strings));
+        }
+        Value::Map(entries) => {
+            for (key, value) in entries {
+                strings.insert(key);
+                collect_strings(value, strings);
+            }
+        }
+        Value::Entries(entries) => {
+            for (key, value) in entries {
+                collect_strings(key, strings);
+                collect_strings(value, strings);
+            }
+        }
+        Value::Bytecode { steps, .. } => steps
+            .iter()
+            .flat_map(|step| &step.args)
+            .for_each(|v| collect_strings(v, strings)),
+        _ => {}
+    }
+}
+
+/// Requires every quoted name and string to be exactly one that the client sent. Client text that
+/// ends its quotes early is split into pieces, which do not match.
+fn check_quoting(query: &str, strings: &HashSet<&str>) {
+    let mut characters = query.chars();
+    while let Some(quote) = characters.next() {
+        if !matches!(quote, '"' | '\'' | '`') {
+            assert!(
+                quote.is_ascii_alphanumeric() || " $_.,:=<>+-*|()[]{}".contains(quote),
+                "unexpected {quote:?} outside quotes in {query}"
+            );
+            continue;
+        }
+        let mut text = String::new();
+        loop {
+            match characters.next() {
+                Some('\\') if quote == '"' => text.push(unescape(&mut characters)),
+                Some(next) if next == quote => break,
+                Some(next) => text.push(next),
+                None => panic!("unterminated {quote} in {query}"),
+            }
+        }
+        if quote == '\'' {
+            // Only the compiler writes these, for type names and empty strings.
+            assert!(
+                text.chars().all(|c| c.is_ascii_alphabetic()),
+                "unexpected '{text}' in {query}"
+            );
+        } else {
+            assert!(
+                strings.contains(text.as_str()),
+                "{quote}{text}{quote} was not sent by the client, in {query}"
+            );
+        }
+    }
+}
+
+fn unescape(characters: &mut std::str::Chars) -> char {
+    match characters.next().expect("an escape needs a character") {
+        'n' => '\n',
+        'r' => '\r',
+        't' => '\t',
+        'b' => '\u{08}',
+        'f' => '\u{0c}',
+        'u' => {
+            let code: String = characters.take(4).collect();
+            let code = u32::from_str_radix(&code, 16).expect("an escape needs four hex digits");
+            char::from_u32(code).expect("an escape must be a character")
+        }
+        character @ ('\\' | '"') => character,
+        character => panic!("unknown escape {character:?}"),
     }
 }

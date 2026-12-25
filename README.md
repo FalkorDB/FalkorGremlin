@@ -375,8 +375,8 @@ latest results and Cucumber log to `target/compat/`.
 ### Fuzzing
 
 `fuzz/` checks that no request can crash or hang the decoder or compiler, that memory
-stays in proportion to the request size, and that client text stays inside quotes in
-the generated query. CI fuzzes changes to `gremlin-core` for one minute and the main
+stays in proportion to the request size, and that every quoted name and string
+in the generated query is exactly one that the client sent. CI fuzzes changes to `gremlin-core` for one minute and the main
 branch for 20 minutes each week. To run it, install a nightly Rust toolchain,
 `cargo-fuzz`, and the packages in `tests/integration/requirements.txt`:
 

@@ -33,11 +33,11 @@ jobs:
       - run: cargo "+$FUZZ_TOOLCHAIN" install cargo-fuzz --version 0.13.2 --locked
       - run: pip install -r tests/integration/requirements.txt
       - run: python fuzz/seeds.py fuzz/seeds fuzz/seeds.dict
-      # Inputs found by earlier scheduled runs, so that each run continues from the last one.
-      - uses: actions/cache@v4
+      # Inputs found by earlier runs, so that each run continues from the last one.
+      - uses: actions/cache/restore@v4
         with:
           path: fuzz/corpus
-          key: fuzz-corpus-${{ github.run_id }}
+          key: fuzz-corpus-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: fuzz-corpus-
       - name: Fuzz for one minute on pull requests and 20 minutes otherwise
         env:
@@ -47,6 +47,11 @@ jobs:
           cargo "+$FUZZ_TOOLCHAIN" fuzz run request fuzz/corpus/request fuzz/seeds -- \
             -dict=fuzz/seeds.dict -max_len=16384 -timeout=5 -rss_limit_mb=2048 \
             -max_total_time="$SECONDS_TO_RUN" -print_final_stats=1
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: fuzz/corpus
+          key: fuzz-corpus-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
