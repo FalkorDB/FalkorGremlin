@@ -352,6 +352,8 @@ impl<'a> Reader<'a> {
             .map_err(|_| "Truncated GraphBinary request".into())
     }
 
+    /// Reads a declared length. Do not allocate for it up front: it is not backed by input yet, and
+    /// nested collections would multiply it.
     fn raw_length(&mut self) -> Result<usize, String> {
         let length = i32::from_be_bytes(self.take()?);
         let length = usize::try_from(length).map_err(|_| "Invalid negative collection length")?;
@@ -477,7 +479,7 @@ impl<'a> Reader<'a> {
             )))),
             TYPE_LIST => {
                 let length = self.raw_length()?;
-                let mut values = Vec::with_capacity(length);
+                let mut values = Vec::new();
                 for _ in 0..length {
                     values.push(self.value()?);
                 }
@@ -488,7 +490,7 @@ impl<'a> Reader<'a> {
             TYPE_P | TYPE_TEXT_P => {
                 let name = self.string_contents()?;
                 let length = self.raw_length()?;
-                let mut args = Vec::with_capacity(length);
+                let mut args = Vec::new();
                 for _ in 0..length {
                     args.push(self.value()?);
                 }
@@ -542,11 +544,11 @@ impl<'a> Reader<'a> {
 
     fn instructions(&mut self) -> Result<Vec<Instruction>, String> {
         let length = self.raw_length()?;
-        let mut instructions = Vec::with_capacity(length);
+        let mut instructions = Vec::new();
         for _ in 0..length {
             let operator = self.string_contents()?;
             let argument_count = self.raw_length()?;
-            let mut args = Vec::with_capacity(argument_count);
+            let mut args = Vec::new();
             for _ in 0..argument_count {
                 args.push(self.value()?);
             }

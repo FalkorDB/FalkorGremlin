@@ -1631,7 +1631,7 @@ impl Compiler {
                     "{step}() property keys must be strings"
                 )));
             };
-            cypher_identifier(key)?;
+            property_key(key)?;
             if !keys.contains(&key) {
                 keys.push(key);
             }
@@ -1721,7 +1721,13 @@ impl Compiler {
         self.dedup = true;
         self.dedup_dropped_keys = !self.order_keys.is_empty();
         let columns = self.result_columns();
-        self.tail.push_str(&format!(" WITH DISTINCT {columns}"));
+        if self.kind == Element::Value {
+            // DISTINCT treats 1 and 1.0 as equal, but Gremlin does not.
+            self.tail
+                .push_str(" WITH DISTINCT result, typeOf(result) AS result_type WITH result");
+        } else {
+            self.tail.push_str(&format!(" WITH DISTINCT {columns}"));
+        }
         Ok(())
     }
 
@@ -2279,12 +2285,23 @@ fn cypher_literal(value: &Scalar) -> String {
 }
 
 fn cypher_identifier(value: &str) -> Result<String, QueryError> {
+    property_key(value)?;
+    // FalkorDB has no way to escape a backtick inside a quoted identifier.
+    if value.contains('`') {
+        return Err(QueryError(
+            "Property keys with a backtick are supported only by valueMap(), elementMap(), and values() with several keys".into(),
+        ));
+    }
+    Ok(format!("`{value}`"))
+}
+
+fn property_key(value: &str) -> Result<(), QueryError> {
     if value.is_empty() || value.chars().any(char::is_control) {
         return Err(QueryError(
             "Property keys must be non-empty and contain no control characters".into(),
         ));
     }
-    Ok(format!("`{}`", value.replace('`', "``")))
+    Ok(())
 }
 
 #[cfg(test)]
@@ -2343,7 +2360,7 @@ mod tests {
             step(
                 "has",
                 vec![
-                    Value::String("name`{};".into()),
+                    Value::String("name'{};".into()),
                     Value::String("Ada".into()),
                 ],
             ),
@@ -2351,7 +2368,7 @@ mod tests {
             step("values", vec![Value::String("name".into())]),
         ]);
         let query = compile(&request).unwrap();
-        assert!(query.text.contains("v0.`name``{};` = $p0"));
+        assert!(query.text.contains("v0.`name'{};` = $p0"));
         assert!(query.text.contains("type(e2) = $p1"));
         assert!(query.text.contains("v1.`name` AS result"));
         assert!(query
@@ -2384,6 +2401,34 @@ mod tests {
     }
 
     #[test]
+    fn rejects_backticks_where_falkordb_cannot_quote_them() {
+        let key = || string("a` = 1 OR `b");
+        for steps in [
+            vec![step("has", vec![key(), Value::Int(1)])],
+            vec![step("values", vec![key()])],
+            vec![step("order", vec![]), step("by", vec![key()])],
+            vec![
+                step("as", vec![string("x"), string("y")]),
+                step("select", vec![string("x"), string("y")]),
+                step("by", vec![key()]),
+            ],
+        ] {
+            let mut traversal = vec![step("V", vec![])];
+            traversal.extend(steps);
+            let error = compile(&request(traversal)).unwrap_err();
+            assert!(error.0.contains("backtick"), "{error}");
+        }
+        for steps in [
+            step("valueMap", vec![key()]),
+            step("elementMap", vec![key()]),
+            step("values", vec![key(), string("c")]),
+        ] {
+            let query = compile(&request(vec![step("V", vec![]), steps])).unwrap();
+            assert!(query.text.starts_with("CYPHER p0=\"a` = 1 OR `b\""));
+        }
+    }
+
+    #[test]
     fn applies_dedup_limit_before_count() {
         let query = compile(&request(vec![
             step("V", vec![]),
@@ -2402,7 +2447,7 @@ mod tests {
         let query = compile(&request(vec![
             step("V", vec![]),
             step("order", vec![]),
-            step("by", vec![string("a`ge"), Value::Order(Order::Desc)]),
+            step("by", vec![string("a'ge"), Value::Order(Order::Desc)]),
             step("by", vec![Value::Token(Token::Label)]),
             step("skip", vec![Value::Int(1)]),
             step("values", vec![string("name")]),
@@ -2411,7 +2456,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             query.text,
-            "CYPHER p0=1 p1=2 MATCH (v0) WHERE v0.`a``ge` IS NOT NULL WITH v0 ORDER BY CASE typeOf(v0.`a``ge`) WHEN 'Boolean' THEN 0 WHEN 'Integer' THEN 1 WHEN 'Float' THEN 1 WHEN 'String' THEN 2 ELSE 3 END DESC, v0.`a``ge` DESC, coalesce(head(labels(v0)), ''), id(v0) WITH v0 WITH v0 UNWIND [0] AS barrier WITH v0 SKIP $p0 WITH v0 WITH v0.`name` AS result WHERE result IS NOT NULL UNWIND [0] AS barrier WITH result LIMIT $p1 RETURN result AS c0, toJSON(result) AS c1 UNION ALL RETURN null AS c0, null AS c1"
+            "CYPHER p0=1 p1=2 MATCH (v0) WHERE v0.`a'ge` IS NOT NULL WITH v0 ORDER BY CASE typeOf(v0.`a'ge`) WHEN 'Boolean' THEN 0 WHEN 'Integer' THEN 1 WHEN 'Float' THEN 1 WHEN 'String' THEN 2 ELSE 3 END DESC, v0.`a'ge` DESC, coalesce(head(labels(v0)), ''), id(v0) WITH v0 WITH v0 UNWIND [0] AS barrier WITH v0 SKIP $p0 WITH v0 WITH v0.`name` AS result WHERE result IS NOT NULL UNWIND [0] AS barrier WITH result LIMIT $p1 RETURN result AS c0, toJSON(result) AS c1 UNION ALL RETURN null AS c0, null AS c1"
         );
 
         // A later order() is primary; the earlier one only breaks ties.
@@ -3285,9 +3330,9 @@ mod tests {
             step("count", vec![]),
         ]))
         .unwrap();
-        assert!(query
-            .text
-            .contains("WITH DISTINCT result RETURN count(result)"));
+        assert!(query.text.contains(
+            "WITH DISTINCT result, typeOf(result) AS result_type WITH result RETURN count(result)"
+        ));
     }
 
     fn predicate(text: bool, name: &str, args: Vec<Value>) -> Value {
@@ -3375,7 +3420,7 @@ mod tests {
             step(
                 "has",
                 vec![
-                    string("name`"),
+                    string("name'"),
                     predicate(true, "startingWith", vec![string("A') OR true //")]),
                 ],
             ),
@@ -3413,7 +3458,7 @@ mod tests {
         ]))
         .unwrap();
         assert!(query.text.contains(
-            "WHERE v0.`name``` STARTS WITH $p0 AND v0.`age` IN [$p1, $p2] AND v0.`age` IS NOT NULL AND v0.`age` <> $p3 AND NOT id(v0) IN [$p4, $p5] AND id(v0) = $p6"
+            "WHERE v0.`name'` STARTS WITH $p0 AND v0.`age` IN [$p1, $p2] AND v0.`age` IS NOT NULL AND v0.`age` <> $p3 AND NOT id(v0) IN [$p4, $p5] AND id(v0) = $p6"
         ));
         assert!(query
             .text

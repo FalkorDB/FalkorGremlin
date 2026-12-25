@@ -5,7 +5,7 @@ from gremlin_python.driver.driver_remote_connection import DriverRemoteConnectio
 from gremlin_python.driver.protocol import GremlinServerError
 from gremlin_python.process.anonymous_traversal import traversal
 from gremlin_python.process.graph_traversal import __
-from gremlin_python.process.traversal import Cardinality, Direction, Merge, Order, T
+from gremlin_python.process.traversal import Cardinality, Direction, Merge, Order, P, T
 from redis import Redis
 
 
@@ -137,6 +137,25 @@ with Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="sec
         hops.clone().has("n", "a").not_(two()).drop().iterate()
         assert hops.clone().count().next() == 4
         hops.clone().drop().iterate()
+
+        # Java, and so Gremlin, treats Long 1 and Double 1.0 as different values.
+        redis.execute_command(
+            "GRAPH.QUERY", "social",
+            "UNWIND [1, 1.0, 1, 1.0, 'a', 'a'] AS x CREATE (:Dedup {x:x})",
+        )
+        distinct = g.V().has_label("Dedup").values("x").dedup()
+        assert sorted(map(repr, distinct.clone().to_list())) == ["'a'", "1", "1.0"]
+        assert distinct.clone().count().next() == 3
+        ordered = g.V().has_label("Dedup").has("x", P.within(1, 1.0)).values("x").order().dedup()
+        assert ordered.count().next() == 2
+        g.V().has_label("Dedup").drop().iterate()
+        try:
+            g.V().has("a`b", 1).to_list()
+        except GremlinServerError as error:
+            assert error.status_code == 498 and "backtick" in str(error), error
+        else:
+            raise AssertionError("a key that cannot be quoted must be rejected")
+        assert len(g.V().value_map("a`b").to_list()) == g.V().count().next()
 
         # The implicit max-results cap must not lose rows either.
         redis.execute_command(

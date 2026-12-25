@@ -141,7 +141,7 @@ FalkorDB query. Read traversals always use `GRAPH.RO_QUERY`.
 | `valueMap(keys...)` | Element traversers; all properties when no key is given. Vertex values are single-element lists; edge values are not |
 | `elementMap(keys...)` | Element traversers; includes `T.id` and `T.label`, plus `Direction.IN`/`Direction.OUT` vertex references for edges |
 | `order()`, `order().by(...)` | Orders elements by ID, or values by themselves. `by()` takes a property key, `T.id`, or `T.label` on elements, each with an optional `Order.asc` (default) or `Order.desc`; `by(Order)` keeps the default key. See [ordering](#ordering-and-pagination) |
-| `dedup()` | May appear once after traversal/projection steps and before only `order()`, `range()`, `skip()`, `limit()`, or `count()` |
+| `dedup()` | May appear once after traversal/projection steps and before only `order()`, `range()`, `skip()`, `limit()`, or `count()`. Integers and doubles such as `1` and `1.0` stay distinct, except inside lists and maps, where FalkorDB treats them as equal |
 | `range(low, high)` | Half-open window with `0 <= low <= high`; `high` of `-1` means no upper bound. `high - low` is at most `max-results` |
 | `skip(n)` | One non-negative integer; same as `range(n, -1)` |
 | `limit(n)` | One non-negative integer, at most `max-results`; same as `range(0, n)` |
@@ -159,7 +159,8 @@ Supported predicates:
 Traversers keep Gremlin multiplicity: parallel edges produce duplicate
 traversers, and `both()`/`bothE()` traverse a self-loop once in each direction.
 `values(keys...)`, `valueMap()`, and `elementMap()` ignore repeated keys and
-omit absent properties. Multiple FalkorDB labels are all considered by
+omit absent properties. A property key that contains a backtick works only in
+`valueMap()`, `elementMap()`, and `values()` with several keys. Multiple FalkorDB labels are all considered by
 `hasLabel()`, while a returned Gremlin vertex's single label is the first
 FalkorDB label. IDs must be integer graph IDs. Unlike TinkerGraph, which raises
 an error, `TextP` predicates skip non-string property values. Within one element,
