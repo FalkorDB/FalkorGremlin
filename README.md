@@ -254,8 +254,9 @@ before retrying an ID-based drop: after other writes it could delete a new
 element. `max-results` does not limit `drop()`.
 
 `g.V().drop()` and `g.E().drop()` are rejected unless the module is loaded with
-`allow-drop-all true`. The same applies when only steps that keep every
-element come between, such as `identity()`, `dedup()`, `order()`, or `skip(0)`. This prevents accidents and is not an access control:
+`allow-drop-all true`. The same applies when the only steps between are
+`identity()`, `as()`, `dedup()`, `order()` without a property key, `skip(0)`, or
+`range(0, -1)`. Other traversals that happen to keep every element are not detected. This prevents accidents and is not an access control:
 **a filter that matches every element still deletes every element.** `drop()` after `values()` or another projection is unsupported.
 
 Creation can end with `property(key, value)` steps, and updates can set
