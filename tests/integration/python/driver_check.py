@@ -59,6 +59,12 @@ try:
     else:
         raise AssertionError("drop() must be opt-in")
     g.V().iterate()
+    try:
+        g.V().range_(2, 1).to_list()
+    except GremlinServerError as error:
+        assert error.status_code == 498 and "range() requires" in str(error), error
+    else:
+        raise AssertionError("range() with low above high must be rejected")
     assert g.V().count().next() == 3
     print("Python Gremlin 3.8.1 checks passed")
 finally:

@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.function.Function;
 import org.apache.commons.configuration2.BaseConfiguration;
 import org.apache.tinkerpop.gremlin.driver.Cluster;
+import org.apache.tinkerpop.gremlin.driver.exception.ResponseException;
 import org.apache.tinkerpop.gremlin.driver.remote.DriverRemoteConnection;
 import org.apache.tinkerpop.gremlin.process.traversal.Order;
 import org.apache.tinkerpop.gremlin.process.traversal.P;
@@ -194,6 +195,9 @@ public final class DriverCheck {
         sameSequence("order ties", g -> g.V().order().by(T.label).by("name", Order.desc).values("name"));
         sameSequence("order ties break by id", g -> g.V().order().by(T.label).values("name"));
         sameSequence("stable consecutive orders", g -> g.V().order().by("name", Order.desc).order().by(T.label).values("name"));
+        sameSequence("stable order across inV", g -> g.E().order().by(T.label).inV().order().by(T.label).id());
+        sameSequence("stable order across inV window", g -> g.E().order().by(T.id, Order.desc).inV().order().by(T.label).range(1, 4).id());
+        sameSequence("dedup then consecutive orders", g -> g.V().dedup().order().by("name", Order.desc).order().by(T.label));
         sameSequence("order duplicate traversers", g -> g.V().both().order().by("name").values("name"));
         sameSequence("order duplicate traversers window", g -> g.V().both().order().by("name").range(2, 7).values("name"));
         sameSequence("order values", g -> g.V().out().values("name").order());
@@ -233,7 +237,6 @@ public final class DriverCheck {
         sameSequence("order after range", g -> g.V().order().by("name").limit(2).order().by("name", Order.desc).values("name"));
         sameSequence("range then dedup", g -> g.V().both().order().by("name").limit(4).values("name").dedup());
         sameSequence("edge range then inV", g -> g.V().outE().order().by(T.id).range(1, 4).inV().values("name"));
-        rejected("range with low above high", g -> g.V().range(2, 1));
         rejected("shuffle", g -> g.V().order().by(Order.shuffle));
         rejected("traversal after order", g -> g.V().order().by("name").out());
     }
@@ -255,8 +258,14 @@ public final class DriverCheck {
     private static void rejected(String name, Function<GraphTraversalSource, GraphTraversal<?, ?>> traversal) {
         try {
             traversal.apply(actual).toList();
-        } catch (RuntimeException expectedFailure) {
-            return;
+        } catch (RuntimeException failure) {
+            for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+                if (cause instanceof ResponseException
+                        && ((ResponseException) cause).getResponseStatusCode().getValue() == 498) {
+                    return;
+                }
+            }
+            throw failure;
         }
         throw new AssertionError(name + " should be rejected");
     }
