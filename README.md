@@ -340,6 +340,8 @@ g.V().hasLabel("Person").
   `as()`, `simplePath()`, and `cyclicPath()`. The last three are not available if `local()` is itself
   inside another nested traversal, such as one in `where()`.
 - `local()` works on vertices and edges, so it cannot follow a step such as `values()`.
+- A later `order()` keeps the order from `local()` for ties. If several traversers are at the same
+  element, their tied results can be mixed.
 - `count()` must be the last step. `tail()` needs an earlier `order()` in the same `local()`.
 - `path()` and labels work after `local()`. After `dedup()` of vertices or edges in it, `path()` and
   `otherV()` are rejected, and of the labels set in the same `local()`, only those of the element that

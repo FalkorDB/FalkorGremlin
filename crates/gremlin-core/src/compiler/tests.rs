@@ -2819,3 +2819,28 @@ fn local_after_conditions_with_loops() {
         }
     }
 }
+
+#[test]
+fn local_dedup_drops_sort_keys_out_of_scope() {
+    let nested = |steps| Value::Bytecode {
+        steps,
+        sources: vec![],
+    };
+    let bare = |name: &str| step(name, vec![]);
+    for (first, moves, sorted) in [("outE", true, false), ("out", false, true)] {
+        let mut steps = vec![bare(first), bare("order")];
+        if moves {
+            steps.push(bare("inV"));
+        }
+        steps.push(bare("dedup"));
+        let query = compile(&request(vec![
+            bare("V"),
+            step("local", vec![nested(steps)]),
+            step("project", vec![string("v")]),
+            step("by", vec![nested(vec![bare("id")])]),
+        ]))
+        .unwrap();
+        let after_local = query.text.split("DISTINCT").last().unwrap();
+        assert_eq!(after_local.contains("ORDER BY"), sorted, "{}", query.text);
+    }
+}

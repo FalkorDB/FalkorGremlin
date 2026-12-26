@@ -727,6 +727,13 @@ public final class DriverCheck {
         same("local order then coalesce", g -> g.V().local(__.out().order().by("name").limit(2)).coalesce(__.out(), __.in()).order().by("name").values("name"));
         same("local order then emit", g -> g.V().local(__.out().order().by("name").limit(2)).repeat(__.out()).emit().times(2).order().by("name").values("name"));
         same("local order then match", g -> g.V().local(__.out().order().by("name").limit(2)).match(__.as("a").out().as("b")).select("b").order().by("name").values("name"));
+        same("local dropped key then project", g -> g.V().local(__.outE().order().by(T.id).inV().dedup()).project("v").by(__.values("name")));
+        same("local dropped key then project count", g -> g.V().local(__.outE().order().by(T.id).inV().dedup()).project("n").by(__.out().count()));
+        same("local dropped key then group", g -> g.V().local(__.outE().order().by(T.id).inV().dedup()).group().by("name").by(__.out().count()));
+        same("local dropped key then groupCount", g -> g.V().local(__.outE().order().by(T.id).inV().dedup()).groupCount().by(__.label()));
+        same("local kept key then project", g -> g.V().local(__.out().order().by("name").dedup()).project("n").by(__.out().count()));
+        same("local dropped key then out", g -> g.V().local(__.outE().order().by(T.id).inV().dedup()).out().project("n").by(__.out().count()));
+        rejected("local dropped key then order", g -> g.V().local(__.outE().order().by(T.id).inV().dedup()).order().by("name"));
         rejected("local tail without order", g -> g.V().local(__.out().tail(1)));
         rejected("local fold", g -> g.V().local(__.out().fold()));
         rejected("local aggregate", g -> g.V().local(__.aggregate("x")));

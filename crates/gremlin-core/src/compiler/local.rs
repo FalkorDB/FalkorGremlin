@@ -101,7 +101,8 @@ impl Compiler {
             ));
         }
         self.bound.extend(added);
-        // A later order() is stable: ties keep the order of the traversers, then the order in here.
+        // A later order() is stable, so ties keep the order in here. The traversers have no defined
+        // order, because local() cannot follow order(), so the ID only keeps their results together.
         if !inner.order_keys.is_empty() {
             let input = format!("id({})", self.current);
             for key in std::iter::once(input).chain(std::mem::take(&mut inner.order_keys)) {
@@ -178,10 +179,21 @@ impl Compiler {
         self.flush_predicates();
         self.project_edges = false;
         let imported = &self.imported;
-        self.bound.retain(|name| imported.contains(name));
-        if !self.bound.contains(&self.current) {
-            self.bound.push(self.current.clone());
-        }
+        let (kept, dropped): (Vec<_>, Vec<_>) = std::mem::take(&mut self.bound)
+            .into_iter()
+            .partition(|name| imported.contains(name) || *name == self.current);
+        self.bound = kept;
+        // Sort keys cannot use variables that are out of scope now. Without one, those after it do not
+        // apply either.
+        let usable = self
+            .order_keys
+            .iter()
+            .take_while(|key| {
+                !key.split(|character: char| !character.is_ascii_alphanumeric() && character != '_')
+                    .any(|word| dropped.iter().any(|name| name == word))
+            })
+            .count();
+        self.order_keys.truncate(usable);
         let bound = self.bound.join(", ");
         // The second WITH keeps later filters from binding to this clause.
         self.clauses
