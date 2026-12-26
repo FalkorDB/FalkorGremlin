@@ -2,9 +2,11 @@ package org.falkordb.gremlin;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.TreeSet;
 import java.util.function.Function;
@@ -22,6 +24,7 @@ import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversalSo
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.__;
 import org.apache.tinkerpop.gremlin.process.traversal.strategy.verification.ReadOnlyStrategy;
 import org.apache.tinkerpop.gremlin.process.traversal.strategy.optimization.LazyBarrierStrategy;
+import org.apache.tinkerpop.gremlin.structure.Column;
 import org.apache.tinkerpop.gremlin.structure.Edge;
 import org.apache.tinkerpop.gremlin.structure.Graph;
 import org.apache.tinkerpop.gremlin.structure.T;
@@ -51,6 +54,7 @@ public final class DriverCheck {
             checkReductions();
             checkProject();
             checkGroups();
+            checkCollections();
             checkRequestOptions();
             checkProjections();
             checkOrderAndRange();
@@ -240,6 +244,87 @@ public final class DriverCheck {
         rejected("group arbitrary value", g -> g.V().group().by("name").by(__.out()));
         rejected("group side effect", g -> g.V().group("x").by("name"));
         rejected("group nested sum", g -> g.V().group().by(T.label).by(__.values("age").sum()));
+    }
+
+    private static void checkCollections() {
+        final Scope local = Scope.local;
+        same("unfold elements", g -> g.V().unfold());
+        same("unfold edges", g -> g.E().unfold().outV());
+        same("unfold path", g -> g.V().out().unfold().path());
+        same("unfold values", g -> g.V().values().unfold());
+        same("unfold ids", g -> g.V().id().unfold().is(P.gte(0)));
+        same("fold unfold", g -> g.V().fold().unfold().out().values("name"));
+        same("fold unfold edges", g -> g.E().fold().unfold().inV());
+        same("fold unfold label", g -> g.V().fold().unfold().as("a").out().select("a"));
+        same("fold unfold nothing", g -> g.V().hasLabel("Nobody").fold().unfold());
+        same("fold count", g -> g.V().out().fold().count(local));
+        same("fold count nothing", g -> g.V().hasLabel("Nobody").fold().count(local));
+        same("fold dedup count", g -> g.V().out().dedup().fold().count(local));
+        for (int n = 0; n < 3; n++) {
+            final int count = n;
+            same("fold limit " + n, g -> g.V().order().by("name").values("name").fold().limit(local, count));
+            same("fold skip " + n, g -> g.V().order().by("name").values("name").fold().skip(local, count));
+            same("fold range " + n, g -> g.V().order().by("name").values("name").fold().range(local, count, 2));
+            same("project limit " + n, g -> g.V().project("a", "b").by("name").by("name").limit(local, count));
+            same("groupCount limit count " + n, g -> g.V().groupCount().by("name").limit(local, count).count(local));
+        }
+        same("fold limit nothing", g -> g.V().hasLabel("Nobody").fold().limit(local, 1));
+        same("fold order", g -> g.V().out().values("name").fold().order(local));
+        same("fold order desc limit", g -> g.V().values("name").fold().order(local).by(Order.desc).limit(local, 2));
+        same("fold order elements", g -> g.V().fold().order(local).by("name", Order.desc));
+        same("fold order missing", g -> g.V().fold().order(local).by("age"));
+        same("fold order nothing", g -> g.V().hasLabel("Nobody").values("name").fold().order(local));
+
+        same("groupCount unfold", g -> g.V().out().groupCount().by("name").unfold());
+        same("groupCount unfold nothing", g -> g.V().hasLabel("Nobody").groupCount().unfold());
+        same("groupCount keys", g -> g.V().out().groupCount().by("name").select(Column.keys));
+        same("groupCount element keys", g -> g.V().out().groupCount().select(Column.keys));
+        same("groupCount no keys", g -> g.V().hasLabel("Nobody").groupCount().select(Column.keys));
+        same("groupCount no values", g -> g.V().hasLabel("Nobody").groupCount().select(Column.values));
+        same("groupCount values order", g -> g.V().out().groupCount().select(Column.values).order(local));
+        same("groupCount keys order", g -> g.V().out().groupCount().by("name").select(Column.keys).order(local).by(Order.desc));
+        same("groupCount keys unfold", g -> g.V().out().groupCount().select(Column.keys).unfold());
+        same("groupCount values unfold sum", g -> g.V().out().groupCount().select(Column.values).unfold().sum());
+        same("groupCount values unfold dedup", g -> g.V().groupCount().by("name").select(Column.values).unfold().dedup());
+        same("groupCount unfold keys", g -> g.V().groupCount().by("name").unfold().select(Column.keys));
+        same("groupCount unfold values is", g -> g.V().out().groupCount().unfold().select(Column.values).is(P.gt(1)));
+        same("groupCount count", g -> g.V().out().groupCount().count(local));
+        same("groupCount count nothing", g -> g.V().hasLabel("Nobody").groupCount().count(local));
+        same("groupCount unfold fold", g -> g.V().hasLabel("Person").limit(1).groupCount().by(T.label).unfold().fold());
+        same("groupCount of groupCount", g -> g.V().out().groupCount().unfold().select(Column.values).groupCount());
+        same("groupCount order limit", g -> g.V().out().groupCount().by("name")
+                .order(local).by(Column.values, Order.desc).by(Column.keys).limit(local, 1));
+        sameSequence("groupCount order", g -> g.V().out().groupCount().by("name")
+                .order(local).by(Column.values, Order.desc).by(Column.keys, Order.desc).unfold().select(Column.keys));
+        sameSequence("groupCount order twice", g -> g.V().out().groupCount().by("name")
+                .order(local).by(Column.keys, Order.desc).order(local).by(Column.values).unfold().select(Column.keys));
+        sameSequence("groupCount unfold order", g -> g.V().out().groupCount().by(__.values("name")).unfold()
+                .order().by(Column.values, Order.desc).by(Column.keys).limit(2));
+
+        same("group unfold", g -> g.V().order().by("name").group().by(T.label).by("name").unfold());
+        same("group unfold values", g -> g.V().out().group().by("name").by("name").unfold().select(Column.values));
+        same("group unfold elements", g -> g.V().out().group().by("name").unfold().select(Column.values).unfold());
+        same("group values unfold twice", g -> g.V().group().by("name").by("age").select(Column.values).unfold().unfold().sum());
+        same("group values unfold count", g -> g.V().out().group().by(T.label).select(Column.values).unfold().unfold().count());
+        same("group values count", g -> g.V().out().group().by("name").unfold().select(Column.values).count(local));
+        same("group traversal values", g -> g.V().out().group().by("name").by(__.out("LIKES").values("name").fold())
+                .unfold().select(Column.values));
+
+        same("group traversal values unfold", g -> g.V().out().group().by("name").by(__.out("LIKES").values("name").fold())
+                .select(Column.values).unfold().unfold());
+        same("groupCount list keys", g -> g.V().groupCount().by(__.out("LIKES").values("name").fold()).unfold().select(Column.keys));
+
+        same("project unfold", g -> g.V().project("a", "b").by("name").by("age").unfold());
+        same("project keys", g -> g.V().project("a", "b").by("name").by("age").select(Column.keys));
+        same("project values", g -> g.V().project("a", "b").by("name").by("age").select(Column.values));
+        same("project values limit", g -> g.V().project("a", "b").by("name").by().select(Column.values).limit(local, 1));
+        same("project count", g -> g.V().project("a", "b").by("name").by("age").count(local));
+        same("project skip missing", g -> g.V().project("a", "b").by("age").by("name").skip(local, 1));
+        same("select range", g -> g.V().as("a").out().as("b").select("a", "b").by("name").range(local, 1, 2));
+        rejected("count local of elements", g -> g.V().count(local));
+        rejected("order local of a map", g -> g.V().groupCount().by("name").order(local));
+        rejected("unfold valueMap", g -> g.V().valueMap().unfold());
+        rejected("fold unfold path", g -> g.V().fold().unfold().path());
     }
 
     private static void checkReductions() {
@@ -773,9 +858,17 @@ public final class DriverCheck {
             Collections.sort(entries);
             return "{" + String.join(", ", entries) + "}";
         }
-        if (value instanceof List) {
+        // GraphBinary sends a single entry as a map.
+        if (value instanceof Map.Entry) {
+            final Map.Entry<?, ?> entry = (Map.Entry<?, ?>) value;
+            return "{" + canonical(entry.getKey()) + "=" + canonical(entry.getValue()) + "}";
+        }
+        if (value instanceof Set) {
+            return "set" + canonicalize(new ArrayList<>((Set<?>) value));
+        }
+        if (value instanceof Collection) {
             final List<String> items = new ArrayList<>();
-            for (Object item : (List<?>) value) {
+            for (Object item : (Collection<?>) value) {
                 items.add(canonical(item));
             }
             return "[" + String.join(", ", items) + "]";

@@ -769,6 +769,12 @@ fn detects_drops_of_every_element() {
             vec![step("dedup", vec![])],
             vec![step("skip", vec![Value::Int(0)])],
             vec![step("range", vec![Value::Long(0), Value::Int(-1)])],
+            vec![step("unfold", vec![])],
+            vec![
+                step("fold", vec![]),
+                step("skip", vec![Value::Scope(Scope::Local), Value::Int(0)]),
+                step("unfold", vec![]),
+            ],
         ] {
             assert!(drops_all([vec![source()], steps].concat()));
         }
@@ -1772,7 +1778,10 @@ fn compiles_group_and_group_count() {
             vec![step("group", vec![]), label(), by(out("fold"))],
             "WHEN 0 THEN [null] ELSE result[1][1] END",
         ),
-        (vec![step("group", vec![])], "collect(value)[0..$p0]"),
+        (
+            vec![step("group", vec![])],
+            "[result[1][0], result[1][1][0..$p0]]",
+        ),
         (
             vec![step("group", vec![]), by(string("k"))],
             "WHERE v0.`k` IS NOT NULL",
@@ -1784,7 +1793,7 @@ fn compiles_group_and_group_count() {
         ),
     ] {
         let query = on_vertices(steps).unwrap();
-        assert_eq!((query.kind, query.output), (ResultKind::Group, Output::Map));
+        assert_eq!((query.kind, query.output), (ResultKind::Entry, Output::Map));
         // The type keeps keys such as 1 and 1.0 apart.
         assert!(query
             .text
@@ -1811,5 +1820,141 @@ fn compiles_group_and_group_count() {
         vec![step("groupCount", vec![]), step("count", vec![])],
     ] {
         assert!(on_vertices(steps.clone()).is_err(), "{steps:?}");
+    }
+}
+
+#[test]
+fn compiles_steps_on_collections() {
+    let local = |operator, args: Vec<Value>| {
+        step(operator, [vec![Value::Scope(Scope::Local)], args].concat())
+    };
+    let column = |column| step("select", vec![Value::Column(column)]);
+    let by = |args: Vec<Value>| step("by", args);
+    let fold = || step("fold", vec![]);
+    let unfold = || step("unfold", vec![]);
+    let names = || step("values", vec![string("name")]);
+    let counts = || vec![step("groupCount", vec![]), by(vec![string("name")])];
+    let groups = || vec![step("group", vec![]), by(vec![string("name")])];
+    let traversal = |steps: Vec<Instruction>| [vec![step("V", vec![])], steps].concat();
+    let text = |steps| compile(&request(traversal(steps))).unwrap().text;
+
+    // A local step on the only list is the global step on its elements.
+    for (on_list, on_elements) in [
+        (vec![fold(), unfold()], vec![]),
+        (
+            vec![names(), fold(), unfold(), fold()],
+            vec![names(), fold()],
+        ),
+        (
+            vec![fold(), local("count", vec![])],
+            vec![step("count", vec![])],
+        ),
+        (
+            vec![
+                names(),
+                fold(),
+                local("order", vec![]),
+                by(vec![Value::Order(Order::Desc)]),
+            ],
+            vec![
+                names(),
+                step("order", vec![]),
+                by(vec![Value::Order(Order::Desc)]),
+                fold(),
+            ],
+        ),
+        (
+            vec![fold(), local("limit", vec![Value::Int(2)])],
+            vec![step("limit", vec![Value::Int(2)])],
+        ),
+        (
+            vec![step(
+                "limit",
+                vec![Value::Scope(Scope::Global), Value::Int(2)],
+            )],
+            vec![step("limit", vec![Value::Int(2)])],
+        ),
+    ] {
+        assert_eq!(text(on_list), text(on_elements));
+    }
+
+    for (steps, kind, output) in [
+        (
+            [counts(), vec![unfold()]].concat(),
+            ResultKind::Entry,
+            Output::Rows,
+        ),
+        (
+            [counts(), vec![local("count", vec![])]].concat(),
+            ResultKind::Scalar,
+            Output::Rows,
+        ),
+        (
+            [counts(), vec![column(Column::Keys)]].concat(),
+            ResultKind::Property,
+            Output::Set,
+        ),
+        (
+            [counts(), vec![column(Column::Values)]].concat(),
+            ResultKind::Property,
+            Output::List,
+        ),
+        (
+            [groups(), vec![column(Column::Values)]].concat(),
+            ResultKind::Object,
+            Output::List,
+        ),
+        (
+            [groups(), vec![unfold(), column(Column::Values)]].concat(),
+            ResultKind::Object,
+            Output::Rows,
+        ),
+        (
+            [counts(), vec![column(Column::Keys), local("order", vec![])]].concat(),
+            ResultKind::Property,
+            Output::List,
+        ),
+    ] {
+        let query = compile(&request(traversal(steps.clone()))).unwrap();
+        assert_eq!((query.kind, query.output), (kind, output), "{steps:?}");
+    }
+
+    // Lists from group() are cut only on return, so that later steps see all elements.
+    let cut = "[0..$p";
+    let elements = [groups(), vec![column(Column::Values), unfold(), unfold()]].concat();
+    assert!(text(groups()).contains(cut));
+    assert!(!text([elements, vec![step("count", vec![])]].concat()).contains(cut));
+
+    for steps in [
+        vec![local("count", vec![])],
+        vec![unfold(), local("order", vec![])],
+        vec![step("valueMap", vec![]), unfold()],
+        vec![names(), column(Column::Keys)],
+        vec![fold(), step("count", vec![])],
+        vec![fold(), column(Column::Keys)],
+        vec![step("count", vec![]), unfold()],
+        vec![
+            step("as", vec![string("a")]),
+            fold(),
+            unfold(),
+            step("select", vec![string("a")]),
+        ],
+        vec![fold(), unfold(), step("path", vec![])],
+        [counts(), vec![local("order", vec![])]].concat(),
+        [
+            groups(),
+            vec![
+                local("order", vec![]),
+                by(vec![Value::Column(Column::Values)]),
+            ],
+        ]
+        .concat(),
+        [groups(), vec![unfold(), step("dedup", vec![])]].concat(),
+        [groups(), vec![unfold(), unfold()]].concat(),
+    ] {
+        assert!(
+            compile(&request(traversal(steps.clone()))).is_err(),
+            "{steps:?}"
+        );
     }
 }

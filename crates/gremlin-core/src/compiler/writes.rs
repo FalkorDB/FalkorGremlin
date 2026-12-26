@@ -345,11 +345,15 @@ pub(super) fn drops_all(steps: &[Instruction]) -> bool {
         && source.args.is_empty()
         && middle.iter().all(
             |step| match (step.operator.as_str(), step.args.as_slice()) {
-                ("identity" | "as" | "dedup" | "order", _) => true,
+                ("identity" | "as" | "dedup" | "order" | "fold" | "unfold", _) => true,
                 // Ordering by a property key drops the elements that lack it.
                 ("by", args) => !matches!(args.first(), Some(Value::String(_))),
-                ("skip", [low]) => window_bound(low) == Some(0),
-                ("range", [low, Value::Int(-1) | Value::Long(-1)]) => window_bound(low) == Some(0),
+                ("skip", [low] | [Value::Scope(_), low])
+                | (
+                    "range",
+                    [low, Value::Int(-1) | Value::Long(-1)]
+                    | [Value::Scope(_), low, Value::Int(-1) | Value::Long(-1)],
+                ) => window_bound(low) == Some(0),
                 _ => false,
             },
         )

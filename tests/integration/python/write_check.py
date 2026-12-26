@@ -5,7 +5,7 @@ from gremlin_python.driver.driver_remote_connection import DriverRemoteConnectio
 from gremlin_python.driver.protocol import GremlinServerError
 from gremlin_python.process.anonymous_traversal import traversal
 from gremlin_python.process.graph_traversal import __
-from gremlin_python.process.traversal import Cardinality, Direction, Merge, Order, P, T
+from gremlin_python.process.traversal import Cardinality, Direction, Merge, Order, P, Scope, T
 from redis import Redis
 
 
@@ -235,7 +235,8 @@ with Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="sec
             mixed.clone().group_count().by(__.values("x").fold()),
             mixed.clone().values("l").group_count(),
         ):
-            assert sorted(keys.next().values()) == [2, 2], keys
+            assert sorted(keys.clone().next().values()) == [2, 2], keys
+            assert keys.count(Scope.local).next() == 3, keys
         ordered = g.V().has_label("Dedup").has("x", P.within(1, 1.0)).values("x").order().dedup()
         assert ordered.count().next() == 2
         g.V().has_label("Dedup").drop().iterate()

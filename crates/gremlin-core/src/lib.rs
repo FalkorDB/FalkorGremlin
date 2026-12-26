@@ -10,6 +10,6 @@ pub use compiler::{
 pub use options::{graph_name, is_graph_name, request_options, RequestOptions};
 pub use protocol::{
     decode_request, encode_authenticate, encode_batches, encode_error, encode_success, request_id,
-    Instruction, Merge, Order, Request, Value,
+    Column, Instruction, Merge, Order, Request, Scope, Value,
 };
 pub use value::{Direction, GraphValue, Token, Vertex};
