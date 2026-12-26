@@ -33,6 +33,51 @@ try:
     assert g.V().hasId(P.within([alice_id])).values("name").toList() == ["Alice"]
     assert sorted(g.V().has("name", P.without(["Alice"])).values("name").toList()) == ["Bob", "Carol"]
     assert g.V().has("name", TextP.startingWith("Ca")).values("name").toList() == ["Carol"]
+    # Alice has two labels, which TinkerGraph cannot represent. Negations are exact opposites.
+    for predicate, expected in [
+        (P.eq("Employee"), ["Alice"]), (P.neq("Employee"), ["Bob", "Carol"]),
+        (P.without(["Employee"]), ["Bob", "Carol"]), (P.neq("Person"), []),
+        (P.not_(P.neq("Employee")), ["Alice"]), (TextP.not_starting_with("Emp"), ["Bob", "Carol"]),
+        # One label must satisfy a whole range, and its negation is still the opposite.
+        (P.gt("F").and_(P.lt("P")), []), (P.inside("F", "P"), []),
+        (P.not_(P.gt("F").and_(P.lt("P"))), ["Alice", "Bob", "Carol"]),
+        (P.not_(P.gt("F")).or_(P.not_(P.lt("P"))), ["Alice", "Bob", "Carol"]),
+        (P.gt("F").and_(P.neq("Employee")), ["Bob", "Carol"]),
+        (P.not_(P.gt("F").and_(P.neq("Employee"))), ["Alice"]),
+        (P.eq("Employee").or_(P.neq("Person")), ["Alice"]),
+        # The same, however the parts of and() are nested.
+        (P.gt("F").and_(P.neq("Tag")).and_(P.lt("P")), []), (P.gt("F").and_(P.neq("Tag").and_(P.lt("P"))), []),
+        # A part that mixes both kinds is tested by itself, so another label may satisfy it.
+        (P.gt("F").and_(P.lt("P").or_(P.neq("Person"))), ["Alice"]),
+        (P.gt("F").and_(P.lt("P").or_(P.neq("Tag"))), ["Alice", "Bob", "Carol"]),
+        (P.not_(P.lt("F").and_(P.neq("Tag"))), ["Bob", "Carol"]),
+        # Both branches contradict themselves, although Alice has both labels.
+        (P.eq("Person").and_(P.neq("Person")).or_(P.eq("Employee").and_(P.neq("Employee"))), []),
+        (P.not_(P.not_(P.lt("F").and_(P.neq("Tag")))), ["Alice"]),
+    ]:
+        assert sorted(g.V().has_label(predicate).values("name").to_list()) == expected, predicate
+        assert sorted(g.V().has(T.label, predicate).values("name").to_list()) == expected, predicate
+    # However a predicate is built, it and its negation split the vertices, also when the negation
+    # has been moved to its parts, as the Java driver does.
+    parts = [P.gt("F"), P.lt("P"), P.neq("Tag"), P.neq("Person"), P.eq("Employee"), TextP.not_containing("oy")]
+    # lte() is not the opposite of gt() here, because each can match a different label.
+    opposites = [
+        P.not_(P.gt("F")), P.not_(P.lt("P")), P.eq("Tag"), P.eq("Person"), P.neq("Employee"), TextP.containing("oy"),
+    ]
+    everyone = ["Alice", "Bob", "Carol"]
+    people = lambda key, p: (g.V().has_label(p) if key is None else g.V().has(key, p)).values("name").to_list()
+    for a, not_a in zip(parts, opposites):
+        for b, not_b in zip(parts, opposites):
+            c, not_c = parts[1], opposites[1]
+            for whole, moved in [
+                (a.and_(b).and_(c), not_a.or_(not_b).or_(not_c)),
+                (a.and_(b.or_(c)), not_a.or_(not_b.and_(not_c))),
+                (a.or_(b.and_(c)), not_a.and_(not_b.or_(not_c))),
+            ]:
+                for key in (None, T.label):
+                    matched = people(key, whole)
+                    assert sorted(matched + people(key, moved)) == everyone, (whole, moved)
+                    assert sorted(matched + people(key, P.not_(whole))) == everyone, whole
     # Python sends these by name, while Java sends and() and or().
     for predicate, expected in [
         (P.gt(36), 1), (P.gte(37), 1), (P.lt(37), 0), (P.lte(37.0), 1),

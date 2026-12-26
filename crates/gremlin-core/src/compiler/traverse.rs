@@ -134,6 +134,38 @@ impl Compiler {
         Ok(())
     }
 
+    pub(super) fn both_vertices(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+        self.value()?;
+        if !instruction.args.is_empty() {
+            return Err(QueryError("bothV does not accept arguments".into()));
+        }
+        if self.kind != Element::Edge {
+            return Err(QueryError("bothV requires an edge traverser".into()));
+        }
+        let context = self.edge.take().expect("edge endpoints exist");
+        self.flush_predicates();
+        self.project_edges = false;
+        let side = self.fresh('d');
+        self.bound.push(side.clone());
+        let vertex = self.fresh_vertex();
+        self.clauses.push_str(&format!(
+            "UNWIND [0, 1] AS {side} WITH {}, CASE {side} WHEN 0 THEN {} ELSE {} END AS {vertex} ",
+            self.bound.join(", "),
+            context.out_vertex,
+            context.in_vertex
+        ));
+        self.bound.push(vertex.clone());
+        if !self.order_keys.is_empty() {
+            // Keeps the out-vertex first when a later order() has ties.
+            self.order_keys.push(side);
+        }
+        self.current = vertex;
+        self.kind = Element::Vertex;
+        self.result_kind = ResultKind::Vertex;
+        self.visit();
+        Ok(())
+    }
+
     pub(super) fn other_vertex(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
         self.value()?;
         if !instruction.args.is_empty() {

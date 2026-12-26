@@ -7,6 +7,8 @@
   `notEndingWith`, and `notContaining`.
 - Adds `has(key)`, `has(label, key, value)`, `hasNot()`, `is()`, `and()`, `or()`, and
   `filter()`.
+- Adds `values()` without keys, `hasLabel()` with predicates and on edges, `T.id` and
+  `T.label` as `has()` keys, and `bothV()`.
 
 ## 0.1.0 (2026-12-26)
 

@@ -4,23 +4,117 @@ use super::*;
 
 impl Compiler {
     pub(super) fn has_label(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
-        let variable = self.require_vertex("hasLabel")?.to_owned();
-        if instruction.args.is_empty() {
-            return Err(QueryError("hasLabel() requires at least one label".into()));
+        self.label_filter(&instruction.args, "hasLabel()")
+    }
+
+    fn label_filter(&mut self, args: &[Value], step: &str) -> Result<(), QueryError> {
+        let variable = self.require_element(step)?;
+        if args.is_empty() {
+            return Err(QueryError(format!("{step} requires at least one label")));
         }
-        let mut labels = Vec::with_capacity(instruction.args.len());
-        for label in &instruction.args {
-            let Value::String(label) = label else {
-                return Err(QueryError("hasLabel() arguments must be strings".into()));
-            };
-            labels.push(self.parameter(Scalar::String(label.clone())));
-        }
-        let terms = labels
-            .iter()
-            .map(|label| format!("{label} IN labels({variable})"))
-            .collect::<Vec<_>>();
-        self.predicates.push(format!("({})", terms.join(" OR ")));
+        let filter = match args {
+            [Value::Predicate { text, name, args }] if self.kind == Element::Edge => {
+                let expression = format!("type({variable})");
+                self.predicate(&expression, *text, name, args, label_name, step)?
+            }
+            [Value::Predicate { text, name, args }] => {
+                self.vertex_label_predicate(&variable, *text, name, args, step)?
+            }
+            labels => {
+                let mut terms = Vec::with_capacity(labels.len());
+                for label in labels {
+                    let label = label_name(label).ok_or_else(|| {
+                        QueryError(format!("{step} labels must be strings or one predicate"))
+                    })?;
+                    let label = self.parameter(label);
+                    terms.push(if self.kind == Element::Edge {
+                        format!("type({variable}) = {label}")
+                    } else {
+                        format!("{label} IN labels({variable})")
+                    });
+                }
+                format!("({})", terms.join(" OR "))
+            }
+        };
+        self.predicates.push(filter);
         Ok(())
+    }
+
+    /// A FalkorDB vertex can have several labels. In an `and()`, the parts without negations must
+    /// hold for the same label, and every other part is tested by itself. That makes a predicate and
+    /// its negation exact opposites, also when a driver has already moved the negation to the parts.
+    fn vertex_label_predicate(
+        &mut self,
+        variable: &str,
+        text: bool,
+        name: &str,
+        args: &[Value],
+        step: &str,
+    ) -> Result<String, QueryError> {
+        let labels = format!("labels({variable})");
+        let test = LabelTest::new(text, name, args, false)?;
+        self.vertex_label_test(&test, &labels, step)
+    }
+
+    fn vertex_label_test(
+        &mut self,
+        test: &LabelTest,
+        labels: &str,
+        step: &str,
+    ) -> Result<String, QueryError> {
+        let (all, tests) = match test {
+            _ if test.negated().is_some() => return self.label_test(test, labels, step),
+            LabelTest::All(tests) => (true, tests),
+            LabelTest::Any(tests) => (false, tests),
+            LabelTest::One { .. } => unreachable!("a single test is positive or negated"),
+        };
+        let mut parts = Vec::with_capacity(tests.len());
+        for negated in [false, true] {
+            let group = tests
+                .iter()
+                .filter(|test| test.negated() == Some(negated))
+                .cloned()
+                .collect::<Vec<_>>();
+            if !group.is_empty() {
+                parts.push(self.label_test(&LabelTest::group(all, group), labels, step)?);
+            }
+        }
+        for test in tests.iter().filter(|test| test.negated().is_none()) {
+            parts.push(self.vertex_label_test(test, labels, step)?);
+        }
+        let joint = if all { " AND " } else { " OR " };
+        Ok(format!("({})", parts.join(joint)))
+    }
+
+    /// Compiles a test whose parts are all positive, or all negated, over all labels.
+    fn label_test(
+        &mut self,
+        test: &LabelTest,
+        labels: &str,
+        step: &str,
+    ) -> Result<String, QueryError> {
+        let (not, matches) = if test.negated() == Some(true) {
+            ("NOT ", self.one_label_test(&test.opposite(), step)?)
+        } else {
+            ("", self.one_label_test(test, step)?)
+        };
+        Ok(format!("{not}any(label IN {labels} WHERE {matches})"))
+    }
+
+    /// Compiles a test without negated parts for one label.
+    fn one_label_test(&mut self, test: &LabelTest, step: &str) -> Result<String, QueryError> {
+        let (tests, joint) = match test {
+            LabelTest::One {
+                text, name, args, ..
+            } => return self.predicate("label", *text, name, args, label_name, step),
+            LabelTest::All(tests) => (tests, " AND "),
+            LabelTest::Any(tests) => (tests, " OR "),
+        };
+        let mut parts = Vec::with_capacity(tests.len());
+        for test in tests {
+            parts.push(self.one_label_test(test, step)?);
+        }
+        Ok(format!("({})", parts.join(joint)))
     }
 
     pub(super) fn has(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
@@ -31,20 +125,25 @@ impl Compiler {
                 self.predicates.push(format!("{variable}.{key} IS NOT NULL"));
                 return Ok(());
             }
-            [Value::String(key), value] => (key, value),
-            [Value::String(label), Value::String(key), value] => {
-                if self.kind != Element::Vertex {
+            [Value::Token(Token::Id), value] => {
+                // Unlike hasId(), this compares with a single id, so a list never matches.
+                if !matches!(value, Value::Predicate { .. }) && integer_id(value).is_none() {
                     return Err(QueryError(
-                        "has() with a label requires a vertex traverser".into(),
+                        "has(T.id) requires an integer id or a predicate".into(),
                     ));
                 }
-                let label = self.parameter(Scalar::String(label.clone()));
-                self.predicates
-                    .push(format!("{label} IN labels({variable})"));
+                return self.id_filter(std::slice::from_ref(value), "has(T.id)");
+            }
+            [Value::Token(Token::Label), value] => {
+                return self.label_filter(std::slice::from_ref(value), "has(T.label)");
+            }
+            [Value::String(key), value] => (key, value),
+            [Value::String(label), Value::String(key), value] => {
+                self.label_filter(&[Value::String(label.clone())], "has()")?;
                 (key, value)
             }
             [_] | [_, _] => {
-                return Err(QueryError("has() property keys must be strings".into()));
+                return Err(QueryError("has() property keys must be strings, T.id, or T.label".into()));
             }
             _ => {
                 return Err(QueryError(
@@ -110,14 +209,18 @@ impl Compiler {
     }
 
     pub(super) fn has_id(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
-        let variable = self.require_element("hasId()")?;
+        self.id_filter(&instruction.args, "hasId()")
+    }
+
+    fn id_filter(&mut self, args: &[Value], step: &str) -> Result<(), QueryError> {
+        let variable = self.require_element(step)?;
         let expression = format!("id({variable})");
-        let predicate = match instruction.args.as_slice() {
-            [] => return Err(QueryError("hasId() requires at least one id".into())),
+        let predicate = match args {
+            [] => return Err(QueryError(format!("{step} requires at least one id"))),
             [Value::Predicate { text, name, args }] => {
-                self.predicate(&expression, *text, name, args, integer_id, "hasId()")?
+                self.predicate(&expression, *text, name, args, integer_id, step)?
             }
-            args => self.membership(&expression, args, false, integer_id, "hasId()")?,
+            args => self.membership(&expression, args, false, integer_id, step)?,
         };
         self.predicates.push(predicate);
         Ok(())
@@ -205,10 +308,10 @@ impl Compiler {
                 Ok(format!("NOT ({positive})"))
             }
             (true, "startingWith" | "endingWith" | "containing") => {
-                if step == "hasId()" {
-                    return Err(QueryError(
-                        "hasId() does not support TextP predicates".into(),
-                    ));
+                if matches!(step, "hasId()" | "has(T.id)") {
+                    return Err(QueryError(format!(
+                        "{step} does not support TextP predicates"
+                    )));
                 }
                 let [Value::String(value)] = args else {
                     return Err(QueryError(format!(
@@ -422,5 +525,111 @@ impl Compiler {
         ));
         self.bound.push(matches.clone());
         Ok(matches)
+    }
+}
+
+/// A label predicate with every negation moved to its single tests.
+#[derive(Clone)]
+enum LabelTest<'a> {
+    One {
+        negated: bool,
+        text: bool,
+        name: &'a str,
+        args: &'a [Value],
+    },
+    All(Vec<LabelTest<'a>>),
+    Any(Vec<LabelTest<'a>>),
+}
+
+impl<'a> LabelTest<'a> {
+    fn new(
+        text: bool,
+        name: &'a str,
+        args: &'a [Value],
+        negated: bool,
+    ) -> Result<Self, QueryError> {
+        let (name, negated) = match name {
+            "neq" => ("eq", !negated),
+            "without" => ("within", !negated),
+            "notStartingWith" => ("startingWith", !negated),
+            "notEndingWith" => ("endingWith", !negated),
+            "notContaining" => ("containing", !negated),
+            "and" | "or" | "not" => {
+                if args.is_empty()
+                    || args.len() > MAX_ARGUMENTS
+                    || (name == "not" && args.len() > 1)
+                {
+                    return Err(QueryError(format!(
+                        "P.{name}() has an unsupported number of predicates"
+                    )));
+                }
+                let negated = negated != (name == "not");
+                let mut tests = Vec::with_capacity(args.len());
+                for argument in args {
+                    let Value::Predicate { text, name, args } = argument else {
+                        return Err(QueryError(format!("P.{name}() requires predicates")));
+                    };
+                    tests.push(Self::new(*text, name, args, negated)?);
+                }
+                return Ok(Self::group((name == "or") == negated, tests));
+            }
+            name => (name, negated),
+        };
+        Ok(Self::One {
+            negated,
+            text,
+            name,
+            args,
+        })
+    }
+
+    /// Joins tests, and merges nested groups of the same kind.
+    fn group(all: bool, tests: Vec<Self>) -> Self {
+        let mut merged = Vec::with_capacity(tests.len());
+        for test in tests {
+            match test {
+                Self::All(tests) if all => merged.extend(tests),
+                Self::Any(tests) if !all => merged.extend(tests),
+                test => merged.push(test),
+            }
+        }
+        match merged.len() {
+            1 => merged.remove(0),
+            _ if all => Self::All(merged),
+            _ => Self::Any(merged),
+        }
+    }
+
+    /// Whether all single tests are negated, or `None` if only some are.
+    fn negated(&self) -> Option<bool> {
+        match self {
+            Self::One { negated, .. } => Some(*negated),
+            Self::All(tests) | Self::Any(tests) => {
+                let first = tests.first()?.negated()?;
+                tests[1..]
+                    .iter()
+                    .all(|test| test.negated() == Some(first))
+                    .then_some(first)
+            }
+        }
+    }
+
+    fn opposite(&self) -> Self {
+        let opposites = |tests: &[Self]| tests.iter().map(Self::opposite).collect();
+        match self {
+            Self::One {
+                negated,
+                text,
+                name,
+                args,
+            } => Self::One {
+                negated: !negated,
+                text: *text,
+                name,
+                args,
+            },
+            Self::All(tests) => Self::Any(opposites(tests)),
+            Self::Any(tests) => Self::All(opposites(tests)),
+        }
     }
 }

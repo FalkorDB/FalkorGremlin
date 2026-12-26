@@ -116,10 +116,10 @@ const WINDOW_BARRIER: &str = "UNWIND [0] AS barrier";
 /// Total steps in all nested traversals of a request, which bounds the generated query.
 const MAX_NESTED_STEPS: usize = 64;
 /// Steps that keep their meaning when compiled into a per-traverser subquery.
-const NESTED_STEPS: [&str; 25] = [
+const NESTED_STEPS: [&str; 26] = [
     "identity", "hasLabel", "has", "hasId", "out", "in", "both", "outE", "inE", "bothE", "inV",
     "outV", "otherV", "id", "label", "values", "where", "not", "union", "choose", "hasNot", "is",
-    "and", "or", "filter",
+    "and", "or", "filter", "bothV",
 ];
 
 struct Compiler {
@@ -498,6 +498,7 @@ impl Compiler {
             "outE" | "inE" | "bothE" => self.traverse(instruction, true)?,
             "inV" => self.edge_endpoint(instruction, false)?,
             "outV" => self.edge_endpoint(instruction, true)?,
+            "bothV" => self.both_vertices(instruction)?,
             "otherV" => self.other_vertex(instruction)?,
             "id" => self.project(instruction, "id", ResultKind::Scalar)?,
             "label" => self.project(instruction, "label", ResultKind::Scalar)?,
@@ -691,6 +692,13 @@ fn scalar(value: &Value) -> Option<Scalar> {
         Value::Float(value) if value.is_finite() => Some(Scalar::Float(*value)),
         Value::Double(value) if value.is_finite() => Some(Scalar::Double(*value)),
         Value::String(value) => Some(Scalar::String(value.clone())),
+        _ => None,
+    }
+}
+
+fn label_name(value: &Value) -> Option<Scalar> {
+    match value {
+        Value::String(label) => Some(Scalar::String(label.clone())),
         _ => None,
     }
 }
