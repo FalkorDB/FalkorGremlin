@@ -232,6 +232,7 @@ FalkorDB query. Read traversals always use `GRAPH.RO_QUERY`.
 | `bothV()` | Edge traversers only; the out-vertex, then the in-vertex |
 | `otherV()` | Edges reached with `outE()`, `inE()`, or `bothE()`; not directly after `E()` |
 | `as(labels...)`, `select(labels...)` | Names vertex or edge traversers and returns to them. One label selects the element itself; several return a map |
+| `project(keys...)` | Element traversers; returns one map each. Each key takes a `by()`: nothing for the element, a property key, `T.id`, `T.label`, or a traversal. A traversal returns its first result, and may end in `count()` or `fold()`. Keys without a value are left out of the map. All lists from `fold()` together count toward `max-results` |
 | `path()` | Visited vertices and edges with their labels |
 | `where(traversal)`, `filter(traversal)`, `not(traversal)` | Keeps element traversers for which the nested traversal has, or has no, results |
 | `and(traversals...)`, `or(traversals...)` | Keeps element traversers for which every, or any, nested traversal has results. The infix form, such as `has('a').or().has('b')`, is rejected |

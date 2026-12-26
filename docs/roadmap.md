@@ -12,10 +12,10 @@ standard Java and Python 3.8 drivers. Each traversal becomes one FalkorDB query.
 
 | Area | Status |
 | --- | --- |
-| Reads | Traversal, filters with comparisons and combined predicates, ordering, paging, labels, paths, `union()`, `choose()`, `fold()`, `sum()`, `min()`, `max()`, and `mean()` work. Grouping and `repeat()` do not |
+| Reads | Traversal, filters with comparisons and combined predicates, ordering, paging, labels, paths, `union()`, `choose()`, `fold()`, `sum()`, `min()`, `max()`, and `mean()`, and `project()` work. Grouping and `repeat()` do not |
 | Writes | Create, update, merge, and delete work when `allow-writes` is on. Transactions and property deletion do not |
-| Compatibility | 238 of 2,095 TinkerPop 3.8.3 scenarios pass, 1,819 are rejected, 14 are skipped, and 24 differ |
-| Correctness | The 24 differences all come from FalkorDB storing every integer as 64 bits. Unsupported steps are meant to fail with an error, not return a wrong result |
+| Compatibility | 238 of 2,095 TinkerPop 3.8.3 scenarios pass, 1,817 are rejected, 14 are skipped, and 26 differ |
+| Correctness | The 26 differences all come from FalkorDB storing every integer as 64 bits. Unsupported steps are meant to fail with an error, not return a wrong result |
 | Operations | Loopback by default, remote access with TLS, several graphs per server, Valkey Cluster, no metrics |
 | Releases | 0.1.0 is tagged but not published, so users must build from source. The full test suites run on x86-64 Linux with FalkorDB 6.4.0 on Valkey and Redis |
 
@@ -76,9 +76,10 @@ missing properties and mixed types.
 ### 3. Aggregation and projection (0.3)
 
 - Done: `fold()`, `sum()`, `min()`, `max()`, and `mean()`.
-- `project()`, `group()`, `groupCount()`, and `unfold()`.
+- Done: `project()`, with traversals inside `by()`.
+- `group()`, `groupCount()`, and `unfold()`.
 - `coalesce()`, `optional()`, `constant()`, `tail()`, and `local()`.
-- Traversals inside `by()`, `Scope.local`, and `Column`.
+- `Scope.local` and `Column`.
 - `properties()` and property deletion.
 
 The design is agreed in #31. The work is split into #58 to #64, in that order.

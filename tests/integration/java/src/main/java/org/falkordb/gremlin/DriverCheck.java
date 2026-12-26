@@ -49,6 +49,7 @@ public final class DriverCheck {
             checkFilterSteps();
             checkElementForms();
             checkReductions();
+            checkProject();
             checkRequestOptions();
             checkProjections();
             checkOrderAndRange();
@@ -168,6 +169,35 @@ public final class DriverCheck {
             throw failure;
         }
         throw new AssertionError("a slow traversal must time out");
+    }
+
+    private static void checkProject() {
+        same("project elements", g -> g.V().project("a", "b"));
+        same("project edges", g -> g.E().project("edge", "id", "label", "since").by().by(T.id).by(T.label).by("since"));
+        same("project missing keys", g -> g.V().project("name", "age").by("name").by("age"));
+        same("project reuses by()", g -> g.V().project("a", "b", "c").by("name").by(T.label));
+        same("project lists", g -> g.V().project("samples").by("samples"));
+        same("project counts", g -> g.V().project("name", "out", "in").by("name").by(__.out().count()).by(__.in().count()));
+        same("project count of values", g -> g.V().project("n").by(__.values("age").count()));
+        same("project first value", g -> g.V().project("n").by(__.out("LIKES").values("name")));
+        same("project first element", g -> g.V().project("n", "e").by(__.out("LIKES")).by(__.outE("LIKES")));
+        same("project filters", g -> g.V().project("n").by(__.has("age", P.gt(30)).values("name")));
+        same("project fold", g -> g.V().project("n").by(__.out("LIKES").values("name").fold()));
+        same("project fold elements", g -> g.V().project("n", "e").by(__.out("LIKES").fold()).by(__.outE("LIKES").fold()));
+        same("project fold of lists", g -> g.V().project("n").by(__.values("samples").fold()));
+        same("project from edges", g -> g.E().project("from", "to").by(__.outV().values("name")).by(__.inV().values("name")));
+        same("project union", g -> g.V().project("n").by(__.union(__.out(), __.in()).count()));
+        same("project repeated traversers", g -> g.V().out().project("name", "n").by("name").by(__.both().count()));
+        same("project count", g -> g.V().project("n").by(__.out().count()).count());
+        same("project fold rows", g -> g.V().order().by("name").project("n").by("name").fold());
+        sameSequence("project keeps the order", g -> g.V().order().by("name", Order.desc)
+                .project("name", "n").by("name").by(__.out().count()));
+        sameSequence("project keeps the order of a page", g -> g.V().order().by("name").skip(1).limit(2)
+                .project("name", "n").by("name").by(__.out().count()));
+        sameSequence("limit after project", g -> g.V().order().by("name").project("n").by(__.out().count()).limit(2));
+        rejected("project values", g -> g.V().values("name").project("a"));
+        rejected("project nested sum", g -> g.V().project("a").by(__.values("age").sum()));
+        rejected("project nested order", g -> g.V().project("a").by(__.out().order().values("name")));
     }
 
     private static void checkReductions() {

@@ -1678,3 +1678,50 @@ fn compiles_fold_and_reductions() {
     ];
     assert!(!compile(&request(discarded)).unwrap().fold);
 }
+
+#[test]
+fn compiles_project_with_nested_traversals() {
+    let nested = |steps| Value::Bytecode {
+        steps,
+        sources: vec![],
+    };
+    let by = |value: Value| step("by", vec![value]);
+    let project = |keys: &[&str]| step("project", keys.iter().map(|key| string(key)).collect());
+    let query = compile(&request(vec![
+        step("V", vec![]),
+        step("order", vec![]),
+        step("limit", vec![Value::Long(5)]),
+        project(&["name", "friends", "first"]),
+        by(string("name")),
+        by(nested(vec![step("out", vec![]), step("count", vec![])])),
+        by(nested(vec![step("out", vec![])])),
+    ]))
+    .unwrap();
+    assert_eq!(query.kind, ResultKind::Select);
+    for part in [
+        "CASE WHEN v0.`name` IS NOT NULL THEN [2, v0.`name`] END",
+        "RETURN count(object) AS ",
+        "LIMIT 1 RETURN collect(object) AS ",
+        // The subqueries come after the limit, and the order is restored after them.
+        "ORDER BY id(v0) WITH v0",
+    ] {
+        assert!(query.text.contains(part), "{part}: {}", query.text);
+    }
+
+    let fold = nested(vec![step("out", vec![]), step("fold", vec![])]);
+    let query = compile(&request(vec![step("V", vec![]), project(&["a"]), by(fold)])).unwrap();
+    assert!(query.text.contains("LIMIT $p0 RETURN collect(object)"));
+    assert!(query.text.starts_with("CYPHER p0=10001 "));
+
+    for steps in [
+        vec![project(&[])],
+        vec![project(&["a", "a"])],
+        vec![step("project", vec![Value::Long(1)])],
+        vec![project(&["a"]), by(string("x")), by(string("y"))],
+        vec![project(&["a"]), by(nested(vec![step("order", vec![])]))],
+        vec![step("id", vec![]), project(&["a"])],
+    ] {
+        let steps = [vec![step("V", vec![])], steps].concat();
+        assert!(compile(&request(steps.clone())).is_err(), "{steps:?}");
+    }
+}

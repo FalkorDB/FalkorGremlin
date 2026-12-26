@@ -43,7 +43,8 @@ pub enum ResultKind {
     ElementMap {
         edge: bool,
     },
-    /// `select()` with several labels, as `[[label, object], ...]` with tagged objects.
+    /// `project()`, or `select()` with several labels, as `[[label, object], ...]` with tagged
+    /// objects. Entries without an object are left out.
     Select,
     /// `path()` as `[[labels, object], ...]` with tagged objects.
     Path,
@@ -405,7 +406,7 @@ impl Compiler {
             }
 
             let mut modulators = Vec::new();
-            if matches!(operator, "order" | "select" | "path") {
+            if matches!(operator, "order" | "select" | "path" | "project") {
                 while let Some(modulator) = remaining.next_if(|next| next.operator == "by") {
                     modulators.push(modulator);
                 }
@@ -557,6 +558,7 @@ impl Compiler {
             "as" => self.label_step(instruction)?,
             "select" => self.select(instruction, modulators)?,
             "path" => self.path(instruction, modulators)?,
+            "project" => self.project_step(instruction, modulators)?,
             "where" => self.where_step(instruction)?,
             "not" => self.not(instruction)?,
             "filter" => self.filter(instruction)?,

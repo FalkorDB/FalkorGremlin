@@ -337,7 +337,7 @@ filter/Discard.feature	g_V_discard_fold	unsupported	rejected: 498 Unsupported tr
 filter/Discard.feature	g_V_discard_fold_constantX1X	unsupported	rejected: 498 Unsupported traversal step 'discard'
 filter/Discard.feature	g_V_discard_fold_discard	unsupported	rejected: 498 Unsupported traversal step 'discard'
 filter/Discard.feature	g_V_hasLabelXpersonX_discard	pass	
-filter/Discard.feature	g_V_projectXxX_byXcoalesceXage_isXgtX29XX_discardXX_selectXxX	unsupported	rejected: 498 Unsupported traversal step 'project'
+filter/Discard.feature	g_V_projectXxX_byXcoalesceXage_isXgtX29XX_discardXX_selectXxX	unsupported	rejected: 498 Unsupported step 'coalesce' inside by()
 filter/Drop.feature	g_E_propertiesXweightX_drop	unsupported	rejected: 498 Unsupported traversal step 'properties'
 filter/Drop.feature	g_V_drop	pass	
 filter/Drop.feature	g_V_outE_drop	pass	
@@ -937,8 +937,8 @@ map/Element.feature	g_V_propertiesXageX_element	unsupported	rejected: 498 Unsupp
 map/Element.feature	g_V_properties_element	unsupported	rejected: 498 Unsupported traversal step 'properties'
 map/Element.feature	g_V_properties_properties_element_element	unsupported	dataset: crew graph: meta-properties are not representable in FalkorDB
 map/ElementMap.feature	g_EX11X_elementMap	pass	
-map/ElementMap.feature	g_V_elementMap	mismatch	known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [<{name=marko, id=0, label=person, age=29}>, <{name=josh, id=2, label=person, age=32...
-map/ElementMap.feature	g_V_elementMapXname_ageX	mismatch	known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [<{name=marko, id=0, label=person, age=29}>, <{name=josh, id=2, label=person, age=32...
+map/ElementMap.feature	g_V_elementMap	mismatch	known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [<{label=person, name=marko, id=0, age=29}>, <{label=person, name=josh, id=2, age=32...
+map/ElementMap.feature	g_V_elementMapXname_ageX	mismatch	known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [<{label=person, name=marko, id=0, age=29}>, <{label=person, name=josh, id=2, age=32...
 map/ElementMap.feature	g_V_elementMapXname_age_nullX	unsupported	rejected: 498 elementMap() property keys must be strings
 map/FlatMap.feature	g_V_asXaX_flatMapXselectXaXX	unsupported	rejected: 498 Unsupported traversal step 'flatMap'
 map/FlatMap.feature	g_V_flatMapXout_outX_path	unsupported	rejected: 498 Unsupported traversal step 'flatMap'
@@ -959,7 +959,7 @@ map/Format.feature	g_V_formatXstrX_byXbothE_countX	unsupported	rejected: 498 Uns
 map/Format.feature	g_V_formatXstrX_byXvaluesXnameXX_byXvaluesXageXX	unsupported	rejected: 498 Unsupported traversal step 'format'
 map/Format.feature	g_V_hasLabelXpersonX_asXaX_valuesXnameX_asXp1X_selectXaX_inXknowsX_formatXstrX	unsupported	rejected: 498 as() requires an element traverser
 map/Format.feature	g_V_hasLabelXpersonX_formatXstrX_byXconstantXhelloXX_byXvaluesXnameXX	unsupported	rejected: 498 Unsupported traversal step 'format'
-map/Format.feature	g_V_projectXname_countX_byXvaluesXnameXX_byXbothE_countX_formatXstrX	unsupported	rejected: 498 Unsupported traversal step 'project'
+map/Format.feature	g_V_projectXname_countX_byXvaluesXnameXX_byXbothE_countX_formatXstrX	unsupported	rejected: 498 Unsupported traversal step 'format'
 map/Format.feature	g_injectX1X_asXageX_V_formatXstrX	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/Index.feature	g_VX1X_valuesXageX_index_unfold_unfold	unsupported	rejected: 498 Unsupported traversal step 'index'
 map/Index.feature	g_V_hasLabelXpersonX_name_fold_orderXlocalX_index_withXmapX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
@@ -1047,7 +1047,7 @@ map/Math.feature	g_V_asXaX_outXknowsX_asXbX_mathXa_plus_bX_byXageX	unsupported	r
 map/Math.feature	g_V_hasXageX_valueMap_mathXit_plus_itXbyXselectXageX_unfoldXX	unsupported	rejected: 498 Unsupported traversal step 'math'
 map/Math.feature	g_V_mathXit_plus_itXbyXageX	unsupported	rejected: 498 Unsupported traversal step 'math'
 map/Math.feature	g_V_outE_mathX0_minus_itX_byXweightX	unsupported	rejected: 498 Unsupported traversal step 'math'
-map/Math.feature	g_V_projectXa_b_cX_byXbothE_weight_sumX_byXbothE_countX_byXnameX_order_byXmathXa_div_bX_descX_selectXcX	unsupported	rejected: 498 Unsupported traversal step 'project'
+map/Math.feature	g_V_projectXa_b_cX_byXbothE_weight_sumX_byXbothE_countX_byXnameX_order_byXmathXa_div_bX_descX_selectXcX	unsupported	rejected: 498 Unsupported step 'sum' inside by()
 map/Math.feature	g_V_valueMap_mathXit_plus_itXbyXselectXageX_unfoldXX	unsupported	rejected: 498 Unsupported traversal step 'math'
 map/Math.feature	g_withSackX1X_injectX1X_repeatXsackXsumX_byXconstantX1XXX_timesX5X_emit_mathXsin__X_byXsackX	unsupported	rejected: 498 Unsupported GraphBinary type 0x19 (OPERATOR)
 map/Math.feature	g_withSideEffectXx_100X_V_age_mathX__plus_xX	unsupported	rejected: 498 Unsupported traversal source instruction 'withSideEffect'
@@ -1086,7 +1086,7 @@ map/Mean.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXageX_c
 map/Mean.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXageX_meanXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Mean.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXfooX_capXaX_unfold_mean	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
 map/Mean.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXfooX_meanXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
-map/Merge.feature	g_V_asXnameX_projectXnameX_byXnameX_mergeXother_blueprintX	unsupported	rejected: 498 Unsupported traversal step 'project'
+map/Merge.feature	g_V_asXnameX_projectXnameX_byXnameX_mergeXother_blueprintX	unsupported	rejected: 498 Unsupported traversal step 'merge'
 map/Merge.feature	g_V_elementMap_mergeXconstantXaXX	unsupported	rejected: 498 Unsupported traversal step 'merge'
 map/Merge.feature	g_V_fold_mergeXVX	unsupported	rejected: 498 Traversal step 'merge' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
 map/Merge.feature	g_V_fold_mergeXV_asXaX_projectXaX_byXnameXX	unsupported	rejected: 498 Traversal step 'merge' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
@@ -1330,10 +1330,10 @@ map/Product.feature	g_injectXa_null_bX_productXa_cX_unfold	unsupported	rejected:
 map/Product.feature	g_injectXa_null_bX_productXa_null_cX_unfold	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/Product.feature	g_injectXmarkoX_productXV_valuesXnameX_order_foldX_unfold	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/Product.feature	g_injectXnullX_productXinjectX1XX	unsupported	rejected: 498 Only V() and E() traversals are supported
-map/Project.feature	g_V_hasLabelXpersonX_projectXa_bX_byXoutE_countX_byXageX	unsupported	rejected: 498 Unsupported traversal step 'project'
-map/Project.feature	g_V_outXcreatedX_projectXa_bX_byXnameX_byXinXcreatedX_countX_order_byXselectXbX__descX_selectXaX	unsupported	rejected: 498 Unsupported traversal step 'project'
-map/Project.feature	g_V_projectXa_bX_byXinE_countX_byXageX	unsupported	rejected: 498 Unsupported traversal step 'project'
-map/Project.feature	g_V_valueMap_projectXxX_byXselectXnameXX	unsupported	rejected: 498 Unsupported traversal step 'project'
+map/Project.feature	g_V_hasLabelXpersonX_projectXa_bX_byXoutE_countX_byXageX	mismatch	result: AssertionError Expected: iterable with items [<{a=3, b=29}>, <{a=0, b=27}>, <{a=2, b=32}>, <{a=1, b=35}>] in any order but: not matched: <{a=3, b=29}>
+map/Project.feature	g_V_outXcreatedX_projectXa_bX_byXnameX_byXinXcreatedX_countX_order_byXselectXbX__descX_selectXaX	unsupported	rejected: 498 order() cannot follow valueMap(), elementMap(), path(), or select() with several labels
+map/Project.feature	g_V_projectXa_bX_byXinE_countX_byXageX	mismatch	result: AssertionError Expected: iterable with items [<{a=1}>, <{a=3}>, <{a=0, b=29}>, <{a=1, b=27}>, <{a=1, b=32}>, <{a=0, b=35}>] in any order but: not matched: <{a=0, b=29}>
+map/Project.feature	g_V_valueMap_projectXxX_byXselectXnameXX	unsupported	rejected: 498 project() requires an element traverser
 map/Project.feature	g_withStrategiesXProductiveByStrategyX_V_projectXa_bX_byXinE_countX_byXageX	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
 map/Properties.feature	g_V_hasXageX_propertiesXage_nameX_value	unsupported	rejected: 498 Unsupported traversal step 'properties'
 map/Properties.feature	g_V_hasXageX_propertiesXnameX	unsupported	rejected: 498 Unsupported traversal step 'properties'

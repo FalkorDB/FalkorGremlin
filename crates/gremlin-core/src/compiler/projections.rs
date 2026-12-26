@@ -133,6 +133,121 @@ impl Compiler {
         Ok(())
     }
 
+    pub(super) fn project_step(
+        &mut self,
+        instruction: &Instruction,
+        modulators: &[&Instruction],
+    ) -> Result<(), QueryError> {
+        let variable = self.require_element("project()")?;
+        let keys = &instruction.args;
+        if keys.is_empty() || keys.len() > MAX_ARGUMENTS || modulators.len() > keys.len() {
+            return Err(QueryError(
+                "project() requires at least one key and at most one by() per key".into(),
+            ));
+        }
+        let binding = Binding {
+            variable,
+            kind: self.kind,
+            edge: self.edge.clone(),
+        };
+        let mut pairs = Vec::with_capacity(keys.len());
+        let mut nested = false;
+        for (index, key) in keys.iter().enumerate() {
+            let Some(name @ Scalar::String(_)) = label_name(key) else {
+                return Err(QueryError("project() keys must be strings".into()));
+            };
+            if keys[..index].contains(key) {
+                return Err(QueryError("project() keys must be distinct".into()));
+            }
+            let args = match modulators {
+                [] => &[],
+                modulators => modulators[index % modulators.len()].args.as_slice(),
+            };
+            let object = match args {
+                [Value::Bytecode { steps, sources }] if sources.is_empty() => {
+                    nested = true;
+                    self.by_traversal(steps)?
+                }
+                [Value::String(key)] => {
+                    let expression = format!("{}.{}", binding.variable, cypher_identifier(key)?);
+                    format!("CASE WHEN {expression} IS NOT NULL THEN [2, {expression}] END")
+                }
+                [] | [Value::Token(Token::Id | Token::Label)] => self.modulated(&binding, args)?,
+                _ => return Err(QueryError(
+                    "by() after project() supports a property key, T.id, T.label, or a traversal"
+                        .into(),
+                )),
+            };
+            let name = self.parameter(name);
+            pairs.push(format!("[{name}, {object}]"));
+        }
+        // Subqueries are not known to keep the order of their input.
+        if nested && !self.order_keys.is_empty() {
+            let sort = format!(" ORDER BY {}", self.order_keys.join(", "));
+            self.sequence(&sort);
+        }
+        self.composite(pairs, ResultKind::Select);
+        Ok(())
+    }
+
+    /// Runs a `by()` traversal for each traverser. Returns the tagged object of its first result, or
+    /// null if there is none.
+    fn by_traversal(&mut self, steps: &[Instruction]) -> Result<String, QueryError> {
+        let (steps, reducer) = match steps.split_last() {
+            Some((last, rest)) if matches!(last.operator.as_str(), "count" | "fold") => {
+                if !last.args.is_empty() {
+                    return Err(QueryError(format!(
+                        "{}() does not accept arguments",
+                        last.operator
+                    )));
+                }
+                (rest, Some(last.operator.as_str()))
+            }
+            _ => (steps, None),
+        };
+        self.close_clause();
+        let traversal = Value::Bytecode {
+            steps: steps.to_vec(),
+            sources: Vec::new(),
+        };
+        let value = self.fresh('u');
+        let mut branch = self.branch(&traversal, "by()", None)?;
+        let rows = branch.branch_rows(&value);
+        let object = if branch.kind == Element::Value {
+            format!("[2, {value}]")
+        } else {
+            let binding = Binding {
+                variable: branch.current.clone(),
+                kind: branch.kind,
+                edge: branch.edge.clone(),
+            };
+            branch.modulated(&binding, &[])?
+        };
+        self.join(branch);
+        let output = self.fresh('w');
+        let first = |limit: &str| {
+            format!("WITH {object} AS object {WINDOW_BARRIER} WITH object LIMIT {limit} RETURN collect(object) AS {output}")
+        };
+        let (body, object) = match reducer {
+            Some("count") => (
+                format!("WITH {object} AS object RETURN count(object) AS {output}"),
+                format!("[2, {output}]"),
+            ),
+            Some(_) => {
+                // One more than allowed, so that the reader of the result notices.
+                let limit = self.parameter(Scalar::Long(self.max_results as i64 + 1));
+                (first(&limit), format!("[3, {output}]"))
+            }
+            None => (first("1"), format!("{output}[0]")),
+        };
+        self.clauses.push_str(&format!(
+            "CALL {{ {rows}{body} }} WITH {}, {output} ",
+            self.bound.join(", ")
+        ));
+        self.bound.push(output);
+        Ok(object)
+    }
+
     pub(super) fn path(
         &mut self,
         instruction: &Instruction,

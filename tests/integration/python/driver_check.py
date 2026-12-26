@@ -2,6 +2,7 @@ import os
 
 from gremlin_python.driver.driver_remote_connection import DriverRemoteConnection
 from gremlin_python.process.anonymous_traversal import traversal
+from gremlin_python.process.graph_traversal import __
 from gremlin_python.process.traversal import Direction, P, T, TextP
 from gremlin_python.driver.protocol import GremlinServerError
 
@@ -139,6 +140,10 @@ try:
         assert error.status_code == 498 and "range() requires" in str(error), error
     else:
         raise AssertionError("range() with low above high must be rejected")
+    friends = g.V().project("name", "friends").by("name").by(__.out("KNOWS").values("name").fold()).to_list()
+    assert {row["name"]: sorted(row["friends"]) for row in friends} == {
+        "Alice": ["Bob", "Bob"], "Bob": ["Alice", "Carol"], "Carol": [],
+    }, friends
     assert g.V().count().next() == 3
     print("Python Gremlin 3.8.3 checks passed")
 finally:
