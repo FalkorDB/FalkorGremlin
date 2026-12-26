@@ -12,6 +12,8 @@ def connect():
         "g",
         username="default",
         password="secret",
+        # Later queries must use the connection of the failed one.
+        pool_size=1,
     )
 
 
