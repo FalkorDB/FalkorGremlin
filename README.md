@@ -184,7 +184,7 @@ FalkorDB query. Read traversals always use `GRAPH.RO_QUERY`.
 | --- | --- |
 | `V()` | All vertices, or up to 128 integer FalkorDB vertex IDs |
 | `E()` | All edges, or up to 128 integer FalkorDB edge IDs |
-| `hasLabel(labels...)`, `hasLabel(predicate)` | Element traversers; any of the string labels, or one predicate below over strings. For a vertex with several labels, a predicate matches when one label satisfies all of it, and `neq`, `without`, `not`, and the negated `TextP` forms are the exact opposite |
+| `hasLabel(labels...)`, `hasLabel(predicate)` | Element traversers; any of the string labels, or one predicate below over strings. For a vertex with several labels, one label must satisfy all positive parts of a predicate, and no label may satisfy a negated part, so `neq('A')` matches vertices without the label `A` |
 | `has(key, value)` | Element traversers; scalar equality (`boolean`, finite number, or string) |
 | `has(key, predicate)` | Element traversers; one of the predicates below |
 | `has(key)`, `hasNot(key)` | Element traversers that have, or do not have, the property |
