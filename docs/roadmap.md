@@ -92,9 +92,9 @@ existing limits, and empty input matches Gremlin.
 
 ### 4. Repeat and match (0.4)
 
-- `repeat()` with `times()`, then `until()` and `emit()`, up to 10 loops.
-- `simplePath()` and `cyclicPath()`.
-- `match()`.
+- Done: `repeat()` with `times()`, `until()`, and `emit()`, up to 10 loops.
+- Done: `simplePath()` and `cyclicPath()`.
+- Done: `match()`, for patterns that follow from one variable.
 
 The design is agreed in #32. FalkorDB's variable-length paths leave out walks that use
 an edge twice, so the inner traversal is compiled once per loop, and a loop without a
