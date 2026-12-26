@@ -156,7 +156,14 @@ public final class DriverCheck {
             if (System.nanoTime() - start > 3_000_000_000L) {
                 throw new AssertionError("evaluationTimeout had no effect", failure);
             }
-            return;
+            for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+                if (cause instanceof ResponseException
+                        && ((ResponseException) cause).getResponseStatusCode().getValue() == 500
+                        && cause.getMessage().toLowerCase().contains("time")) {
+                    return;
+                }
+            }
+            throw failure;
         }
         throw new AssertionError("a slow traversal must time out");
     }
