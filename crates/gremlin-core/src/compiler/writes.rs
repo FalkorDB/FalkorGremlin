@@ -297,6 +297,10 @@ impl Compiler {
                     "drop() must directly follow properties()".into(),
                 ));
             }
+            // Unlike reading, removing needs the keys in the text of the query.
+            for key in &mut self.property_keys {
+                *key = cypher_identifier(key)?;
+            }
         } else {
             self.require_element("drop()")?;
         }

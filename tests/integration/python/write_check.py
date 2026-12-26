@@ -267,6 +267,7 @@ with Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="sec
             assert error.status_code == 498 and "backtick" in str(error), error
         else:
             raise AssertionError("a key that cannot be quoted must be rejected")
+        assert g.V().properties("a`b").to_list() == []
         assert len(g.V().value_map("a`b").to_list()) == g.V().count().next()
 
         # The implicit max-results cap must not lose rows either.
