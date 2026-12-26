@@ -357,7 +357,6 @@ async fn serve_connection(
                         let _ = send_response(&mut socket, response).await;
                         return;
                     }
-                    drop(connection);
                     pending_bytes = 0;
                     for request in std::mem::take(&mut pending) {
                         let response = execute_request(
@@ -520,21 +519,26 @@ async fn authenticate_connection(
     let Ok(permit) = timeout_at(deadline, connection.login_permit()).await else {
         return Err("Too many failed logins from this address; try again later".into());
     };
-    let result = timeout_at(
-        deadline.min(Instant::now() + Duration::from_secs(5)),
-        backend::authenticate(config.valkey_port, username, password),
-    )
-    .await
-    .unwrap_or_else(|_| Err("Valkey authentication timed out".into()));
-    if result.is_err() {
-        // A task of its own holds the permit, so that disconnecting does not shorten the delay.
-        tokio::spawn(async move {
+    let (port, username, password) = (config.valkey_port, username.to_owned(), password.to_owned());
+    let login_deadline = deadline.min(Instant::now() + Duration::from_secs(5));
+    // A task of its own holds the permit, so that neither disconnecting nor an eviction shortens the
+    // delay after a failed login.
+    let login = tokio::spawn(async move {
+        let result = timeout_at(
+            login_deadline,
+            backend::authenticate(port, &username, &password),
+        )
+        .await
+        .unwrap_or_else(|_| Err("Valkey authentication timed out".into()));
+        if result.is_err() {
             sleep(FAILED_LOGIN_DELAY).await;
-            drop(permit);
-        });
-        sleep(FAILED_LOGIN_DELAY).await;
-    }
-    result
+        }
+        drop(permit);
+        result
+    });
+    login
+        .await
+        .unwrap_or_else(|_| Err("Valkey authentication failed".into()))
 }
 
 async fn execute_request(

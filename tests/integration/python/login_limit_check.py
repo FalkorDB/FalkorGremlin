@@ -68,6 +68,22 @@ async def failed_logins_are_slow(session):
     assert 2.9 < elapsed < 8, elapsed
 
 
+async def evicted_guesses_still_count(session):
+    start = time.monotonic()
+    guesses = [asyncio.create_task(login(session, f"evicted{index}")) for index in range(4)]
+    await asyncio.sleep(0.3)
+    # These take the places of the guesses, which are the oldest connections.
+    idle = [await asyncio.open_connection("127.0.0.1", PORT) for _ in range(MAX_CONNECTIONS)]
+    socket, status = await login(session, "secret")
+    assert status["code"] == 200, status
+    assert time.monotonic() - start > 0.9, "evicting a failed login must not end its delay"
+    await socket.close()
+    for guess in await asyncio.gather(*guesses, return_exceptions=True):
+        assert isinstance(guess, Exception), guess
+    for _, writer in idle:
+        writer.close()
+
+
 async def logged_in_connections_are_limited(session):
     sockets = []
     try:
@@ -89,6 +105,7 @@ async def main():
     async with ClientSession(connector=TCPConnector(limit=0)) as session:
         await idle_connections_do_not_block_logins(session)
         await failed_logins_are_slow(session)
+        await evicted_guesses_still_count(session)
         await logged_in_connections_are_limited(session)
     print("Clients that have not logged in do not block others")
 

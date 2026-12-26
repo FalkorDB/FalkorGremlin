@@ -101,9 +101,17 @@ impl PendingConnection {
             .expect("the semaphore is never closed")
     }
 
-    /// Takes one of the `max-connections` places, if any is free.
-    pub fn log_in(&self) -> Option<OwnedSemaphorePermit> {
-        self.limits.connections.clone().try_acquire_owned().ok()
+    /// Exchanges this place for one of the `max-connections` places, if any is free. After that, the
+    /// connection cannot be evicted.
+    pub fn log_in(self) -> Option<OwnedSemaphorePermit> {
+        let mut pending = lock(&self.limits.pending);
+        let index = pending
+            .entries
+            .iter()
+            .position(|entry| entry.id == self.id)?;
+        let permit = self.limits.connections.clone().try_acquire_owned().ok()?;
+        pending.entries.remove(index);
+        Some(permit)
     }
 }
 
@@ -154,8 +162,7 @@ mod tests {
         assert!(evicted.try_recv().is_err());
 
         // A connection that logs in frees its place without being evicted.
-        assert!(other.log_in().is_some());
-        drop(other);
+        let _permit = other.log_in().unwrap();
         assert_ne!(evicted.try_recv(), Ok(()));
         let _next = limits.admit(address("192.0.2.1"));
         assert!(greedy[2].1.try_recv().is_err());
@@ -166,10 +173,23 @@ mod tests {
         let limits = Limits::new(1);
         let (first, _) = limits.admit(address("192.0.2.1"));
         let (second, _) = limits.admit(address("192.0.2.1"));
+        let (third, _) = limits.admit(address("192.0.2.1"));
         let permit = first.log_in().unwrap();
         assert!(second.log_in().is_none());
         drop(permit);
-        assert!(second.log_in().is_some());
+        assert!(third.log_in().is_some());
+        assert!(lock(&limits.pending).entries.is_empty());
+    }
+
+    #[test]
+    fn an_evicted_connection_cannot_log_in() {
+        let limits = Limits::new(1);
+        let (evicted, _) = limits.admit(address("192.0.2.1"));
+        let _others = (0..MIN_PENDING_CONNECTIONS)
+            .map(|_| limits.admit(address("192.0.2.1")))
+            .collect::<Vec<_>>();
+        assert!(evicted.log_in().is_none());
+        assert_eq!(limits.connections.available_permits(), 1);
     }
 
     #[tokio::test]
