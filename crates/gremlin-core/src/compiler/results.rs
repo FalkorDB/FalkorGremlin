@@ -13,8 +13,19 @@ impl Compiler {
         let columns = self.result_columns();
         if self.kind == Element::Value {
             // DISTINCT treats 1 and 1.0 as equal, but Gremlin does not.
-            self.tail
-                .push_str(" WITH DISTINCT result, typeOf(result) AS result_type WITH result");
+            let types = match self.result_kind {
+                ResultKind::Property => value_types("result"),
+                ResultKind::ValueMap { .. } => {
+                    format!("[entry IN result | {}]", value_types("entry[1]"))
+                }
+                ResultKind::Select | ResultKind::Path => {
+                    format!("[entry IN result | {}]", object_types("entry[1]"))
+                }
+                _ => "typeOf(result)".to_owned(),
+            };
+            self.tail.push_str(&format!(
+                " WITH DISTINCT result, {types} AS result_type WITH result"
+            ));
         } else {
             self.tail.push_str(&format!(" WITH DISTINCT {columns}"));
         }
@@ -482,6 +493,22 @@ pub(super) enum Grouping {
     Collect,
     /// One list from the lists of a `by()` traversal.
     Concatenate,
+}
+
+/// The type of a value, or the types of the elements of a list.
+fn value_types(value: &str) -> String {
+    format!(
+        "CASE typeOf({value}) WHEN 'List' THEN [item IN {value} | typeOf(item)] ELSE typeOf({value}) END"
+    )
+}
+
+/// The same for a tagged object, which can also be a list of tagged objects from `fold()`.
+fn object_types(object: &str) -> String {
+    format!(
+        "CASE {object}[0] WHEN 3 THEN [part IN {object}[1] | {}] ELSE {} END",
+        value_types("part[1]"),
+        value_types(&format!("{object}[1]"))
+    )
 }
 
 pub(super) fn reduce_clause(reduce: Reduce) -> String {

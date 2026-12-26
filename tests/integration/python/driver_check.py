@@ -141,6 +141,7 @@ try:
     else:
         raise AssertionError("range() with low above high must be rejected")
     friends = g.V().project("name", "friends").by("name").by(__.out("KNOWS").values("name").fold()).to_list()
+    assert len(friends) == 3, friends
     assert {row["name"]: sorted(row["friends"]) for row in friends} == {
         "Alice": ["Bob", "Bob"], "Bob": ["Alice", "Carol"], "Carol": [],
     }, friends

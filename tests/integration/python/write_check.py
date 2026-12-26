@@ -213,6 +213,21 @@ with Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="sec
         distinct = g.V().has_label("Dedup").values("x").dedup()
         assert sorted(map(repr, distinct.clone().to_list())) == ["'a'", "1", "1.0"]
         assert distinct.clone().count().next() == 3
+        # The same inside of maps, paths, and lists.
+        redis.execute_command("GRAPH.QUERY", "social", "MATCH (n:Dedup) SET n.l = [n.x]")
+        mixed = g.V().has_label("Dedup")
+        for nested in (
+            mixed.clone().project("x").by("x"),
+            mixed.clone().project("l").by("l"),
+            mixed.clone().project("x").by(__.values("x").fold()),
+            mixed.clone().project("l").by(__.values("l").fold()),
+            mixed.clone().as_("a").as_("b").select("a", "b").by("x"),
+            mixed.clone().value_map("x"),
+            mixed.clone().value_map("l"),
+            mixed.clone().path().by("x"),
+            mixed.clone().values("l"),
+        ):
+            assert nested.dedup().count().next() == 3, nested
         ordered = g.V().has_label("Dedup").has("x", P.within(1, 1.0)).values("x").order().dedup()
         assert ordered.count().next() == 2
         g.V().has_label("Dedup").drop().iterate()
