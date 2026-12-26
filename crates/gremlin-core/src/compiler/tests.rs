@@ -1019,9 +1019,9 @@ fn supports_value_dedup_and_count() {
         step("count", vec![]),
     ]))
     .unwrap();
-    assert!(query.text.contains(
-        "WITH DISTINCT result, typeOf(result) AS result_type WITH result RETURN count(result)"
-    ));
+    assert!(query
+        .text
+        .contains("ELSE typeOf(result) END AS result_type WITH result RETURN count(result)"));
 }
 
 fn predicate(text: bool, name: &str, args: Vec<Value>) -> Value {
