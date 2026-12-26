@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-26)
 
 The first release. It requires FalkorDB 6.4 or later and supports the TinkerPop 3.8
 drivers for Java and Python.
