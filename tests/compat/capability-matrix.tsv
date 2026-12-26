@@ -61,8 +61,8 @@ branch/Local.feature	g_withSackX0LX_V_in_barrier_localXsackXsumX_byXageXX_sack	u
 branch/Optional.feature	g_VX1X_optionalXaddVXdogXX_label	unsupported	rejected: 498 Unsupported step 'addV' inside optional()
 branch/Optional.feature	g_VX2X_optionalXinXknowsXX	pass	
 branch/Optional.feature	g_VX2X_optionalXoutXknowsXX	pass	
-branch/Optional.feature	g_V_hasLabelXpersonX_optionalXoutXknowsX_optionalXoutXcreatedXXX_path	unsupported	rejected: 498 path() cannot follow union(), choose(), or fold()
-branch/Optional.feature	g_V_optionalXout_optionalXoutXX_path	unsupported	rejected: 498 path() cannot follow union(), choose(), or fold()
+branch/Optional.feature	g_V_hasLabelXpersonX_optionalXoutXknowsX_optionalXoutXcreatedXXX_path	unsupported	rejected: 498 path() cannot follow union(), choose(), coalesce(), optional(), or fold()
+branch/Optional.feature	g_V_optionalXout_optionalXoutXX_path	unsupported	rejected: 498 path() cannot follow union(), choose(), coalesce(), optional(), or fold()
 branch/Repeat.feature	g_VX1X_emitXhasXlabel_personXX_repeatXoutX_name	unsupported	rejected: 498 Unsupported traversal step 'emit'
 branch/Repeat.feature	g_VX1X_repeatXgroupCountXmX_byXloopsX_outX_timesX3X_capXmX	unsupported	rejected: 498 Unsupported traversal step 'repeat'
 branch/Repeat.feature	g_VX1X_repeatXloopsX_timesX100000X	unsupported	rejected: 498 Unsupported traversal step 'repeat'
@@ -784,7 +784,7 @@ map/Call.feature	g_callXsearch_mapX_withXstring_VertexX	unsupported	rejected: 49
 map/Call.feature	g_callXsearch_traversalX	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/Coalesce.feature	g_VX1X_coalesceXoutXcreatedX_outXknowsXX_valuesXnameX	pass	
 map/Coalesce.feature	g_VX1X_coalesceXoutXknowsX_outXcreatedXX_valuesXnameX	pass	
-map/Coalesce.feature	g_V_coalesceXoutEXknowsX_outEXcreatedXX_otherV_path_byXnameX_byXlabelX	unsupported	rejected: 498 path() cannot follow union(), choose(), or fold()
+map/Coalesce.feature	g_V_coalesceXoutEXknowsX_outEXcreatedXX_otherV_path_byXnameX_byXlabelX	unsupported	rejected: 498 path() cannot follow union(), choose(), coalesce(), optional(), or fold()
 map/Coalesce.feature	g_V_coalesceXoutXfooX_outXbarXX	pass	
 map/Coalesce.feature	g_V_coalesceXoutXlikesX_outXknowsX_inXcreatedXX_groupCount_byXnameX	pass	
 map/Coalesce.feature	g_V_outXcreatedX_order_byXnameX_coalesceXname_constantXxXX	unsupported	rejected: 498 coalesce() with a nested traversal cannot follow order(), range(), skip(), or limit()
