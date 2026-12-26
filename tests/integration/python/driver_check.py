@@ -45,11 +45,14 @@ try:
         (P.gt("F").and_(P.neq("Employee")), ["Bob", "Carol"]),
         (P.not_(P.gt("F").and_(P.neq("Employee"))), ["Alice"]),
         (P.eq("Employee").or_(P.neq("Person")), ["Alice"]),
-        # The same, however the parts are nested and mixed with negated ones.
+        # The same, however the parts of and() are nested.
         (P.gt("F").and_(P.neq("Tag")).and_(P.lt("P")), []), (P.gt("F").and_(P.neq("Tag").and_(P.lt("P"))), []),
-        (P.gt("F").and_(P.lt("P").or_(P.neq("Person"))), []),
+        # A part that mixes both kinds is tested by itself, so another label may satisfy it.
+        (P.gt("F").and_(P.lt("P").or_(P.neq("Person"))), ["Alice"]),
         (P.gt("F").and_(P.lt("P").or_(P.neq("Tag"))), ["Alice", "Bob", "Carol"]),
         (P.not_(P.lt("F").and_(P.neq("Tag"))), ["Bob", "Carol"]),
+        # Both branches contradict themselves, although Alice has both labels.
+        (P.eq("Person").and_(P.neq("Person")).or_(P.eq("Employee").and_(P.neq("Employee"))), []),
         (P.not_(P.not_(P.lt("F").and_(P.neq("Tag")))), ["Alice"]),
     ]:
         assert sorted(g.V().has_label(predicate).values("name").to_list()) == expected, predicate
