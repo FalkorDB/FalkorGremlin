@@ -188,6 +188,8 @@ struct Compiler {
     fold: bool,
     /// How the last step combines the values of a group.
     grouping: Option<Grouping>,
+    /// A `by()` traversal ends in `fold()`.
+    nested_lists: bool,
     drop: bool,
     /// Writes are exempt from the result limit, so their windows are too.
     is_write: bool,
@@ -228,6 +230,7 @@ impl Compiler {
             count: false,
             fold: false,
             grouping: None,
+            nested_lists: false,
             drop: false,
             is_write: false,
             updates: Vec::new(),
@@ -500,6 +503,8 @@ impl Compiler {
                 let clause = self.group_clause(grouping);
                 query.push_str(&clause);
             }
+            let clause = self.cap_lists();
+            query.push_str(&clause);
             let cap = self.max_results as i64 + 1;
             let window = self.window.unwrap_or(Window {
                 skip: 0,

@@ -225,20 +225,22 @@ impl Compiler {
         };
         self.join(branch);
         let output = self.fresh('w');
-        let first = |limit: &str| {
-            format!("WITH {object} AS object {WINDOW_BARRIER} WITH object LIMIT {limit} RETURN collect(object) AS {output}")
-        };
         let (body, object) = match reducer {
             Some("count") => (
                 format!("WITH {object} AS object RETURN count(object) AS {output}"),
                 format!("[2, {output}]"),
             ),
             Some(_) => {
-                // One more than allowed, so that the reader of the result notices.
-                let limit = self.parameter(Scalar::Long(self.max_results as i64 + 1));
-                (first(&limit), format!("[3, {output}]"))
+                self.nested_lists = true;
+                (
+                    format!("WITH {object} AS object RETURN collect(object) AS {output}"),
+                    format!("[3, {output}]"),
+                )
             }
-            None => (first("1"), format!("{output}[0]")),
+            None => (
+                format!("WITH {object} AS object {WINDOW_BARRIER} WITH object LIMIT 1 RETURN collect(object) AS {output}"),
+                format!("{output}[0]"),
+            ),
         };
         self.clauses.push_str(&format!(
             "CALL {{ {rows}{body} }} WITH {}, {output} ",
@@ -277,6 +279,18 @@ impl Compiler {
         }
         self.composite(pairs, ResultKind::Path);
         Ok(())
+    }
+
+    /// Cuts the lists in `project()` to one more element than allowed, so that the reader of the
+    /// result notices. Earlier steps, such as `dedup()`, need the whole lists.
+    pub(super) fn cap_lists(&mut self) -> String {
+        if !self.nested_lists || self.result_kind != ResultKind::Select {
+            return String::new();
+        }
+        let limit = self.parameter(Scalar::Long(self.max_results as i64 + 1));
+        format!(
+            " WITH [entry IN result | [entry[0], CASE entry[1][0] WHEN 3 THEN [3, entry[1][1][0..{limit}]] ELSE entry[1] END]] AS result"
+        )
     }
 
     pub(super) fn composite(&mut self, pairs: Vec<String>, result_kind: ResultKind) {
