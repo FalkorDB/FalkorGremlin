@@ -1533,7 +1533,7 @@ fn compiles_label_predicates_tokens_and_both_vertices() {
                     ],
                 )],
             )],
-            "WHERE (any(label IN labels(v0) WHERE (label > $p0 AND label < $p1)) AND NOT any(label IN labels(v0) WHERE (label = $p2))) WITH",
+            "WHERE any(label IN labels(v0) + [null] WHERE (label > $p0 AND NOT any(other IN labels(v0) WHERE other = $p1) AND label < $p2)) WITH",
         ),
         (
             // The Java driver sends not(a and b) this way.
@@ -1563,7 +1563,7 @@ fn compiles_label_predicates_tokens_and_both_vertices() {
         ),
         (
             vec![step("outE", vec![]), step("bothV", vec![])],
-            "UNWIND [v0, v1] AS v3 WITH v0, e2, v1, v3",
+            "UNWIND [0, 1] AS d3 WITH v0, e2, v1, d3, CASE d3 WHEN 0 THEN v0 ELSE v1 END AS v4 ",
         ),
         (
             vec![step("values", vec![])],

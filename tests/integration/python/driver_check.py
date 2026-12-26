@@ -45,6 +45,12 @@ try:
         (P.gt("F").and_(P.neq("Employee")), ["Bob", "Carol"]),
         (P.not_(P.gt("F").and_(P.neq("Employee"))), ["Alice"]),
         (P.eq("Employee").or_(P.neq("Person")), ["Alice"]),
+        # The same, however the parts are nested and mixed with negated ones.
+        (P.gt("F").and_(P.neq("Tag")).and_(P.lt("P")), []), (P.gt("F").and_(P.neq("Tag").and_(P.lt("P"))), []),
+        (P.gt("F").and_(P.lt("P").or_(P.neq("Person"))), []),
+        (P.gt("F").and_(P.lt("P").or_(P.neq("Tag"))), ["Alice", "Bob", "Carol"]),
+        (P.not_(P.lt("F").and_(P.neq("Tag"))), ["Bob", "Carol"]),
+        (P.not_(P.not_(P.lt("F").and_(P.neq("Tag")))), ["Alice"]),
     ]:
         assert sorted(g.V().has_label(predicate).values("name").to_list()) == expected, predicate
         assert sorted(g.V().has(T.label, predicate).values("name").to_list()) == expected, predicate
