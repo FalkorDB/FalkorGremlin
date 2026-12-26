@@ -5,7 +5,7 @@ use redis::Value as RedisValue;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::io::{AsyncRead, AsyncWrite, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, BufReader};
 use tokio::net::TcpStream;
 use tokio_rustls::rustls::pki_types::ServerName;
 use tokio_rustls::TlsConnector;
@@ -139,7 +139,10 @@ impl BackendConnection {
 
     async fn take_or_connect(&mut self, node: &Node) -> Result<Stream, String> {
         if let Some(index) = self.open.iter().position(|(open, _)| open == node) {
-            return Ok(self.open.remove(index).1);
+            let (_, mut stream) = self.open.remove(index);
+            if is_idle(&mut stream).await {
+                return Ok(stream);
+            }
         }
         if self.open.len() == MAX_OPEN_NODES {
             self.open.remove(0);
@@ -205,6 +208,16 @@ impl BackendConnection {
             Ok(RespReply::Value(RedisValue::Okay)) => Ok(stream),
             _ => Err(failed()),
         }
+    }
+}
+
+/// Whether nothing has arrived on a connection that waits for a command. Otherwise, the server has
+/// closed it, for example because it restarted.
+async fn is_idle(stream: &mut Stream) -> bool {
+    tokio::select! {
+        biased;
+        _ = stream.fill_buf() => false,
+        () = std::future::ready(()) => true,
     }
 }
 
@@ -426,7 +439,8 @@ pub mod tests {
         let mut connection = log_in(local).await;
         assert_eq!(connection.command("social", &[b"READ"]).await, value(1));
         old_task.await.unwrap();
-        connection.open.retain(|(node, _)| *node == Node::Local);
+        // Wait until the client has noticed that the connection is closed.
+        tokio::time::sleep(Duration::from_millis(50)).await;
         assert_eq!(connection.command("social", &[b"READ"]).await, value(2));
         assert_eq!(connection.slots[&9628], remote("127.0.0.1", new));
     }
@@ -445,6 +459,17 @@ pub mod tests {
             connection.command("social", &[b"READ"]).await,
             Ok(RespReply::Rejected(_))
         ));
+    }
+
+    #[tokio::test]
+    async fn replaces_a_connection_that_the_server_has_closed() {
+        let (local, task) = node(vec![vec![":1\r\n".into()], vec![":2\r\n".into()]]).await;
+        let mut connection = log_in(local).await;
+        assert_eq!(connection.command("social", &[b"WRITE"]).await, value(1));
+        // The node closes the first connection once it has answered.
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert_eq!(connection.command("social", &[b"WRITE"]).await, value(2));
+        assert_eq!(task.await.unwrap(), ["AUTH", "WRITE", "AUTH", "WRITE"]);
     }
 
     #[tokio::test]
