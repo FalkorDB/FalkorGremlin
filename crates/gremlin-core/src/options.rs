@@ -6,6 +6,8 @@ use crate::protocol::{Request, Value};
 const OPTIONS_STRATEGY: &str =
     "org.apache.tinkerpop.gremlin.process.traversal.strategy.decoration.OptionsStrategy";
 
+const MAX_GRAPH_NAME_BYTES: usize = 1024;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct RequestOptions {
     pub evaluation_timeout_ms: Option<u64>,
@@ -52,6 +54,31 @@ pub fn request_options(request: &Request) -> Result<RequestOptions, QueryError> 
         }
     }
     Ok(options)
+}
+
+/// Returns the graph that a request names as its traversal source, which is `g` by default.
+pub fn graph_name(request: &Request) -> Result<&str, QueryError> {
+    let Some(aliases) = request.args.get("aliases") else {
+        return Ok("g");
+    };
+    let Value::Map(aliases) = aliases else {
+        return Err(QueryError("Traversal aliases must be a map".into()));
+    };
+    let Some(Value::String(name)) = aliases.get("g").filter(|_| aliases.len() == 1) else {
+        return Err(QueryError(
+            "Traversal aliases must map only 'g' to the name of a graph".into(),
+        ));
+    };
+    if !is_graph_name(name) {
+        return Err(QueryError(format!(
+            "Graph names must have 1 to {MAX_GRAPH_NAME_BYTES} bytes and no control characters"
+        )));
+    }
+    Ok(name)
+}
+
+pub fn is_graph_name(name: &str) -> bool {
+    (1..=MAX_GRAPH_NAME_BYTES).contains(&name.len()) && !name.chars().any(char::is_control)
 }
 
 impl RequestOptions {
@@ -142,6 +169,35 @@ mod tests {
         let options = request_options(&request(source, &args)).unwrap();
         assert_eq!(options.evaluation_timeout_ms, Some(5));
         assert_eq!(options.batch_size, Some(2));
+    }
+
+    #[test]
+    fn reads_the_graph_name() {
+        let named = |aliases| request(None, &[("aliases", aliases)]);
+        let map = |entries: &[(&str, Value)]| {
+            Value::Map(
+                entries
+                    .iter()
+                    .map(|(key, value)| ((*key).to_owned(), value.clone()))
+                    .collect(),
+            )
+        };
+        let name = |text: &str| Value::String(text.into());
+        assert_eq!(graph_name(&request(None, &[])).unwrap(), "g");
+        let social = named(map(&[("g", name("social network"))]));
+        assert_eq!(graph_name(&social).unwrap(), "social network");
+        for aliases in [
+            Value::Null,
+            map(&[]),
+            map(&[("h", name("social"))]),
+            map(&[("g", name("social")), ("h", name("fraud"))]),
+            map(&[("g", Value::Int(1))]),
+            map(&[("g", name(""))]),
+            map(&[("g", name("a\nb"))]),
+            map(&[("g", name(&"a".repeat(1025)))]),
+        ] {
+            assert!(graph_name(&named(aliases)).is_err());
+        }
     }
 
     #[test]

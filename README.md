@@ -1,7 +1,7 @@
 # FalkorGremlin
 
 FalkorGremlin is a loadable Valkey module that exposes a Gremlin endpoint for
-one existing FalkorDB graph. It accepts sessionless TinkerPop 3.8 bytecode over
+FalkorDB graphs. It accepts sessionless TinkerPop 3.8 bytecode over
 WebSocket using GraphBinary v1 and compiles supported traversals to
 parameterized Cypher. It is read-only by default.
 
@@ -25,7 +25,8 @@ docker exec falkorgremlin redis-cli -a secret GRAPH.QUERY social \
   "CREATE (:Person {name: 'Alice'})-[:KNOWS]->(:Person {name: 'Bob'})"
 ```
 
-`GREMLIN_GRAPH` is the graph to serve, `g` by default. `GREMLIN_ARGS` adds
+`GREMLIN_GRAPH` limits the server to one graph. Without it, clients
+[choose the graph](#choosing-a-graph). `GREMLIN_ARGS` adds
 [module options](#build-and-load), such as `allow-writes true`. The example keeps
 Valkey local too, and turns off the FalkorDB browser, which would accept remote
 connections. Choose a strong password if you change that. Host networking is needed
@@ -41,8 +42,8 @@ Build the module with libclang (for the Valkey bindings) and the Rust version in
 cargo build --release -p falkorgremlin-module
 ```
 
-Load FalkorDB 6.4 or later before FalkorGremlin in Valkey or Redis. The `graph` option is required;
-the remaining options shown below are defaults:
+Load FalkorDB 6.4 or later before FalkorGremlin in Valkey or Redis. The `graph` option
+limits the server to one graph; the other options shown below are defaults:
 
 ```text
 loadmodule /path/to/falkordb.so
@@ -53,16 +54,16 @@ The listener accepts only local connections by default. See
 [Remote connections](#remote-connections) to change that.
 Valkey's normal RESP listener remains available. A Gremlin connection must
 authenticate with a Valkey ACL username and password. Reads require permission
-to run `GRAPH.RO_QUERY` on the configured graph. The same credentials are used
+to run `GRAPH.RO_QUERY` on the graph. The same credentials are used
 for the WebSocket SASL PLAIN handshake and the module's authenticated Valkey
 connection.
 
-Options are key/value pairs. Unknown options, invalid values, and an absent
-`graph` fail module initialization.
+Options are key/value pairs. Unknown options and invalid values fail module
+initialization.
 
 | Option | Default | Range / meaning |
 | --- | --- | --- |
-| `graph` | Required | One existing FalkorDB graph |
+| `graph` | None | The only graph to serve. Without it, clients [choose the graph](#choosing-a-graph) |
 | `port` | `8182` | Gremlin WebSocket port |
 | `bind` | `127.0.0.1` | IPv4 or IPv6 address to listen on. Any address other than loopback requires TLS |
 | `tls-cert-file` | None | PEM certificate chain, used together with `tls-key-file` |
@@ -104,8 +105,7 @@ some doubles and does not preserve control characters in strings.
 
 ## Driver connection
 
-Use the standard traversal source `g`, the GraphBinary v1 serializer, and a
-Valkey ACL account. No session or transaction should be configured.
+Use the GraphBinary v1 serializer and a Valkey ACL account. No session or transaction should be configured.
 
 Java (TinkerPop 3.8.3):
 
@@ -142,6 +142,21 @@ print(g.V().count().next())
 print(g.V().hasLabel("Person").out("KNOWS").values("name").toList())
 remote.close()
 ```
+
+### Choosing a graph
+
+The name of the traversal source selects the FalkorDB graph. Drivers send `g` by default:
+
+```text
+DriverRemoteConnection.using(cluster, "social")                  Java
+DriverRemoteConnection("ws://127.0.0.1:8182/gremlin", "social")  Python
+```
+
+- With the `graph` option, only that graph is served, under its own name and as `g`.
+- Without it, every graph is served, and the Valkey ACL of the user decides which ones they
+  can read or write. Give each user only the keys they need.
+- Reading a graph that does not exist is an error. With `allow-writes`, a write creates it,
+  even if the write then changes nothing, so a mistyped name can leave an empty graph.
 
 ### Remote connections
 
@@ -296,7 +311,7 @@ traversal, so `limit(2).has(...)` and `has(...).limit(2)` differ. Filters,
 
 Other predicates (`P.typeOf()` and `TextP.regex()`), and `valueMap(true)` and
 `with()` modulators, are unsupported. Traversal strategies other than the options below, scripts, lambdas,
-sessions, transactions, other processors, aliases besides `g`, and unlisted
+sessions, transactions, other processors, more than one traversal source, and unlisted
 steps and request arguments are unsupported.
 
 Set these options for one request with `g.with(name, value)` in Java, `g.with_(name, value)`
@@ -313,7 +328,7 @@ in Python, or the driver's request options:
 
 Set `allow-writes true` when loading the module. Each write runs as one
 `GRAPH.QUERY` under the caller's Valkey credentials, so the caller must have
-permission to run that command on the configured graph.
+permission to run that command on the graph.
 
 | Traversal | Effect |
 | --- | --- |

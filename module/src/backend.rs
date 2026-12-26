@@ -69,6 +69,14 @@ pub async fn query(
     };
     let response = match response {
         Ok(RespReply::Value(response)) => response,
+        // Only reads fail this way, because a write creates the graph.
+        Ok(RespReply::Rejected(error))
+            if error
+                .to_string()
+                .contains("Invalid graph operation on empty key") =>
+        {
+            return Err(format!("Graph '{graph}' does not exist"));
+        }
         Ok(RespReply::Rejected(error)) => {
             return Err(format!(
                 "FalkorDB query failed: Valkey command failed: {error}"

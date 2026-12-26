@@ -966,15 +966,12 @@ fn rejects_mutations_strategies_predicates_and_bad_steps() {
     let mut invalid_alias = request(vec![step("V", vec![])]);
     invalid_alias.args.insert(
         "aliases".into(),
-        Value::Map(BTreeMap::from([(
-            "g".into(),
-            Value::String("other".into()),
-        )])),
+        Value::Map(BTreeMap::from([("g".into(), Value::Int(1))])),
     );
     assert!(compile(&invalid_alias)
         .unwrap_err()
         .0
-        .contains("configured traversal source"));
+        .contains("name of a graph"));
 
     let non_finite = request(vec![
         step("V", vec![]),

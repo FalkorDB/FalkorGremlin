@@ -9,7 +9,7 @@ mod tests;
 mod traverse;
 mod writes;
 
-use crate::options::request_options;
+use crate::options::{graph_name, request_options};
 use crate::protocol::{Instruction, Merge, Order, Request, Value};
 use crate::{Direction, Token};
 use std::fmt;
@@ -620,16 +620,7 @@ pub fn compile_with_result_limit(
         ));
     };
     request_options(request)?;
-    if let Some(aliases) = request.args.get("aliases") {
-        let Value::Map(aliases) = aliases else {
-            return Err(QueryError("Traversal aliases must be a map".into()));
-        };
-        if aliases.len() != 1 || aliases.get("g") != Some(&Value::String("g".into())) {
-            return Err(QueryError(
-                "Only the configured traversal source alias 'g' is supported".into(),
-            ));
-        }
-    }
+    graph_name(request)?;
     if steps.len() > 32 {
         return Err(QueryError("Traversals are limited to 32 steps".into()));
     }
