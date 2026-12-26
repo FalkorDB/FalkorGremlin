@@ -67,18 +67,41 @@ impl Compiler {
         clause
     }
 
+    /// Emits the pending order() and range steps.
     pub(super) fn flush_window(&mut self) {
-        if let Some(window) = self.window.take() {
-            let clause = self.window_clause(window);
-            if self.in_tail() {
-                self.tail.push_str(&format!(" {WINDOW_BARRIER}"));
-            } else {
-                self.flush_predicates();
-                let bound = self.bound.join(", ");
-                self.clauses
-                    .push_str(&format!("WITH {bound} {WINDOW_BARRIER} "));
+        let sort = self.sort.take();
+        let window = self.window.take();
+        let top_rows = window.is_some_and(|window| {
+            window
+                .limit
+                .is_some_and(|limit| window.skip.saturating_add(limit) <= MAX_TOP_ROWS)
+        });
+        let window = window.map(|window| self.window_clause(window));
+        match (sort, window) {
+            (Some(sort), Some(window)) if top_rows => {
+                self.window_barrier();
+                self.sequence(&format!("{sort}{window}"));
             }
-            self.sequence(&clause);
+            (sort, window) => {
+                if let Some(sort) = sort {
+                    self.sequence(&sort);
+                }
+                if let Some(window) = window {
+                    self.window_barrier();
+                    self.sequence(&window);
+                }
+            }
+        }
+    }
+
+    fn window_barrier(&mut self) {
+        if self.in_tail() {
+            self.tail.push_str(&format!(" {WINDOW_BARRIER}"));
+        } else {
+            self.flush_predicates();
+            let bound = self.bound.join(", ");
+            self.clauses
+                .push_str(&format!("WITH {bound} {WINDOW_BARRIER} "));
         }
     }
 
@@ -144,7 +167,8 @@ impl Compiler {
                 self.predicates.append(&mut required);
             }
         }
-        self.sequence(&format!(" ORDER BY {}", keys.join(", ")));
+        self.sequenced = true;
+        self.sort = Some(format!(" ORDER BY {}", keys.join(", ")));
         Ok(())
     }
 

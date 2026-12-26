@@ -113,6 +113,9 @@ const MAX_ARGUMENTS: usize = 128;
 /// Precedes every SKIP and LIMIT. FalkorDB 6 applies them to the first of several MATCH hops, which
 /// loses rows (FalkorDB/FalkorDB#2957); it does not push them below UNWIND.
 const WINDOW_BARRIER: &str = "UNWIND [0] AS barrier";
+/// With a limit up to this size, FalkorDB sorts faster when it keeps only the first rows. With 10,001
+/// rows, the default result cap, that is slower than sorting everything.
+const MAX_TOP_ROWS: i64 = 1000;
 /// Total steps in all nested traversals of a request, which bounds the generated query.
 const MAX_NESTED_STEPS: usize = 64;
 /// Steps that keep their meaning when compiled into a per-traverser subquery.
@@ -134,6 +137,8 @@ struct Compiler {
     result_kind: ResultKind,
     dedup: bool,
     window: Option<Window>,
+    /// The ORDER BY of the last order() step, until the next step shows whether a limit follows.
+    sort: Option<String>,
     /// Clauses applied to `result` after the projection, in traversal order.
     tail: String,
     /// Sort keys of earlier order() steps, which break ties in later ones.
@@ -177,6 +182,7 @@ impl Compiler {
             result_kind: ResultKind::Vertex,
             dedup: false,
             window: None,
+            sort: None,
             tail: String::new(),
             order_keys: Vec::new(),
             dedup_dropped_keys: false,
@@ -377,6 +383,14 @@ impl Compiler {
             self.apply(instruction, &modulators)?;
         }
 
+        if self.sort.is_some() {
+            if self.count {
+                // The order does not change the count.
+                self.sort = None;
+            } else {
+                self.flush_window();
+            }
+        }
         self.flush_predicates();
         if self.project_edges {
             self.clauses

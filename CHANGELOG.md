@@ -9,6 +9,7 @@
   `filter()`.
 - Adds `values()` without keys, `hasLabel()` with predicates and on edges, `T.id` and
   `T.label` as `has()` keys, and `bothV()`.
+- Makes `order()` with a limit of up to 1,000 rows faster on large graphs.
 
 ## 0.1.0 (2026-12-26)
 

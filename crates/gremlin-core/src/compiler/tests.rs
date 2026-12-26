@@ -1524,3 +1524,47 @@ fn compiles_label_predicates_tokens_and_both_vertices() {
         assert!(query.text.contains(expected), "{}", query.text);
     }
 }
+
+#[test]
+fn sorts_only_the_first_rows_for_small_limits() {
+    let sorted = "ORDER BY id(v0)";
+    let barrier = "WITH v0 UNWIND [0] AS barrier WITH v0 ";
+    for (window, expected) in [
+        (
+            step("limit", vec![Value::Long(1000)]),
+            format!("{barrier}{sorted} LIMIT $p0 WITH v0 "),
+        ),
+        (
+            step("range", vec![Value::Long(990), Value::Long(1000)]),
+            format!("{barrier}{sorted} SKIP $p0 LIMIT $p1 WITH v0 "),
+        ),
+        (
+            step("limit", vec![Value::Long(1001)]),
+            format!("WITH v0 {sorted} WITH v0 {barrier}LIMIT $p0 WITH v0 "),
+        ),
+        (
+            step("skip", vec![Value::Long(1)]),
+            format!("WITH v0 {sorted} WITH v0 {barrier}SKIP $p0 WITH v0 "),
+        ),
+        (
+            step("identity", vec![]),
+            format!("MATCH (v0) WITH v0 {sorted} WITH v0 WITH v0 AS result"),
+        ),
+    ] {
+        let query = compile(&request(vec![
+            step("V", vec![]),
+            step("order", vec![]),
+            window,
+        ]))
+        .unwrap();
+        assert!(query.text.contains(&expected), "{}", query.text);
+    }
+
+    let count = compile(&request(vec![
+        step("V", vec![]),
+        step("order", vec![]),
+        step("count", vec![]),
+    ]))
+    .unwrap();
+    assert!(!count.text.contains("ORDER BY"), "{}", count.text);
+}
