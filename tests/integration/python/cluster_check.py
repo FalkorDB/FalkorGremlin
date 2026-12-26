@@ -72,6 +72,14 @@ for node in ROUTING_NODES:
         assert on(node, graph, names, **reader) == ["from 1", "from 2"]
         fails(node, graph, add("denied"), "NOPERM", **reader)
     fails(node, "123456789", names, "NOPERM", **reader)
+# Node 1 permits everything here, so only node 2 can be the one that refuses.
+guest = {"username": "guest", "password": "guestpass"}
+cli(1, "ACL", "SETUSER", "guest", "on", ">guestpass", "~*", "+@all")
+cli(2, "ACL", "SETUSER", "guest", "on", ">guestpass", "~other", "+@all")
+assert on(1, "fraud", names, **guest) == ["from 1", "from 2"]
+fails(1, "social", names, "NOPERM", **guest)
+fails(1, "social", add("denied"), "NOPERM", **guest)
+assert on(1, "social", names) == ["from 1", "from 2"]
 cli(2, "ACL", "SETUSER", "reader", "resetpass", ">changed")
 fails(1, "social", names, "Could not authenticate", **reader)
 
