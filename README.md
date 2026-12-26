@@ -611,15 +611,15 @@ then publishes them: a GitHub release with checksums, and `ghcr.io/falkordb/falk
 The tag must be on `main`. To release a version:
 
 1. Set `version` in `Cargo.toml`, run `cargo check`, and date its section in
-   `CHANGELOG.md`.
+   `CHANGELOG.md`. Update the image version in [Quick start](#quick-start) and
+   [Remote connections](#remote-connections), because the packages include this file.
 2. Merge that change once CI passes, then push the tag, for example `v0.2.0`. **This publishes
    the version.** A tag such as `v0.3.0-rc.1` makes a prerelease.
-3. Update the image version in [Quick start](#quick-start) and
-   [Remote connections](#remote-connections).
 
 The [releases](https://github.com/FalkorDB/FalkorGremlin/releases) also have the module alone, which
 needs glibc 2.34 or later. To build the image yourself, run
-`docker build -f packaging/Dockerfile -t falkorgremlin .`.
+`docker build -f packaging/Dockerfile -t falkorgremlin .` and use `falkorgremlin` as the image in the
+examples.
 
 ## Security
 
