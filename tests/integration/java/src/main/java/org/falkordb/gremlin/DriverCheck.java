@@ -173,6 +173,12 @@ public final class DriverCheck {
 
     private static void checkProject() {
         same("project elements", g -> g.V().project("a", "b"));
+        same("project no vertices", g -> g.V().hasLabel("Nobody").project("a", "n", "all", "first").by()
+                .by(__.out().count()).by(__.out().fold()).by(__.out()));
+        same("project no edges", g -> g.E().hasLabel("NONE").project("a", "n", "all").by(T.id)
+                .by(__.inV().count()).by(__.outV().fold()));
+        same("project no page", g -> g.V().order().limit(0).project("n").by(__.out().count()));
+        same("project nothing and fold", g -> g.V().hasLabel("Nobody").project("n").by(__.out().fold()).fold());
         same("project edges", g -> g.E().project("edge", "id", "label", "since").by().by(T.id).by(T.label).by("since"));
         same("project missing keys", g -> g.V().project("name", "age").by("name").by("age"));
         same("project reuses by()", g -> g.V().project("a", "b", "c").by("name").by(T.label));
