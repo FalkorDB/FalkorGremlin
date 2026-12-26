@@ -315,7 +315,7 @@ paths. Steps that would need state across rows in the module are rejected.
 - Nested traversals may contain `identity()`, `has()`, `hasNot()`, `hasLabel()`, `hasId()`,
   `out()`/`in()`/`both()` and their edge forms, `inV()`/`outV()`/`bothV()`/`otherV()`,
   `id()`, `label()`, `values()`, `is()`, `where()`, `filter()`, `and()`, `or()`,
-  `not()`, `union()`, `choose()`, `coalesce()`, `optional()`, and `constant()`,
+  `not()`, `union()`, `choose()`, `coalesce()`, `optional()`, `constant()`, and `local()`,
   up to 64 nested steps per request, where each nested traversal also counts as
   one step.
 - The branches of one `union()`, `choose()`, or `coalesce()` must all return vertices, all
@@ -324,6 +324,31 @@ paths. Steps that would need state across rows in the module are rejected.
   nested traversal, `select()` with `Pop` or an undefined label, `path()` after
   a value projection, `union()`, `choose()`, `coalesce()`, or `optional()`, `choose()` with `option()` or a
   predicate, and nested traversals after `order()` or a range step.
+
+#### Steps for each traverser
+
+`local(traversal)` runs `order()`, range steps, `dedup()`, and `count()` for each traverser on its own.
+For example, this finds the two most recent friends of every person:
+
+```groovy
+g.V().hasLabel("Person").
+  local(__.outE("KNOWS").order().by("since", Order.desc).limit(2)).
+  inV().values("name")
+```
+
+- Besides these steps, the traversal can use the steps of other nested traversals, and `repeat()`,
+  `as()`, `simplePath()`, and `cyclicPath()`. The last three are not available if `local()` is itself
+  inside another nested traversal, such as one in `where()`.
+- `local()` works on vertices and edges, so it cannot follow a step such as `values()`.
+- A later `order()` keeps the order from `local()` for ties. If several traversers are at the same
+  element, their tied results can be mixed.
+- `count()` must be the last step. `tail()` needs an earlier `order()` in the same `local()`.
+- `path()` and labels work after `local()`. After `dedup()` of vertices or edges in it, `path()` and
+  `otherV()` are rejected, and of the labels set in the same `local()`, only those of the element that
+  `dedup()` compares remain.
+- `order()`, `limit()`, and `dedup()` are rejected directly inside `repeat()`, but work in a `local()`
+  there, as in `repeat(local(out().order().by("name").limit(1)))`.
+- Other reductions, such as `fold()`, and side effects, such as `aggregate()`, are rejected.
 
 #### Loops
 
@@ -473,7 +498,9 @@ element. `max-results` does not limit `drop()`.
 `allow-drop-all true`. The same applies when the only steps between are
 `identity()`, `as()`, `dedup()`, `fold()`, `unfold()`, `order()` without a property key,
 `skip(0)`, or `range(0, -1)`, and for `g.V().properties().drop()` and `g.E().properties().drop()`,
-which remove every property. Other traversals that happen to keep every element are not detected. This prevents accidents and is not an access control:
+which remove every property. It also applies to nested traversals that can return the element itself
+whatever it contains, as in `local(limit(1))`, `union(identity(), out())`, and `optional(out())`, even if they
+would delete only some elements of your graph. Other traversals that happen to keep every element are not detected. This prevents accidents and is not an access control:
 **a filter that matches every element still deletes every element.** `drop()` after `values()` or another projection is unsupported.
 
 Creation can end with `property(key, value)` steps, and updates can set

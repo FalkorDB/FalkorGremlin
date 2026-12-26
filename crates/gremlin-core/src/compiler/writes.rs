@@ -383,16 +383,40 @@ fn keeps_all(steps: &[Instruction], keeps: Keeps) -> bool {
     let element = |traversal: &Value| nested(traversal, inner);
     let result = |traversal: &Value| nested(traversal, Keeps::Result);
     let any = keeps == Keeps::Result;
+    // count() has a result even without input, so the steps before it do not matter.
+    let counted = steps
+        .iter()
+        .rposition(|step| {
+            step.operator == "count" && collections::without_global(&step.args).is_empty()
+        })
+        .filter(|_| any);
+    let steps = counted.map_or(steps, |index| &steps[index + 1..]);
+    // Whether there can be several results for an element, so that skip() can leave the element itself.
+    let mut several = false;
     let mut remaining = steps.iter().peekable();
     while let Some(step) = remaining.next() {
-        let kept = match (step.operator.as_str(), step.args.as_slice()) {
+        let args = collections::without_global(&step.args);
+        let kept = match (step.operator.as_str(), args) {
             (operator, _) if LOOP_STEPS.contains(&operator) => Loop::new(step, &mut remaining)
                 .is_ok_and(|repeat| repeat.keeps(result, |steps| keeps_all(steps, inner))),
             ("identity" | "as" | "dedup" | "order" | "fold" | "unfold" | "simplePath", _) => true,
-            ("id" | "label" | "constant" | "optional", _) if any => true,
+            ("id" | "label" | "constant", _) if any => true,
+            // The element itself is the result where the traversal has none, which can be everywhere.
+            ("optional", _) => true,
             ("union", args) => args.iter().any(element),
-            ("coalesce", args) if any => args.iter().any(result),
-            ("coalesce" | "optional", [first, ..]) => element(first),
+            ("coalesce", args) => args.iter().any(element),
+            ("local", [traversal]) => element(traversal),
+            // In local(), these keep some of the results of every element. After union(), that can be
+            // the element itself, depending on the graph, so this counts as keeping it.
+            ("limit" | "tail", args) if keeps != Keeps::Everything => {
+                !matches!(args, [limit] if window_bound(limit) == Some(0))
+            }
+            ("range", [low, high]) if keeps != Keeps::Everything => {
+                // Without a bound, `high` is -1.
+                let empty = window_bound(high).is_some_and(|high| Some(high) <= window_bound(low));
+                !empty && (several || window_bound(low) == Some(0))
+            }
+            ("skip", [_]) if several && keeps != Keeps::Everything => true,
             ("where" | "filter", [condition]) => result(condition),
             ("or", args) => args.iter().any(result),
             ("and", args) => args.iter().all(result),
@@ -411,6 +435,11 @@ fn keeps_all(steps: &[Instruction], keeps: Keeps) -> bool {
         if !kept {
             return false;
         }
+        several |= LOOP_STEPS.contains(&step.operator.as_str())
+            || matches!(
+                step.operator.as_str(),
+                "union" | "coalesce" | "optional" | "local"
+            );
     }
     true
 }

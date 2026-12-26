@@ -192,7 +192,7 @@ with Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="sec
         assert g.E().has("w", 1.5).count().next() == 3
         assert g.V().has_label("Missing").property("n", 1).to_list() == []
         g.V().has_label("DropTest").has("i", 7).property("i", 1).iterate()
-        for drop_all in (g.V().drop(), g.E().drop(), g.V().order().drop(), g.V().skip(0).drop(), g.V().emit().repeat(__.out()).times(2).drop(), g.V().repeat(__.identity()).emit().times(1).drop(), g.V().emit(__.identity()).repeat(__.out()).times(1).drop()):
+        for drop_all in (g.V().drop(), g.E().drop(), g.V().order().drop(), g.V().skip(0).drop(), g.V().emit().repeat(__.out()).times(2).drop(), g.V().local(__.limit(1)).drop(), g.V().local(__.union(__.identity(), __.identity()).range_(1, 2)).drop(), g.V().local(__.optional(__.out("NONE"))).drop(), g.V().coalesce(__.out("NONE"), __.identity()).drop(), g.V().where(__.local(__.out("NONE").count())).drop(), g.V().local(__.range_(0, 1)).drop(), g.V().repeat(__.identity()).emit().times(1).drop(), g.V().emit(__.identity()).repeat(__.out()).times(1).drop()):
             try:
                 drop_all.iterate()
             except GremlinServerError as error:

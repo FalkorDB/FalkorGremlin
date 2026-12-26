@@ -52,6 +52,14 @@ pub(super) fn one_scope(step: &str, args: &[Value]) -> Result<(), QueryError> {
     }
 }
 
+/// The arguments without `Scope.global`, which is the default.
+pub(super) fn without_global(args: &[Value]) -> &[Value] {
+    match args {
+        [Value::Scope(Scope::Global), args @ ..] => args,
+        args => args,
+    }
+}
+
 impl Compiler {
     /// A step on the only list or map after `fold()` or `group()`. A local step on it is the same as
     /// the global step on its elements.

@@ -822,6 +822,48 @@ fn detects_drops_of_every_element() {
     ]));
     assert!(from_all(vec![step("union", vec![out(), identity()])]));
     assert!(!from_all(vec![step("union", vec![out(), has()])]));
+    let local = |steps| step("local", vec![nested(steps)]);
+    let limit = |count| step("limit", vec![Value::Int(count)]);
+    assert!(from_all(vec![local(vec![])]));
+    let none = || nested(vec![step("out", vec![string("NONE")])]);
+    let optional = step("optional", vec![none()]);
+    assert!(from_all(vec![optional.clone()]));
+    assert!(from_all(vec![local(vec![optional])]));
+    assert!(from_all(vec![step(
+        "coalesce",
+        vec![none(), nested(vec![])]
+    )]));
+    assert!(!from_all(vec![step("coalesce", vec![none(), none()])]));
+    assert!(from_all(vec![local(vec![limit(1)])]));
+    assert!(!from_all(vec![local(vec![limit(0)])]));
+    let range = |low, high| step("range", vec![Value::Int(low), Value::Int(high)]);
+    assert!(from_all(vec![local(vec![range(0, 1)])]));
+    assert!(from_all(vec![local(vec![range(0, -1)])]));
+    assert!(!from_all(vec![local(vec![range(0, 0)])]));
+    assert!(!from_all(vec![local(vec![range(1, 2)])]));
+    let twice = step("union", vec![nested(vec![]), nested(vec![])]);
+    let skip = step("skip", vec![Value::Int(1)]);
+    assert!(from_all(vec![local(vec![twice.clone(), range(1, 2)])]));
+    assert!(from_all(vec![local(vec![twice.clone(), range(1, -1)])]));
+    assert!(from_all(vec![local(vec![twice.clone(), skip.clone()])]));
+    assert!(from_all(vec![local(vec![
+        local(vec![twice.clone()]),
+        skip.clone()
+    ])]));
+    assert!(!from_all(vec![local(vec![twice.clone(), range(1, 1)])]));
+    assert!(!from_all(vec![local(vec![skip.clone()])]));
+    assert!(!from_all(vec![twice, skip]));
+    assert!(!from_all(vec![range(0, 1)]));
+    let scoped = vec![Value::Scope(Scope::Global), Value::Int(0), Value::Int(1)];
+    assert!(from_all(vec![local(vec![step("range", scoped)])]));
+    let count = || vec![step("out", vec![]), step("count", vec![])];
+    assert!(from_all(vec![step(
+        "where",
+        vec![nested(vec![local(count())])]
+    )]));
+    let positive = vec![local(count()), step("is", vec![Value::Int(1)])];
+    assert!(!from_all(vec![step("where", vec![nested(positive)])]));
+    assert!(!from_all(vec![local(vec![step("out", vec![]), limit(1)])]));
     // Each modulator belongs to one repeat().
     assert!(!from_all(vec![same(), emit(), times(), repeat(), times()]));
     let limited = |condition| {
@@ -855,10 +897,12 @@ fn detects_drops_of_every_element() {
         step("where", vec![properties()])
     ]))
     .is_err());
-    for operator in ["coalesce", "optional", "where", "filter"] {
+    for operator in ["coalesce", "where", "filter"] {
         assert!(from_all(vec![step(operator, vec![identity()])]));
         assert!(!from_all(vec![step(operator, vec![has()])]));
     }
+    // Elements without the property are their own result.
+    assert!(from_all(vec![step("optional", vec![has()])]));
     assert!(!from_all(vec![
         emit(),
         repeat(),
@@ -2696,5 +2740,130 @@ fn compiles_match() {
         vec![step("where", vec![nested(vec![match_(chain())])])],
     ] {
         assert!(on_vertices(steps.clone()).is_err(), "{steps:?}");
+    }
+}
+
+#[test]
+fn compiles_local() {
+    let nested = |steps| Value::Bytecode {
+        steps,
+        sources: vec![],
+    };
+    let local = |steps| step("local", vec![nested(steps)]);
+    let bare = |name: &str| step(name, vec![]);
+    let limit = || step("limit", vec![Value::Int(1)]);
+    let label = || step("as", vec![string("a")]);
+    let on_vertices =
+        |steps: Vec<Instruction>| compile(&request([vec![bare("V")], steps].concat()));
+    for (steps, kind) in [
+        (vec![local(vec![bare("out"), limit()])], ResultKind::Vertex),
+        (
+            vec![local(vec![bare("bothE"), limit()]), bare("otherV")],
+            ResultKind::Vertex,
+        ),
+        (
+            vec![local(vec![bare("bothE"), bare("dedup")])],
+            ResultKind::Edge,
+        ),
+        (
+            vec![local(vec![bare("out"), bare("count")])],
+            ResultKind::Property,
+        ),
+        (
+            vec![local(vec![bare("out"), limit(), label()]), bare("path")],
+            ResultKind::Path,
+        ),
+        (
+            vec![local(vec![bare("out"), bare("order"), bare("tail")])],
+            ResultKind::Vertex,
+        ),
+    ] {
+        assert_eq!(on_vertices(steps.clone()).unwrap().kind, kind, "{steps:?}");
+    }
+    for steps in [
+        vec![bare("local")],
+        vec![local(vec![step(
+            "limit",
+            vec![Value::Scope(Scope::Local), Value::Int(1)],
+        )])],
+        vec![step("local", vec![string("a")])],
+        vec![step("local", vec![nested(vec![]), nested(vec![])])],
+        vec![local(vec![bare("out"), bare("tail")])],
+        vec![local(vec![bare("count"), limit()])],
+        vec![local(vec![step("count", vec![Value::Scope(Scope::Local)])])],
+        vec![local(vec![bare("fold")])],
+        vec![local(vec![bare("drop")])],
+        vec![local(vec![step("aggregate", vec![string("x")])])],
+        vec![local(vec![bare("bothE"), bare("dedup")]), bare("otherV")],
+        vec![local(vec![bare("out"), bare("dedup")]), bare("path")],
+        vec![
+            local(vec![bare("out"), label(), bare("out"), bare("dedup")]),
+            step("select", vec![string("a")]),
+        ],
+        vec![local(vec![
+            bare("order"),
+            step("by", vec![string("a")]),
+            step("by", vec![Value::Int(1)]),
+        ])],
+        vec![local(vec![bare("out"); 65])],
+        vec![bare("order"), local(vec![limit()])],
+        vec![bare("id"), local(vec![limit()])],
+        vec![step("where", vec![nested(vec![local(vec![label()])])])],
+        vec![step("where", vec![nested(vec![limit()])])],
+    ] {
+        assert!(on_vertices(steps.clone()).is_err(), "{steps:?}");
+    }
+}
+
+#[test]
+fn local_after_conditions_with_loops() {
+    let nested = |steps| Value::Bytecode {
+        steps,
+        sources: vec![],
+    };
+    let filter = || step("where", vec![nested(vec![step("identity", vec![])])]);
+    let mut looped = vec![
+        step("repeat", vec![nested(vec![step("out", vec![])])]),
+        step("emit", vec![]),
+        step("times", vec![Value::Int(1)]),
+    ];
+    for dedup in [false, true] {
+        if dedup {
+            looped.push(step("dedup", vec![]));
+        }
+        for filters in 0..4 {
+            let mut steps = vec![step("V", vec![])];
+            steps.extend((0..filters).map(|_| filter()));
+            steps.push(step("local", vec![nested(looped.clone())]));
+            if !dedup {
+                steps.push(step("path", vec![]));
+            }
+            assert!(compile(&request(steps)).is_ok(), "{filters} {dedup}");
+        }
+    }
+}
+
+#[test]
+fn local_dedup_drops_sort_keys_out_of_scope() {
+    let nested = |steps| Value::Bytecode {
+        steps,
+        sources: vec![],
+    };
+    let bare = |name: &str| step(name, vec![]);
+    for (first, moves, sorted) in [("outE", true, false), ("out", false, true)] {
+        let mut steps = vec![bare(first), bare("order")];
+        if moves {
+            steps.push(bare("inV"));
+        }
+        steps.push(bare("dedup"));
+        let query = compile(&request(vec![
+            bare("V"),
+            step("local", vec![nested(steps)]),
+            step("project", vec![string("v")]),
+            step("by", vec![nested(vec![bare("id")])]),
+        ]))
+        .unwrap();
+        let after_local = query.text.split("DISTINCT").last().unwrap();
+        assert_eq!(after_local.contains("ORDER BY"), sorted, "{}", query.text);
     }
 }

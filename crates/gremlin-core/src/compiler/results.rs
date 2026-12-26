@@ -14,7 +14,7 @@ impl Compiler {
             ));
         }
         self.dedup = true;
-        self.dedup_dropped_keys = !self.order_keys.is_empty();
+        self.dedup_dropped_keys |= !self.order_keys.is_empty();
         let columns = self.result_columns();
         if self.kind == Element::Value {
             if self.result_kind == (ResultKind::Properties { edge: true }) {
@@ -310,6 +310,16 @@ impl Compiler {
             }
         }
         Ok((skip, limit))
+    }
+
+    pub(super) fn require_order(&self) -> Result<(), QueryError> {
+        if self.ordered {
+            return Ok(());
+        }
+        Err(QueryError(
+            "tail() requires an earlier order(), because the last results are otherwise unspecified"
+                .into(),
+        ))
     }
 
     pub(super) fn tail_limit(&self, instruction: &Instruction) -> Result<i64, QueryError> {

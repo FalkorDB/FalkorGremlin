@@ -29,7 +29,7 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 
 | Scenarios | pass | unsupported | mismatch | skipped | error |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2095 | 338 | 1705 | 38 | 14 | 0 |
+| 2095 | 355 | 1688 | 38 | 14 | 0 |
 
 ## By feature
 
@@ -37,9 +37,9 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | `branch/Branch.feature` | 4 | 0 | 4 | 0 | 0 | 0 |
 | `branch/Choose.feature` | 39 | 2 | 35 | 2 | 0 | 0 |
-| `branch/Local.feature` | 16 | 0 | 16 | 0 | 0 | 0 |
+| `branch/Local.feature` | 16 | 11 | 5 | 0 | 0 | 0 |
 | `branch/Optional.feature` | 5 | 2 | 3 | 0 | 0 | 0 |
-| `branch/Repeat.feature` | 63 | 14 | 49 | 0 | 0 | 0 |
+| `branch/Repeat.feature` | 63 | 18 | 45 | 0 | 0 | 0 |
 | `branch/Union.feature` | 19 | 5 | 13 | 1 | 0 | 0 |
 | `data/BigDecimal.feature` | 9 | 0 | 9 | 0 | 0 | 0 |
 | `data/BigInt.feature` | 9 | 0 | 9 | 0 | 0 | 0 |
@@ -74,7 +74,7 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `filter/None.feature` | 13 | 0 | 13 | 0 | 0 | 0 |
 | `filter/Not.feature` | 3 | 3 | 0 | 0 | 0 | 0 |
 | `filter/Or.feature` | 3 | 0 | 3 | 0 | 0 | 0 |
-| `filter/Range.feature` | 51 | 22 | 29 | 0 | 0 | 0 |
+| `filter/Range.feature` | 51 | 24 | 27 | 0 | 0 | 0 |
 | `filter/Sample.feature` | 12 | 1 | 11 | 0 | 0 | 0 |
 | `filter/SimplePath.feature` | 5 | 2 | 3 | 0 | 0 | 0 |
 | `filter/Tail.feature` | 22 | 8 | 14 | 0 | 0 | 0 |
@@ -204,7 +204,6 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | 107 | rejected: 498 Traversal strategies other than with() options are unsupported |
 | 61 | rejected: 498 Unsupported GraphBinary type 0x0b (SET) |
 | 48 | rejected: 498 Unsupported GraphBinary type 0x19 (OPERATOR) |
-| 46 | rejected: 498 Unsupported traversal step 'local' |
 | 43 | rejected: 498 Unsupported GraphBinary type 0x06 (CLASS) |
 | 31 | rejected: 498 Unsupported GraphBinary type 0x1c (POP) |
 | 31 | rejected: 498 Unsupported traversal step 'aggregate' |
@@ -214,7 +213,8 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | 23 | rejected: 498 Unsupported GraphBinary type 0x1b (PICK) |
 | 23 | rejected: 498 group() with a side-effect key is unsupported |
 | 21 | rejected: 498 Unsupported GraphBinary type 0x24 (BYTE) |
-| 14 | rejected: 498 Unsupported step 'order' inside repeat() |
+| 17 | rejected: 498 Unsupported step 'aggregate' inside local() |
+| 15 | rejected: 498 Unsupported step 'order' inside repeat() |
 | 13 | rejected: 498 A traversal for the values of group() must end in count() or fold() |
 | 13 | rejected: 498 Unsupported merge option 'Merge.outV' |
 | 13 | rejected: 498 Unsupported traversal step 'shortestPath' |
@@ -240,24 +240,39 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | 8 | rejected: 498 where() requires an element traverser |
 | 7 | dataset: initializer graph: property value type UUID is not representable in FalkorDB |
 
-## Passing scenarios (338)
+## Passing scenarios (355)
 
 <details>
-<summary>Show 338 scenarios</summary>
+<summary>Show 355 scenarios</summary>
 
 | Feature | Scenario | Reason |
 | --- | --- | --- |
 | `branch/Choose.feature` | `g_V_hasLabelXpersonX_asXp1X_chooseXoutEXknowsX__outXknowsXX_asXp2X_selectXp1_p2X_byXnameX` |  |
 | `branch/Choose.feature` | `g_V_hasLabelXpersonX_chooseX_valuesXnameX_option1X_isXmarkoX_valuesXageXX_option2Xnone_valuesXnameXX` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `branch/Local.feature` | `g_VX1X_localXoutEXknowsX_limitX1XX_inV_name` |  |
+| `branch/Local.feature` | `g_VX4X_localXbothEX1_createdX_limitX1XX` |  |
+| `branch/Local.feature` | `g_VX4X_localXbothEXknows_createdX_limitX1XX` |  |
+| `branch/Local.feature` | `g_VX4X_localXbothE_limitX1XX_otherV_name` |  |
+| `branch/Local.feature` | `g_VX4X_localXbothE_limitX2XX_otherV_name` |  |
+| `branch/Local.feature` | `g_V_hasXlabel_personX_asXaX_localXoutXcreatedX_asXbXX_selectXa_bX_byXnameX_byXidX` |  |
+| `branch/Local.feature` | `g_V_localXbothEXcreatedX_limitX1XX_otherV_name` |  |
+| `branch/Local.feature` | `g_V_localXinEXknowsX_limitX2XX_outV_name` |  |
+| `branch/Local.feature` | `g_V_localXoutE_countX` |  |
+| `branch/Local.feature` | `g_V_localXout_in_simplePathX_path` |  |
+| `branch/Local.feature` | `g_V_localXout_localXcountXX` |  |
 | `branch/Optional.feature` | `g_VX2X_optionalXinXknowsXX` |  |
 | `branch/Optional.feature` | `g_VX2X_optionalXoutXknowsXX` |  |
 | `branch/Repeat.feature` | `g_VX1X_timesX2X_repeatXoutX_name` |  |
+| `branch/Repeat.feature` | `g_VX250X_repeatXout_localXorder_byXperformancesX_tailX1XXX_timesX2X_valuesXnameX` |  |
+| `branch/Repeat.feature` | `g_VX2X_repeatXout_localXorder_byXperformancesX_tailX1XXX_timesX1X_valuesXnameX` |  |
+| `branch/Repeat.feature` | `g_V_emit_repeatXlocalXout_order_byXnameXXX_timesX2X_valuesXnameX` |  |
 | `branch/Repeat.feature` | `g_V_emit_repeatXoutX_timesX2X_path` |  |
 | `branch/Repeat.feature` | `g_V_emit_timesX2X_repeatXoutX_path` |  |
 | `branch/Repeat.feature` | `g_V_hasXloop_name_loopX_repeatXinX_timesX5X_path_by_name` |  |
 | `branch/Repeat.feature` | `g_V_hasXnot_productiveX_repeatXbothX_timesX3X_constantX1X` |  |
 | `branch/Repeat.feature` | `g_V_hasXperson_name_markoX_repeatXoutXcreatedXX_timesX1X_name` |  |
 | `branch/Repeat.feature` | `g_V_hasXperson_name_markoX_timesX1X_repeatXoutXcreatedXX_name` |  |
+| `branch/Repeat.feature` | `g_V_localXemit_repeatXlocalXout_order_byXnameXXX_timesX2X_valuesXnameXX` |  |
 | `branch/Repeat.feature` | `g_V_repeatXbothX_timesX10X_asXaX_out_asXbX_selectXa_bX` |  |
 | `branch/Repeat.feature` | `g_V_repeatXboth_hasXnot_productiveXX_timesX3X_constantX1X` |  |
 | `branch/Repeat.feature` | `g_V_repeatXoutE_inVX_timesX2X_path_by_name_by_label` |  |
@@ -374,10 +389,12 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `filter/Range.feature` | `g_V_asXaX_out_asXbX_out_asXcX_selectXa_b_cX_byXnameX_rangeXlocal_1_2X` |  |
 | `filter/Range.feature` | `g_V_asXaX_out_asXbX_out_asXcX_selectXa_b_cX_byXnameX_rangeXlocal_1_3X` |  |
 | `filter/Range.feature` | `g_V_asXaX_out_asXbX_out_asXcX_selectXa_b_cX_byXnameX_rangeXlocal_1var_3varX` |  |
+| `filter/Range.feature` | `g_V_chooseXvaluesXageX_isXlteX30XX_localXout_order_byXnameX_limitX1XX_localXout_order_byXnameX_limitX2XXX` |  |
 | `filter/Range.feature` | `g_V_foldX_rangeXlocal_6_7X` |  |
 | `filter/Range.feature` | `g_V_hasLabelXpersonX_order_byXageX_skipX1X_valuesXnameX` |  |
 | `filter/Range.feature` | `g_V_hasLabelXpersonX_order_byXageX_skipX1varX_valuesXnameX` |  |
 | `filter/Range.feature` | `g_V_hasLabelXpersonX_order_byXageX_valuesXnameX_skipX1X` |  |
+| `filter/Range.feature` | `g_V_localXoutE_limitX1X_inVX_limitX3X` |  |
 | `filter/Range.feature` | `g_V_outE_valuesXweightX_fold_orderXlocalX_skipXlocal_2X` |  |
 | `filter/Range.feature` | `g_V_outE_valuesXweightX_fold_orderXlocalX_skipXlocal_2varX` |  |
 | `filter/Range.feature` | `g_V_rangeX2_1X` | client-side: the expected error is raised before any request reaches FalkorGremlin |
@@ -608,10 +625,10 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `filter/Is.feature` | `g_V_valuesXageX_isXlte_30X` | result: AssertionError Expected: iterable with items [&lt;27&gt;, &lt;29&gt;] in any order but: not matched: &lt;29L&gt; |
 | `filter/Is.feature` | `g_V_valuesXageX_isXlte_30varX` | result: AssertionError Expected: iterable with items [&lt;27&gt;, &lt;29&gt;] in any order but: not matched: &lt;29L&gt; |
 | `map/Constant.feature` | `g_V_constantX123X` | result: AssertionError Expected: iterable with items [&lt;123&gt;, &lt;123&gt;, &lt;123&gt;, &lt;123&gt;, &lt;123&gt;, &lt;123&gt;] in any order but: not matched: &lt;123L&gt; |
-| `map/Count.feature` | `g_V_repeatXoutX_timesX5X_asXaX_outXwrittenByX_asXbX_selectXa_bX_count` | server error: 500 FalkorDB query failed: Valkey command failed: Query timed out |
+| `map/Count.feature` | `g_V_repeatXoutX_timesX5X_asXaX_outXwrittenByX_asXbX_selectXa_bX_count` | server error: 500 Traversal exceeded its timeout |
 | `map/Count.feature` | `g_V_repeatXoutX_timesX8X_count` | server error: 500 FalkorDB query failed: Valkey command failed: Query timed out |
-| `map/ElementMap.feature` | `g_V_elementMap` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;{name=marko, id=0, label=person, age=29}&gt;, &lt;{name=josh, id=2, label=person, age=32... |
-| `map/ElementMap.feature` | `g_V_elementMapXname_ageX` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;{name=marko, id=0, label=person, age=29}&gt;, &lt;{name=josh, id=2, label=person, age=32... |
+| `map/ElementMap.feature` | `g_V_elementMap` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;{name=marko, label=person, id=0, age=29}&gt;, &lt;{name=josh, label=person, id=2, age=32... |
+| `map/ElementMap.feature` | `g_V_elementMapXname_ageX` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;{name=marko, label=person, id=0, age=29}&gt;, &lt;{name=josh, label=person, id=2, age=32... |
 | `map/Max.feature` | `g_V_age_max` | result: AssertionError Expected: iterable with items [&lt;35&gt;] in any order but: not matched: &lt;35L&gt; |
 | `map/Max.feature` | `g_V_repeatXbothX_timesX5X_age_max` | result: AssertionError Expected: iterable with items [&lt;35&gt;] in any order but: not matched: &lt;35L&gt; |
 | `map/Min.feature` | `g_V_age_min` | result: AssertionError Expected: iterable with items [&lt;27&gt;] in any order but: not matched: &lt;27L&gt; |
@@ -630,9 +647,9 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `map/ValueMap.feature` | `g_V_valueMap` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;{name=[marko], age=[29]}&gt;, &lt;{name=[josh], age=[32]}&gt;, &lt;{name=[peter], age=[35]}&gt;, ... |
 | `map/ValueMap.feature` | `g_V_valueMapXname_ageX` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;{name=[marko], age=[29]}&gt;, &lt;{name=[josh], age=[32]}&gt;, &lt;{name=[peter], age=[35]}&gt;, ... |
 | `semantics/Orderability.feature` | `g_V_values_order` | result: AssertionError Expected: iterable containing [&lt;27&gt;, &lt;29&gt;, &lt;32&gt;, &lt;35&gt;, "java", "java", "josh", "lop", "marko", "peter", "ripple", "vadas"] but: item 0: was &lt;27L&gt; |
-| `sideEffect/Group.feature` | `g_V_group_byXageX` | result: AssertionError Expected: iterable with items [&lt;{32=[v[2]], 35=[v[3]], 27=[v[1]], 29=[v[0]]}&gt;] in any order but: not matched: &lt;{35=[v[3]], 27=[v[1]], 29=[v[0]], 32=[v[2]]}&gt; |
-| `sideEffect/Group.feature` | `g_V_group_byXnameX_byXageX` | result: AssertionError Expected: iterable with items [&lt;{josh=[32], ripple=[], lop=[], peter=[35], vadas=[27], marko=[29]}&gt;] in any order but: not matched: &lt;{ripple=[], josh=[32], marko=[29], peter=... |
-| `sideEffect/GroupCount.feature` | `g_V_groupCount_byXageX` | result: AssertionError Expected: iterable with items [&lt;{32=1, 27=1, 35=1, 29=1}&gt;] in any order but: not matched: &lt;{29=1, 27=1, 32=1, 35=1}&gt; |
+| `sideEffect/Group.feature` | `g_V_group_byXageX` | result: AssertionError Expected: iterable with items [&lt;{32=[v[2]], 35=[v[3]], 27=[v[1]], 29=[v[0]]}&gt;] in any order but: not matched: &lt;{27=[v[1]], 35=[v[3]], 29=[v[0]], 32=[v[2]]}&gt; |
+| `sideEffect/Group.feature` | `g_V_group_byXnameX_byXageX` | result: AssertionError Expected: iterable with items [&lt;{josh=[32], ripple=[], lop=[], peter=[35], vadas=[27], marko=[29]}&gt;] in any order but: not matched: &lt;{peter=[35], marko=[29], lop=[], josh=[32... |
+| `sideEffect/GroupCount.feature` | `g_V_groupCount_byXageX` | result: AssertionError Expected: iterable with items [&lt;{32=1, 27=1, 35=1, 29=1}&gt;] in any order but: not matched: &lt;{27=1, 29=1, 32=1, 35=1}&gt; |
 
 </details>
 
