@@ -60,6 +60,14 @@ with Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="sec
         unlabeled = [g.merge_v({"unlabeled": 1}).next() for _ in range(2)]
         assert unlabeled[0].id == unlabeled[1].id and unlabeled[0].label == "vertex"
         g.V(unlabeled[0].id).drop().iterate()
+        # Only Cypher creates a vertex without labels. It has none that could match or exclude it.
+        redis.execute_command("GRAPH.QUERY", "social", "CREATE ({bare: 1})")
+        for predicate, expected in [
+            (P.neq("A"), 1), (P.gt("B"), 0), (P.neq("A").and_(P.gt("B").or_(P.neq("C"))), 1),
+            (P.neq("A").and_(P.gt("B")), 0), (P.gt("B").or_(P.neq("A")), 1),
+        ]:
+            assert g.V().has("bare", 1).has_label(predicate).count().next() == expected, predicate
+        g.V().has("bare", 1).drop().iterate()
         try:
             g.merge_e({Direction.OUT: other.id, Direction.IN: other.id}).next()
         except GremlinServerError as error:

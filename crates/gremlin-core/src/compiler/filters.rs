@@ -40,8 +40,8 @@ impl Compiler {
         Ok(())
     }
 
-    /// A FalkorDB vertex can have several labels. A predicate matches when one label satisfies all of
-    /// it, and a negated predicate is its exact opposite, so `neq(x)` matches vertices without `x`.
+    /// A FalkorDB vertex can have several labels. One of them must satisfy all positive parts of a
+    /// predicate, and no label may satisfy a negated part. So `neq(x)` matches vertices without `x`.
     fn vertex_label_predicate(
         &mut self,
         variable: &str,
@@ -50,52 +50,69 @@ impl Compiler {
         args: &[Value],
         step: &str,
     ) -> Result<String, QueryError> {
-        if let Some((negated, positive)) = label_condition(text, name, args) {
-            let Value::Predicate { text, name, args } = &positive else {
-                unreachable!("label_condition() returns predicates");
-            };
-            let matches = self.predicate("label", *text, name, args, label_name, step)?;
-            let matches = format!("any(label IN labels({variable}) WHERE {matches})");
-            return Ok(if negated {
-                format!("NOT {matches}")
-            } else {
-                matches
-            });
+        let labels = format!("labels({variable})");
+        if let Some(condition) = label_condition(text, name, args) {
+            return self.label_group("label", &labels, condition, step);
         }
-        // Only and(), or(), and not() get here. The groups below have a condition of their own, so the
-        // recursion ends, provided that not() has one predicate.
+        let matches = self.mixed_label_predicate(&labels, false, name, args, step)?;
+        // With the extra null, a predicate can also hold for a vertex without labels.
+        Ok(format!("any(label IN {labels} + [null] WHERE {matches})"))
+    }
+
+    /// Whether any label satisfies a condition, or none does if it is negated.
+    fn label_group(
+        &mut self,
+        label: &str,
+        labels: &str,
+        (negated, positive): (bool, Value),
+        step: &str,
+    ) -> Result<String, QueryError> {
+        let Value::Predicate { text, name, args } = &positive else {
+            unreachable!("label_condition() returns predicates");
+        };
+        let matches = self.predicate(label, *text, name, args, label_name, step)?;
+        let not = if negated { "NOT " } else { "" };
+        Ok(format!("{not}any({label} IN {labels} WHERE {matches})"))
+    }
+
+    /// Compiles and(), or(), or not() of positive and negated predicates for one `label`. `negate`
+    /// asks for the opposite, which is pushed down to the parts.
+    fn mixed_label_predicate(
+        &mut self,
+        labels: &str,
+        negate: bool,
+        name: &str,
+        args: &[Value],
+        step: &str,
+    ) -> Result<String, QueryError> {
         if args.is_empty() || args.len() > MAX_ARGUMENTS || (name == "not" && args.len() > 1) {
             return Err(QueryError(format!(
                 "P.{name}() has an unsupported number of predicates"
             )));
         }
-        let mut positive = Vec::new();
-        let mut negated = Vec::new();
-        let mut mixed = Vec::new();
+        let negate_parts = negate != (name == "not");
+        let mut parts = Vec::with_capacity(args.len());
         for argument in args {
             let Value::Predicate { text, name, args } = argument else {
                 return Err(QueryError(format!("P.{name}() requires predicates")));
             };
-            match label_condition(*text, name, args) {
-                Some((false, _)) => positive.push(argument.clone()),
-                Some((true, _)) => negated.push(argument.clone()),
-                None => mixed.push((*text, name, args)),
-            }
+            parts.push(match label_condition(*text, name, args) {
+                Some((negated, positive)) if negated == negate_parts => {
+                    let Value::Predicate { text, name, args } = &positive else {
+                        unreachable!("label_condition() returns predicates");
+                    };
+                    self.predicate("label", *text, name, args, label_name, step)?
+                }
+                Some((_, positive)) => self.label_group("other", labels, (true, positive), step)?,
+                None => self.mixed_label_predicate(labels, negate_parts, name, args, step)?,
+            });
         }
-        let mut parts = Vec::new();
-        for group in [positive, negated] {
-            if !group.is_empty() {
-                parts.push(self.vertex_label_predicate(variable, false, name, &group, step)?);
-            }
-        }
-        for (text, name, args) in mixed {
-            parts.push(self.vertex_label_predicate(variable, text, name, args, step)?);
-        }
-        Ok(match name {
-            "not" => format!("NOT ({})", parts.join("")),
-            "and" => format!("({})", parts.join(" AND ")),
-            _ => format!("({})", parts.join(" OR ")),
-        })
+        let joint = if (name == "or") != negate {
+            " OR "
+        } else {
+            " AND "
+        };
+        Ok(format!("({})", parts.join(joint)))
     }
 
     pub(super) fn has(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
@@ -107,6 +124,12 @@ impl Compiler {
                 return Ok(());
             }
             [Value::Token(Token::Id), value] => {
+                // Unlike hasId(), this compares with a single id, so a list never matches.
+                if !matches!(value, Value::Predicate { .. }) && integer_id(value).is_none() {
+                    return Err(QueryError(
+                        "has(T.id) requires an integer id or a predicate".into(),
+                    ));
+                }
                 return self.id_filter(std::slice::from_ref(value), "has(T.id)");
             }
             [Value::Token(Token::Label), value] => {
