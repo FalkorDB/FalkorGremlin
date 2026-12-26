@@ -383,9 +383,18 @@ fn keeps_all(steps: &[Instruction], keeps: Keeps) -> bool {
     let element = |traversal: &Value| nested(traversal, inner);
     let result = |traversal: &Value| nested(traversal, Keeps::Result);
     let any = keeps == Keeps::Result;
+    // count() has a result even without input, so the steps before it do not matter.
+    let counted = steps
+        .iter()
+        .rposition(|step| {
+            step.operator == "count" && collections::without_global(&step.args).is_empty()
+        })
+        .filter(|_| any);
+    let steps = counted.map_or(steps, |index| &steps[index + 1..]);
     let mut remaining = steps.iter().peekable();
     while let Some(step) = remaining.next() {
-        let kept = match (step.operator.as_str(), step.args.as_slice()) {
+        let args = collections::without_global(&step.args);
+        let kept = match (step.operator.as_str(), args) {
             (operator, _) if LOOP_STEPS.contains(&operator) => Loop::new(step, &mut remaining)
                 .is_ok_and(|repeat| repeat.keeps(result, |steps| keeps_all(steps, inner))),
             ("identity" | "as" | "dedup" | "order" | "fold" | "unfold" | "simplePath", _) => true,
@@ -401,7 +410,6 @@ fn keeps_all(steps: &[Instruction], keeps: Keeps) -> bool {
             ("range", [low, high]) if keeps != Keeps::Everything => {
                 window_bound(low) == Some(0) && window_bound(high) != Some(0)
             }
-            ("count", []) if any => true,
             ("where" | "filter", [condition]) => result(condition),
             ("or", args) => args.iter().any(result),
             ("and", args) => args.iter().all(result),

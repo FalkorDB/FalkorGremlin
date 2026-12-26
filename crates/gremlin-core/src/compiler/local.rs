@@ -17,6 +17,21 @@ impl Compiler {
             }
         };
         self.count_steps(steps)?;
+        let steps = steps
+            .iter()
+            .map(|step| {
+                let args = match step.operator.as_str() {
+                    "count" | "order" | "limit" | "range" | "skip" | "tail" => {
+                        collections::without_global(&step.args)
+                    }
+                    _ => &step.args,
+                };
+                Instruction {
+                    operator: step.operator.clone(),
+                    args: args.to_vec(),
+                }
+            })
+            .collect::<Vec<_>>();
         self.close_clause();
         let base = self.bound.join(", ");
         let mut inner = self.on_same_path();
@@ -28,7 +43,7 @@ impl Compiler {
                 }
                 (steps, true)
             }
-            _ => (steps, false),
+            _ => (steps.as_slice(), false),
         };
         inner.local_steps(steps)?;
         inner.flush_window();
@@ -61,10 +76,11 @@ impl Compiler {
             return Ok(());
         }
 
-        // Conditions of filters are not needed any more.
-        let added = inner.bound[self.bound.len()..]
+        // Conditions of filters are not needed any more, and loops may have removed imported ones.
+        let added = inner
+            .bound
             .iter()
-            .filter(|name| !name.starts_with('w'))
+            .filter(|name| !name.starts_with('w') && !self.bound.contains(name))
             .cloned()
             .collect::<Vec<_>>();
         if added.is_empty() {
@@ -147,8 +163,8 @@ impl Compiler {
         self.dedup_dropped_keys = !self.order_keys.is_empty();
         self.flush_predicates();
         self.project_edges = false;
-        let start = self.imported;
-        self.bound.truncate(start);
+        let imported = &self.imported;
+        self.bound.retain(|name| imported.contains(name));
         if !self.bound.contains(&self.current) {
             self.bound.push(self.current.clone());
         }
@@ -157,11 +173,19 @@ impl Compiler {
         self.clauses
             .push_str(&format!("WITH DISTINCT {bound} WITH {bound} "));
         if self.edge.is_some() {
-            self.edge = Some(EdgeContext {
+            let edge = EdgeContext {
                 out_vertex: format!("startNode({})", self.current),
                 in_vertex: format!("endNode({})", self.current),
                 other: None,
-            });
+            };
+            // Labels of this edge must not use the vertices that are out of scope now.
+            let bindings = self.history.iter_mut().map(|(binding, _)| binding);
+            for binding in bindings.chain(self.labels.iter_mut().map(|(_, binding)| binding)) {
+                if binding.variable == self.current {
+                    binding.edge = Some(edge.clone());
+                }
+            }
+            self.edge = Some(edge);
         }
         let bound = &self.bound;
         self.labels

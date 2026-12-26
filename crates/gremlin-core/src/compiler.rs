@@ -216,8 +216,8 @@ struct Compiler {
     shifts: Vec<(usize, usize)>,
     /// The current element is not the last one of `history`, but of a loop that ended early.
     ended_early: bool,
-    /// How many of the bound variables come from outside of this subquery.
-    imported: usize,
+    /// The bound variables from outside of this subquery.
+    imported: Vec<String>,
     /// Inside a loop that can end early.
     can_end_early: bool,
     /// Inside a nested traversal, which does not know the path of its traverser.
@@ -277,7 +277,7 @@ impl Compiler {
             matched: None,
             shifts: Vec::new(),
             ended_early: false,
-            imported: 0,
+            imported: Vec::new(),
             can_end_early: false,
             nested: false,
             loops: 1,

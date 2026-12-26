@@ -123,7 +123,7 @@ impl Compiler {
             path_lost: self.path_lost,
             shifts: self.shifts.clone(),
             ended_early: self.ended_early,
-            imported: self.bound.len(),
+            imported: self.bound.clone(),
             can_end_early: self.can_end_early,
             nested_steps: self.nested_steps,
             nested: self.nested,

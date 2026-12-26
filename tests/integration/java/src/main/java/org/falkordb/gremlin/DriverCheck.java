@@ -697,10 +697,33 @@ public final class DriverCheck {
         same("local constant", g -> g.V().local(__.out().constant("x").limit(1)));
         same("local nothing", g -> g.V().hasLabel("Nobody").local(__.out().count()));
         sameSequence("local then order", g -> g.V().local(__.both().order().by("name").limit(2)).order().by("name").values("name"));
+        for (int n = 1; n <= 4; n++) {
+            final int filters = n;
+            same("local loop after filters " + n, g -> filtered(g, filters).local(__.repeat(__.out()).emit().times(2)).path());
+            same("local loop dedup after filters " + n, g -> filtered(g, filters).local(__.repeat(__.out()).emit().times(2).dedup()).values("name"));
+            same("local after filters " + n, g -> filtered(g, filters).local(__.out().where(__.out()).order().by("name").limit(1)).path());
+        }
+        same("local dedup edge label", g -> g.V().local(__.outE().dedup()).as("e").select("e"));
+        same("local dedup edge label before", g -> g.V().local(__.outE().as("e").dedup()).select("e"));
+        same("local dedup edge label outside", g -> g.V().outE().as("e").local(__.dedup()).select("e"));
+        same("local dedup edge labels", g -> g.V().as("a").local(__.bothE().dedup()).as("e").inV().as("b").select("a", "e", "b").by(T.id));
+        same("local global limit", g -> g.V().local(__.outE().order(Scope.global).by(T.label).by(T.id).limit(Scope.global, 1)));
+        same("local global range", g -> g.V().local(__.both().order().by("name").range(Scope.global, 1, 3)).values("name"));
+        same("local global skip", g -> g.V().local(__.both().order().by("name").skip(Scope.global, 1)).values("name"));
+        same("local global tail", g -> g.V().local(__.both().order().by("name").tail(Scope.global, 1)).values("name"));
+        same("local global count", g -> g.V().local(__.outE().count(Scope.global)));
         rejected("local tail without order", g -> g.V().local(__.out().tail(1)));
         rejected("local fold", g -> g.V().local(__.out().fold()));
         rejected("local aggregate", g -> g.V().local(__.aggregate("x")));
         rejected("local after order", g -> g.V().order().local(__.out().limit(1)));
+    }
+
+    private static GraphTraversal<Vertex, Vertex> filtered(GraphTraversalSource g, int filters) {
+        GraphTraversal<Vertex, Vertex> traversal = g.V();
+        for (int n = 0; n < filters; n++) {
+            traversal = traversal.where(__.both());
+        }
+        return traversal;
     }
 
     private static void checkReductions() {

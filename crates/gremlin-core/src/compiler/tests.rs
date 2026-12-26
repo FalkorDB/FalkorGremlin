@@ -833,6 +833,15 @@ fn detects_drops_of_every_element() {
     assert!(!from_all(vec![local(vec![range(0, 0)])]));
     assert!(!from_all(vec![local(vec![range(1, 2)])]));
     assert!(!from_all(vec![range(0, 1)]));
+    let scoped = vec![Value::Scope(Scope::Global), Value::Int(0), Value::Int(1)];
+    assert!(from_all(vec![local(vec![step("range", scoped)])]));
+    let count = || vec![step("out", vec![]), step("count", vec![])];
+    assert!(from_all(vec![step(
+        "where",
+        vec![nested(vec![local(count())])]
+    )]));
+    let positive = vec![local(count()), step("is", vec![Value::Int(1)])];
+    assert!(!from_all(vec![step("where", vec![nested(positive)])]));
     assert!(!from_all(vec![local(vec![step("out", vec![]), limit(1)])]));
     // Each modulator belongs to one repeat().
     assert!(!from_all(vec![same(), emit(), times(), repeat(), times()]));
@@ -2750,6 +2759,10 @@ fn compiles_local() {
     }
     for steps in [
         vec![bare("local")],
+        vec![local(vec![step(
+            "limit",
+            vec![Value::Scope(Scope::Local), Value::Int(1)],
+        )])],
         vec![step("local", vec![string("a")])],
         vec![step("local", vec![nested(vec![]), nested(vec![])])],
         vec![local(vec![bare("out"), bare("tail")])],
@@ -2776,5 +2789,33 @@ fn compiles_local() {
         vec![step("where", vec![nested(vec![limit()])])],
     ] {
         assert!(on_vertices(steps.clone()).is_err(), "{steps:?}");
+    }
+}
+
+#[test]
+fn local_after_conditions_with_loops() {
+    let nested = |steps| Value::Bytecode {
+        steps,
+        sources: vec![],
+    };
+    let filter = || step("where", vec![nested(vec![step("identity", vec![])])]);
+    let mut looped = vec![
+        step("repeat", vec![nested(vec![step("out", vec![])])]),
+        step("emit", vec![]),
+        step("times", vec![Value::Int(1)]),
+    ];
+    for dedup in [false, true] {
+        if dedup {
+            looped.push(step("dedup", vec![]));
+        }
+        for filters in 0..4 {
+            let mut steps = vec![step("V", vec![])];
+            steps.extend((0..filters).map(|_| filter()));
+            steps.push(step("local", vec![nested(looped.clone())]));
+            if !dedup {
+                steps.push(step("path", vec![]));
+            }
+            assert!(compile(&request(steps)).is_ok(), "{filters} {dedup}");
+        }
     }
 }
