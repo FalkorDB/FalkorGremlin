@@ -837,14 +837,17 @@ mod tests {
                 key: "node.key".into()
             })
         );
-        for options in [
+        for (index, options) in [
             &[certificate, key][..],
             &[ca, key],
             &[ca, certificate],
             &[ca, ("cluster-plaintext", "true")],
             &[("cluster-plaintext", "maybe")],
-        ] {
-            assert!(parse(options).is_err(), "{options:?}");
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            assert!(parse(options).is_err(), "combination {index}");
         }
         assert!(
             parse(&[ca]).unwrap().valkey().is_err(),

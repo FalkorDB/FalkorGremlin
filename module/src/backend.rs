@@ -581,6 +581,7 @@ fn redis_value_kind(value: &RedisValue) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::valkey::tests::any_password;
     use crate::valkey::Valkey;
     use std::sync::Arc;
     use tokio::net::TcpListener;
@@ -610,7 +611,7 @@ mod tests {
                 cluster_plaintext: false,
             };
             let mut connection =
-                BackendConnection::log_in(Arc::new(valkey), "user".into(), "password".into())
+                BackendConnection::log_in(Arc::new(valkey), "user".into(), any_password())
                     .await
                     .unwrap();
             let compiled = CompiledQuery {
