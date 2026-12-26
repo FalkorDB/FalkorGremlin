@@ -6,8 +6,8 @@ use base64::Engine;
 use futures_util::{SinkExt, StreamExt};
 use gremlin_core::{
     compile_with_result_limit, decode_request, encode_authenticate, encode_batches, encode_error,
-    encode_success, graph_name, is_graph_name, request_id, request_options, GraphValue, Request,
-    Value,
+    encode_success, graph_name, is_graph_name, request_id, request_options, CompiledQuery,
+    GraphValue, Request, Value,
 };
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
@@ -662,6 +662,7 @@ enum Reply {
         id: [u8; 16],
         values: Vec<GraphValue>,
         size: usize,
+        compiled: CompiledQuery,
     },
 }
 
@@ -706,6 +707,7 @@ async fn execute_request(
                 id: request.id,
                 values,
                 size,
+                compiled,
             },
             None => encode_success(request.id, &values).map_or_else(
                 |error| reject(500, &backend::result_error(&compiled, error)),
@@ -741,10 +743,22 @@ async fn send_reply(
     let send = async {
         match reply {
             Reply::Message(bytes) => socket.feed(Message::Binary(bytes.into())).await?,
-            Reply::Batches { id, values, size } => {
+            Reply::Batches {
+                id,
+                values,
+                size,
+                compiled,
+            } => {
                 for batch in encode_batches(id, &values, size) {
-                    let batch = batch.map_err(std::io::Error::other)?;
-                    socket.feed(Message::Binary(batch.into())).await?;
+                    let failed = batch.is_err();
+                    let message = batch.unwrap_or_else(|error| {
+                        encode_error(id, 500, &backend::result_error(&compiled, error))
+                    });
+                    socket.feed(Message::Binary(message.into())).await?;
+                    // An error ends the reply.
+                    if failed {
+                        break;
+                    }
                 }
             }
         }
