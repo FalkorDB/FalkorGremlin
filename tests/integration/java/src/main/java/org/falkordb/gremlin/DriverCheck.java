@@ -61,6 +61,7 @@ public final class DriverCheck {
             checkProperties();
             checkTail();
             checkRepeat();
+            checkEmitAndUntil();
             checkRequestOptions();
             checkProjections();
             checkOrderAndRange();
@@ -498,9 +499,69 @@ public final class DriverCheck {
         same("simplePath then cyclicPath", g -> g.V().out().simplePath().out().cyclicPath().path());
         same("cyclicPath then simplePath", g -> g.V().out().cyclicPath().out().simplePath());
         rejected("repeat without times", g -> g.V().repeat(__.out()));
-        rejected("repeat emit", g -> g.V().repeat(__.out()).emit().times(2));
         rejected("repeat too often", g -> g.V().repeat(__.out()).times(11));
         rejected("repeat zero times", g -> g.V().repeat(__.out()).times(0));
+    }
+
+    private static void checkEmitAndUntil() {
+        for (int n = 1; n <= 5; n++) {
+            final int times = n;
+            same("emit after " + n, g -> g.V().repeat(__.out()).emit().times(times).path());
+            same("emit after times " + n, g -> g.V().repeat(__.out()).times(times).emit().path().by("name"));
+            same("emit before " + n, g -> g.V().emit().repeat(__.out()).times(times).path());
+            same("times emit " + n, g -> g.V().times(times).repeat(__.out()).emit().path());
+            same("emit condition " + n, g -> g.V().repeat(__.both("KNOWS")).emit(__.has("name", "Alice")).times(Math.min(times, 4)).path());
+            same("emit condition before " + n, g -> g.V().emit(__.out("LIKES")).repeat(__.out()).times(times).path());
+            same("until " + n, g -> g.V().repeat(__.out()).until(__.or(__.has("name", "Carol"), __.loops().is(times))).path());
+            same("until infix " + n, g -> g.V().repeat(__.out()).until(__.loops().is(times).or().has("name", "Carol")).path());
+            same("until before " + n, g -> g.V().until(__.or(__.has("name", "Carol"), __.loops().is(times))).repeat(__.out()).path());
+            same("until loops " + n, g -> g.V().repeat(__.out()).until(__.loops().is(times)).path());
+            same("until before loops " + n, g -> g.V().until(__.loops().is(times)).repeat(__.out()).path());
+            same("until emit " + n, g -> g.V().repeat(__.out()).until(__.or(__.has("name", "Carol"), __.loops().is(times))).emit().path());
+            same("until before emit after " + n, g -> g.V().until(__.or(__.has("name", "Carol"), __.loops().is(times))).repeat(__.out()).emit().path());
+            same("until before emit condition after " + n, g -> g.V().until(__.or(__.has("name", "Carol"), __.loops().is(times))).repeat(__.out()).emit(__.has("name", "Bob")).path());
+            same("emit until before " + n, g -> g.V().emit().until(__.or(__.has("name", "Carol"), __.loops().is(times))).repeat(__.out()).path());
+            same("emit before until after " + n, g -> g.V().emit().repeat(__.out()).until(__.or(__.has("name", "Carol"), __.loops().is(times))).path());
+            same("emit simplePath " + n, g -> g.V().repeat(__.both().simplePath()).emit().times(times).path());
+            same("emit then simplePath " + n, g -> g.V().emit().repeat(__.out()).times(times).simplePath().path());
+            same("emit then cyclicPath " + n, g -> g.V().emit().repeat(__.out()).times(times).cyclicPath().path());
+        }
+        same("until ten loops", g -> g.V().repeat(__.out("LIKES")).until(__.or(__.has("name", "Bob"), __.loops().is(10))).path());
+        same("until simplePath", g -> g.V().has("name", "Alice").repeat(__.both().simplePath()).until(__.or(__.has("name", "Carol"), __.loops().is(5))).has("name", "Carol").path().by("name"));
+        same("until conditions", g -> g.V().repeat(__.out()).until(__.or(__.has("name", "Carol"), __.out("LIKES"), __.loops().is(3))).path());
+        same("emit edges", g -> g.V().repeat(__.outE().inV()).emit().times(3).path().by("name").by(T.label));
+        same("emit edges then out", g -> g.V().repeat(__.outE().inV()).emit().times(2).outE().inV().path().by("name").by(T.label));
+        same("emit edge traversers", g -> g.E().emit().repeat(__.inV().outE()).times(2).path());
+        same("emit edge traversers otherV", g -> g.V().outE().repeat(__.otherV().bothE()).emit().times(2).otherV().path());
+        same("times emit to edges", g -> g.V().times(1).repeat((org.apache.tinkerpop.gremlin.process.traversal.Traversal) __.outE()).emit());
+        same("emit condition once", g -> g.V().repeat(__.out()).emit(__.has("name", "Bob")).times(1).path());
+        same("until condition once", g -> g.V().repeat(__.out()).until(__.or(__.has("name", "Bob"), __.loops().is(1))).path());
+        same("emit back", g -> g.V().repeat(__.outE().outV()).emit().times(2).simplePath().path());
+        same("emit back cyclicPath", g -> g.V().emit().repeat(__.outE().outV()).times(2).cyclicPath().path());
+        same("emit missing key", g -> g.V().emit().repeat(__.out()).times(2).path().by("age"));
+        same("emit then out", g -> g.V().emit().repeat(__.out()).times(2).out().path());
+        same("emit in filter", g -> g.V().where(__.repeat(__.out("KNOWS")).emit(__.has("name", "Carol")).times(3)).values("name"));
+        same("emit after where", g -> g.V().where(__.out("LIKES")).emit().repeat(__.out().where(__.out())).times(3).path());
+        same("emit in by", g -> g.V().project("n").by(__.<Vertex>start().emit().repeat(__.out()).times(3).count()));
+        same("emit in union", g -> g.V().union(__.repeat(__.out()).emit().times(2), __.in()));
+        same("emit union", g -> g.V().repeat(__.union(__.out("KNOWS"), __.out("LIKES"))).emit().times(2));
+        same("emit nested", g -> g.V().repeat(__.repeat(__.out()).emit().times(2)).emit().times(2).path());
+        same("emit nested before", g -> g.V().emit().repeat(__.<Vertex>start().emit().repeat(__.out()).times(2)).times(2).path());
+        same("emit nested simplePath", g -> g.V().emit().repeat(__.<Vertex>start().emit().repeat(__.out().simplePath()).times(2)).times(2).simplePath().path());
+        same("emit nested cyclicPath", g -> g.V().emit().repeat(__.<Vertex>start().emit().repeat(__.out()).times(2)).times(2).cyclicPath().path());
+        same("emit twice", g -> g.V().repeat(__.out("KNOWS")).emit().times(2).repeat(__.out()).emit().times(2).path());
+        same("emit label", g -> g.V().as("a").emit().repeat(__.out()).times(2).as("b").select("a", "b").by("name"));
+        same("emit where label", g -> g.V().as("a").repeat(__.out()).emit().times(3).where(P.eq("a")));
+        same("emit dedup", g -> g.V().repeat(__.out()).emit().times(3).dedup());
+        same("emit count", g -> g.V().emit().repeat(__.both()).times(3).count());
+        same("emit group", g -> g.V().emit().repeat(__.out()).times(3).groupCount().by("name"));
+        same("emit nothing", g -> g.V().hasLabel("Nobody").emit().repeat(__.out()).times(2).path());
+        same("emit no results", g -> g.V().emit().repeat(__.out("NONE")).times(2).path());
+        same("emit identity", g -> g.V().emit().repeat(__.identity()).times(2));
+        sameSequence("emit order", g -> g.V().emit().repeat(__.out()).times(2).order().by("name").values("name"));
+        rejected("emit without limit", g -> g.V().repeat(__.out()).emit());
+        rejected("until without limit", g -> g.V().repeat(__.out()).until(__.has("name", "Carol")));
+        rejected("emit label inside", g -> g.V().repeat(__.out().as("a")).emit().times(2).select("a"));
     }
 
     private static void checkReductions() {

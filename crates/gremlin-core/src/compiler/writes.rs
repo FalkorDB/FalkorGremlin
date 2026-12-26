@@ -1,5 +1,6 @@
 //! Steps that change the graph.
 
+use super::loops::Loop;
 use super::*;
 
 impl Compiler {
@@ -356,22 +357,62 @@ pub(super) fn drops_all(steps: &[Instruction]) -> bool {
     last.operator == "drop"
         && matches!(source.operator.as_str(), "V" | "E")
         && source.args.is_empty()
-        && middle.iter().all(
-            |step| match (step.operator.as_str(), step.args.as_slice()) {
-                ("identity" | "as" | "dedup" | "order" | "fold" | "unfold", _) => true,
-                // Without keys, this removes every property of every element.
-                ("properties", []) => true,
-                // Ordering by a property key drops the elements that lack it.
-                ("by", args) => !matches!(args.first(), Some(Value::String(_))),
-                ("skip", [low] | [Value::Scope(_), low])
-                | (
-                    "range",
-                    [low, Value::Int(-1) | Value::Long(-1)]
-                    | [Value::Scope(_), low, Value::Int(-1) | Value::Long(-1)],
-                ) => window_bound(low) == Some(0),
-                _ => false,
-            },
-        )
+        && keeps_all(middle, Keeps::Everything)
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Keeps {
+    /// Every element, or all of its properties.
+    Everything,
+    /// Every element, in a nested traversal.
+    Element,
+    /// Any result for every element, in a condition.
+    Result,
+}
+
+/// Whether this holds for every element, whatever the graph contains.
+fn keeps_all(steps: &[Instruction], keeps: Keeps) -> bool {
+    let nested = |traversal: &Value, keeps| match traversal {
+        Value::Bytecode { steps, .. } => keeps_all(steps, keeps),
+        _ => false,
+    };
+    let inner = match keeps {
+        Keeps::Everything => Keeps::Element,
+        keeps => keeps,
+    };
+    let element = |traversal: &Value| nested(traversal, inner);
+    let result = |traversal: &Value| nested(traversal, Keeps::Result);
+    let any = keeps == Keeps::Result;
+    let mut remaining = steps.iter().peekable();
+    while let Some(step) = remaining.next() {
+        let kept = match (step.operator.as_str(), step.args.as_slice()) {
+            (operator, _) if LOOP_STEPS.contains(&operator) => Loop::new(step, &mut remaining)
+                .is_ok_and(|repeat| repeat.keeps(result, |steps| keeps_all(steps, inner))),
+            ("identity" | "as" | "dedup" | "order" | "fold" | "unfold" | "simplePath", _) => true,
+            ("id" | "label" | "constant" | "optional", _) if any => true,
+            ("union", args) => args.iter().any(element),
+            ("coalesce", args) if any => args.iter().any(result),
+            ("coalesce" | "optional", [first, ..]) => element(first),
+            ("where" | "filter", [condition]) => result(condition),
+            ("or", args) => args.iter().any(result),
+            ("and", args) => args.iter().all(result),
+            // Without keys, this removes every property of every element.
+            ("properties", []) => keeps == Keeps::Everything,
+            // Ordering by a property key drops the elements that lack it.
+            ("by", args) => !matches!(args.first(), Some(Value::String(_))),
+            ("skip", [low] | [Value::Scope(_), low])
+            | (
+                "range",
+                [low, Value::Int(-1) | Value::Long(-1)]
+                | [Value::Scope(_), low, Value::Int(-1) | Value::Long(-1)],
+            ) => window_bound(low) == Some(0),
+            _ => false,
+        };
+        if !kept {
+            return false;
+        }
+    }
+    true
 }
 
 /// `V(id)` or `E(id)` followed directly by `property()`. Bare `V()` and `E()` also take this path,

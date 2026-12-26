@@ -794,6 +794,91 @@ fn detects_drops_of_every_element() {
         step("limit", vec![Value::Int(1)]),
     ]));
     assert!(!drops_all(vec![step("V", vec![]), step("outE", vec![])]));
+    let repeat = || {
+        let steps = vec![step("out", vec![])];
+        let sources = vec![];
+        step("repeat", vec![Value::Bytecode { steps, sources }])
+    };
+    let (emit, times) = (
+        || step("emit", vec![]),
+        || step("times", vec![Value::Int(2)]),
+    );
+    let from_all = |steps| drops_all([vec![step("V", vec![])], steps].concat());
+    assert!(from_all(vec![emit(), repeat(), times()]));
+    assert!(from_all(vec![times(), emit(), repeat()]));
+    assert!(!from_all(vec![repeat(), emit(), times()]));
+    assert!(!from_all(vec![repeat(), times()]));
+    let nested = |steps| Value::Bytecode {
+        steps,
+        sources: vec![],
+    };
+    let identity = || nested(vec![step("identity", vec![])]);
+    let out = || nested(vec![step("out", vec![])]);
+    let same = || step("repeat", vec![identity()]);
+    for modulators in [vec![times()], vec![emit(), times()], vec![times(), emit()]] {
+        assert!(from_all([vec![same()], modulators].concat()));
+    }
+    let has = || nested(vec![step("has", vec![string("a")])]);
+    assert!(from_all(vec![same(), step("emit", vec![has()]), times()]));
+    let twice = nested(vec![same(), times()]);
+    assert!(from_all(vec![
+        step("repeat", vec![twice]),
+        step("times", vec![Value::Int(1)])
+    ]));
+    assert!(from_all(vec![step("union", vec![out(), identity()])]));
+    assert!(!from_all(vec![step("union", vec![out(), has()])]));
+    // Each modulator belongs to one repeat().
+    assert!(!from_all(vec![same(), emit(), times(), repeat(), times()]));
+    let limited = |condition| {
+        let limit = vec![step("loops", vec![]), step("is", vec![Value::Int(1)])];
+        step(
+            "until",
+            vec![nested(vec![step("or", vec![condition, nested(limit)])])],
+        )
+    };
+    let label = || nested(vec![step("label", vec![])]);
+    let properties = || nested(vec![step("properties", vec![])]);
+    let constant = || nested(vec![step("constant", vec![Value::Int(1)])]);
+    for condition in [identity(), label(), constant()] {
+        let emit = step("emit", vec![condition.clone()]);
+        assert!(from_all(vec![emit.clone(), repeat(), times()]));
+        assert!(!from_all(vec![repeat(), emit, times()]));
+        assert!(from_all(vec![limited(condition.clone()), repeat()]));
+        assert!(!from_all(vec![repeat(), limited(condition.clone())]));
+        assert!(from_all(vec![step("or", vec![has(), condition.clone()])]));
+        assert!(!from_all(vec![step("and", vec![has(), condition])]));
+    }
+    assert!(!from_all(vec![
+        step("emit", vec![has()]),
+        repeat(),
+        times()
+    ]));
+    assert!(!from_all(vec![limited(has()), repeat()]));
+    // An element can have no properties.
+    assert!(compile(&request(vec![
+        step("V", vec![]),
+        step("where", vec![properties()])
+    ]))
+    .is_err());
+    for operator in ["coalesce", "optional", "where", "filter"] {
+        assert!(from_all(vec![step(operator, vec![identity()])]));
+        assert!(!from_all(vec![step(operator, vec![has()])]));
+    }
+    assert!(!from_all(vec![
+        emit(),
+        repeat(),
+        times(),
+        repeat(),
+        times()
+    ]));
+    assert!(from_all(vec![
+        emit(),
+        repeat(),
+        times(),
+        emit(),
+        repeat(),
+        times()
+    ]));
     assert!(
         !compile(&request(vec![step("V", vec![])]))
             .unwrap()
@@ -2230,7 +2315,6 @@ fn compiles_repeat_and_path_filters() {
         vec![times(2)],
         vec![repeat(vec![out()]), times(0)],
         vec![repeat(vec![out()]), times(11)],
-        vec![repeat(vec![out()]), step("emit", vec![]), times(2)],
         vec![repeat(vec![repeat(vec![out()]), times(4)]), times(3)],
         vec![
             repeat(vec![where_(vec![repeat(vec![out()]), times(4)])]),
@@ -2259,6 +2343,168 @@ fn compiles_repeat_and_path_filters() {
         ])],
         vec![step("id", vec![]), cyclic()],
         vec![step("simplePath", vec![string("a")])],
+    ] {
+        assert!(on_vertices(steps.clone()).is_err(), "{steps:?}");
+    }
+}
+
+#[test]
+fn compiles_emit_and_until() {
+    let nested = |steps| Value::Bytecode {
+        steps,
+        sources: vec![],
+    };
+    let out = || step("out", vec![]);
+    let has = || step("has", vec![string("name"), string("x")]);
+    let times = |count| step("times", vec![Value::Int(count)]);
+    let repeat = |steps| step("repeat", vec![nested(steps)]);
+    let emit = || step("emit", vec![]);
+    let limit = |count| vec![step("loops", vec![]), step("is", vec![Value::Int(count)])];
+    let until = |steps| step("until", vec![nested(steps)]);
+    let or = |terms: Vec<Vec<Instruction>>| step("or", terms.into_iter().map(nested).collect());
+    let path = || step("path", vec![]);
+    let by = |key| step("by", vec![string(key)]);
+    let on_vertices =
+        |steps: Vec<Instruction>| compile(&request([vec![step("V", vec![])], steps].concat()));
+    let text = |steps| on_vertices(steps).unwrap().text;
+
+    // Only a limit is the same as times().
+    assert_eq!(
+        text(vec![repeat(vec![out()]), until(limit(3))]),
+        text(vec![repeat(vec![out()]), times(3)])
+    );
+    // Both forms of or() are the same.
+    let infix = [vec![has(), step("or", vec![])], limit(3)].concat();
+    assert_eq!(
+        text(vec![repeat(vec![out()]), until(infix)]),
+        text(vec![
+            repeat(vec![out()]),
+            until(vec![or(vec![vec![has()], limit(3)])])
+        ])
+    );
+    for steps in [
+        vec![times(1), repeat(vec![step("outE", vec![])]), emit()],
+        vec![
+            repeat(vec![out()]),
+            step("emit", vec![nested(vec![has()])]),
+            times(1),
+        ],
+    ] {
+        assert!(on_vertices(steps.clone()).is_ok(), "{steps:?}");
+    }
+    // Checking a condition does not count its steps twice.
+    let long = step("emit", vec![nested(vec![has(); 31])]);
+    assert!(on_vertices(vec![times(1), repeat(vec![out()]), long.clone()]).is_ok());
+    assert!(on_vertices(vec![long, repeat(vec![out()]), times(1)]).is_ok());
+    let unsupported = or(vec![vec![step("order", vec![])], limit(1)]);
+    let steps = vec![emit(), repeat(vec![out()]), until(vec![unsupported])];
+    assert!(on_vertices(steps).is_err());
+    // Every loop is compiled once, and starts from the results of the one before.
+    let query = text(vec![repeat(vec![out()]), emit(), times(4)]);
+    assert_eq!(query.matches("]->(").count(), 4);
+    assert_eq!(query.matches("collect(").count(), 4);
+    let query = text(vec![emit(), repeat(vec![out()]), times(4)]);
+    assert_eq!(query.matches("collect(").count(), 5);
+
+    for steps in [
+        vec![repeat(vec![out()]), emit(), times(2), path(), by("name")],
+        vec![
+            repeat(vec![step("outE", vec![]), step("inV", vec![])]),
+            emit(),
+            times(2),
+            out(),
+            path(),
+            by("a"),
+            by("b"),
+        ],
+        vec![
+            repeat(vec![out()]),
+            emit(),
+            times(2),
+            path(),
+            by("a"),
+            by("b"),
+        ],
+        vec![
+            repeat(vec![out()]),
+            times(2),
+            emit(),
+            repeat(vec![out()]),
+            times(2),
+        ],
+        vec![step(
+            "where",
+            vec![nested(vec![emit(), repeat(vec![out()]), times(2)])],
+        )],
+        vec![
+            repeat(vec![repeat(vec![out()]), emit(), times(2)]),
+            emit(),
+            times(2),
+            step("simplePath", vec![]),
+            path(),
+        ],
+    ] {
+        assert!(on_vertices(steps.clone()).is_ok(), "{steps:?}");
+    }
+    let label = || step("as", vec![string("a")]);
+    for steps in [
+        vec![repeat(vec![out()]), emit()],
+        vec![emit()],
+        vec![until(limit(2))],
+        vec![until(limit(2)), times(2), repeat(vec![out()])],
+        vec![repeat(vec![out()]), until(vec![has()])],
+        vec![repeat(vec![out()]), until(vec![has()]), times(2)],
+        vec![
+            repeat(vec![out()]),
+            until(vec![or(vec![vec![has()], vec![has()]])]),
+        ],
+        vec![
+            repeat(vec![out()]),
+            until(vec![or(vec![limit(2), limit(3)])]),
+        ],
+        vec![
+            repeat(vec![out()]),
+            until(vec![or(vec![limit(2), vec![or(vec![limit(3)])]])]),
+        ],
+        vec![repeat(vec![out()]), until(limit(0))],
+        vec![repeat(vec![out()]), until(limit(11))],
+        vec![repeat(vec![out()]), until(vec![])],
+        vec![repeat(vec![out()]), step("until", vec![])],
+        vec![repeat(vec![out()]), step("until", vec![string("a")])],
+        vec![
+            repeat(vec![out()]),
+            step("emit", vec![string("a")]),
+            times(2),
+        ],
+        vec![
+            repeat(vec![out()]),
+            step("emit", vec![nested(limit(1))]),
+            times(2),
+        ],
+        vec![emit(), repeat(vec![out()]), emit(), times(2)],
+        vec![
+            repeat(vec![out()]),
+            step("emit", vec![nested(limit(1))]),
+            times(1),
+        ],
+        vec![
+            repeat(vec![out()]),
+            until(vec![or(vec![vec![step("order", vec![])], limit(1)])]),
+        ],
+        vec![repeat(vec![out(), label()]), emit(), times(2)],
+        vec![repeat(vec![out()]), emit(), times(2), label(), path()],
+        vec![
+            repeat(vec![out()]),
+            emit(),
+            times(2),
+            out(),
+            path(),
+            by("a"),
+            by("b"),
+        ],
+        vec![emit(), repeat(vec![step("outE", vec![])]), times(1)],
+        vec![repeat(vec![step("id", vec![])]), emit(), times(1)],
+        vec![step("order", vec![]), repeat(vec![out()]), emit(), times(2)],
     ] {
         assert!(on_vertices(steps.clone()).is_err(), "{steps:?}");
     }

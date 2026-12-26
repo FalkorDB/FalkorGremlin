@@ -192,7 +192,7 @@ with Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="sec
         assert g.E().has("w", 1.5).count().next() == 3
         assert g.V().has_label("Missing").property("n", 1).to_list() == []
         g.V().has_label("DropTest").has("i", 7).property("i", 1).iterate()
-        for drop_all in (g.V().drop(), g.E().drop(), g.V().order().drop(), g.V().skip(0).drop()):
+        for drop_all in (g.V().drop(), g.E().drop(), g.V().order().drop(), g.V().skip(0).drop(), g.V().emit().repeat(__.out()).times(2).drop(), g.V().repeat(__.identity()).emit().times(1).drop(), g.V().emit(__.identity()).repeat(__.out()).times(1).drop()):
             try:
                 drop_all.iterate()
             except GremlinServerError as error:
@@ -276,16 +276,29 @@ with Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="sec
             "GRAPH.QUERY", "social",
             "UNWIND range(1, 60) AS i CREATE (:Dense {i: i}) WITH count(i) AS n MATCH (a:Dense), (b:Dense) WHERE a.i <> b.i CREATE (a)-[:DENSE]->(b)",
         )
-        start = time.monotonic()
-        try:
-            g.with_("evaluationTimeout", 1000).V().has_label("Dense").repeat(__.out()).times(8).count().next()
-        except GremlinServerError as error:
-            assert error.status_code == 500 and "tim" in str(error).lower(), error
-        else:
-            raise AssertionError("a runaway traversal must be stopped")
-        assert time.monotonic() - start < 4
+        dense = lambda: g.with_("evaluationTimeout", 1000).V().has_label("Dense")
+        for runaway in (
+            dense().repeat(__.out()).times(8).count(),
+            dense().repeat(__.out()).emit().times(8).count(),
+            dense().repeat(__.out()).until(__.or_(__.has("i", 0), __.loops().is_(8))).count(),
+        ):
+            start = time.monotonic()
+            try:
+                runaway.next()
+            except GremlinServerError as error:
+                assert error.status_code == 500 and "tim" in str(error).lower(), error
+            else:
+                raise AssertionError("a runaway traversal must be stopped")
+            assert time.monotonic() - start < 4
         assert g.V().has_label("Dense").repeat(__.out()).times(2).count().next() == 60 * 59 * 59
         g.V().has_label("Dense").drop().iterate()
+        # Deletes a tree, whose root is returned more than once by emit().
+        root = g.add_v("Tree").next()
+        leaf = g.add_v("Tree").next()
+        for source, target in ((root, leaf), (root, leaf), (leaf, leaf), (leaf, root)):
+            g.V(source.id).add_e("TREE").to(__.V(target.id)).iterate()
+        g.V(root.id).emit().repeat(__.out("TREE")).times(3).drop().iterate()
+        assert not g.V().has_label("Tree").has_next()
         # The implicit max-results cap must not lose rows either.
         redis.execute_command(
             "GRAPH.QUERY", "social",

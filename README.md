@@ -245,6 +245,8 @@ FalkorDB query. Read traversals always use `GRAPH.RO_QUERY`.
 | `union(traversals...)` | Results of every branch for each traverser |
 | `choose(condition, then)`, `choose(condition, then, else)` | The condition is a traversal; without `else`, other traversers pass through |
 | `repeat(traversal).times(n)`, `times(n).repeat(traversal)` | Runs the steps of the traversal `n` times, from 1 to 10. See [loops](#loops) |
+| `until(or(condition, loops().is(n)))` | Before or after `repeat()`, instead of `times()`: a traverser leaves the loop when the condition has a result, or after `n` loops |
+| `emit()`, `emit(condition)` | After `repeat()`, returns the traversers of every loop. Before it, also those that enter the loop |
 | `simplePath()`, `cyclicPath()` | Keeps traversers that visited no vertex or edge twice, or only those that did |
 | `coalesce(traversals...)` | For each traverser, the results of the first traversal that has any |
 | `optional(traversal)` | The results of the traversal, or the element itself if there are none |
@@ -336,7 +338,14 @@ that move on, as in `repeat(out().simplePath())`, or after `repeat()`.
   limit. The steps of every loop count toward the 64 nested steps.
 - The number of walks can grow quickly with every loop. `query-timeout-ms` stops queries that take
   too long.
-- `emit()`, `until()`, `loops()`, `times(0)`, and named loops are rejected with an error, as are
+- `until()` needs a limit, because a query cannot loop until a condition holds. The limit is
+  `loops().is(n)` as one part of `or()`, which can also be written as `condition.or().loops().is(n)`,
+  or alone. `loops()` is rejected anywhere else.
+- With `emit()` or `until()`, the results of every loop are collected in memory for each traverser.
+  `as()` inside `repeat()` is then rejected. `as()` directly after it works, but `path()` does not
+  after that. `path()` with several `by()` modulators works after more steps only if every loop adds
+  a multiple of that many elements.
+- `emit()` without `times()` or `until()`, `times(0)`, and named loops are rejected with an error, as are
   `dedup()`, `order()`, `limit()`, and writes inside `repeat()`.
 - `simplePath()` and `cyclicPath()` need a known path, like `path()`.
 

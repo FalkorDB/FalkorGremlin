@@ -487,6 +487,7 @@ impl Compiler {
         }
 
         let binding = Binding {
+            present: None,
             variable: self.current.clone(),
             kind: self.kind,
             edge: self.edge.clone(),
