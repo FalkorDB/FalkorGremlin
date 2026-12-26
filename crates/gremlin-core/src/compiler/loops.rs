@@ -84,12 +84,14 @@ impl Compiler {
         let predicates = self.predicates.clone();
         let bound = self.bound.clone();
         let (params, project_edges) = (self.params.len(), self.project_edges);
+        let nested_steps = self.nested_steps;
         self.condition(condition, "repeat()")?;
         self.clauses = clauses;
         self.predicates = predicates;
         self.bound = bound;
         self.params.truncate(params);
         self.project_edges = project_edges;
+        self.nested_steps = nested_steps;
         Ok(())
     }
 
@@ -177,8 +179,8 @@ impl Compiler {
 
             let columns = inner.bound[self.bound.len()..].join(", ");
             let last = depth == times;
-            if last && from == times {
-                // No other loop compiles these conditions, so check them here.
+            if last && times == 1 {
+                // No other loop may compile these conditions, so check them here.
                 for condition in until
                     .conditions
                     .iter()
