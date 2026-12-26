@@ -523,13 +523,15 @@ async fn authenticate_connection(
     let login_deadline = deadline.min(Instant::now() + Duration::from_secs(5));
     // A task of its own holds the permit, so that neither disconnecting nor an eviction shortens the
     // delay after a failed login.
+    let checks = connection.login_checks();
     let login = tokio::spawn(async move {
-        let result = timeout_at(
-            login_deadline,
-            backend::authenticate(port, &username, &password),
-        )
-        .await
-        .unwrap_or_else(|_| Err("Valkey authentication timed out".into()));
+        let check = async {
+            let _check = checks.acquire().await;
+            backend::authenticate(port, &username, &password).await
+        };
+        let result = timeout_at(login_deadline, check)
+            .await
+            .unwrap_or_else(|_| Err("Valkey authentication timed out".into()));
         if result.is_err() {
             sleep(FAILED_LOGIN_DELAY).await;
         }
