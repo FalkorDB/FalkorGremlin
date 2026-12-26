@@ -7,19 +7,14 @@ parameterized Cypher. It is read-only by default.
 
 ## Quick start
 
-No version is published yet. Until then, build the image yourself:
-
-```sh
-docker build -f packaging/Dockerfile -t falkorgremlin .
-```
-
-The image is FalkorDB 6.4.0 with the module added. Start it on Linux, add some data,
-and run an example from [Driver connection](#driver-connection):
+The image `ghcr.io/falkordb/falkorgremlin` is FalkorDB 6.4.0 with the module added, for
+x86-64 and arm64. Its tags are versions, such as `0.2.0`, and `latest`. Start it on Linux, add some data, and run an example from
+[Driver connection](#driver-connection):
 
 ```sh
 docker run -d --name falkorgremlin --network host -e BROWSER=0 \
   -e VALKEY_ARGS="--bind 127.0.0.1 --requirepass secret" \
-  -e GREMLIN_GRAPH=social falkorgremlin
+  -e GREMLIN_GRAPH=social ghcr.io/falkordb/falkorgremlin:latest
 until docker exec falkorgremlin redis-cli -a secret PING 2>/dev/null | grep -q PONG; do sleep 1; done
 docker exec falkorgremlin redis-cli -a secret GRAPH.QUERY social \
   "CREATE (:Person {name: 'Alice'})-[:KNOWS]->(:Person {name: 'Bob'})"
@@ -175,7 +170,7 @@ docker run -p 8182:8182 \
   -v /path/to/certificates:/tls:ro \
   -e VALKEY_ARGS="--requirepass <password>" -e GREMLIN_GRAPH=social \
   -e GREMLIN_ARGS="bind 0.0.0.0 tls-cert-file /tls/server.pem tls-key-file /tls/server.key" \
-  falkorgremlin
+  ghcr.io/falkordb/falkorgremlin:latest
 ```
 
 - The key must be readable by the user that runs the server (user ID 999 in this image).
@@ -619,11 +614,11 @@ The tag must be on `main`. To release a version:
    `CHANGELOG.md`.
 2. Merge that change once CI passes, then push the tag, for example `v0.2.0`. **This publishes
    the version.** A tag such as `v0.3.0-rc.1` makes a prerelease.
-3. After the first release only, make the container package public in its settings, and
-   update [Quick start](#quick-start) and [Remote connections](#remote-connections) to
-   use the published image.
 
-The packaged module needs glibc 2.34 or later.
+The [releases](https://github.com/FalkorDB/FalkorGremlin/releases) also have the module alone, which
+needs glibc 2.34 or later. To build the image yourself, run
+`docker build -f packaging/Dockerfile -t falkorgremlin .` and use `falkorgremlin` as the image in the
+examples.
 
 ## Security
 
