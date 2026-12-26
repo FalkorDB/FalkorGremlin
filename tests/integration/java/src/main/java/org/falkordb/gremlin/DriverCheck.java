@@ -712,6 +712,21 @@ public final class DriverCheck {
         same("local global skip", g -> g.V().local(__.both().order().by("name").skip(Scope.global, 1)).values("name"));
         same("local global tail", g -> g.V().local(__.both().order().by("name").tail(Scope.global, 1)).values("name"));
         same("local global count", g -> g.V().local(__.outE().count(Scope.global)));
+        for (Order direction : List.of(Order.asc, Order.desc)) {
+            same("local count after order " + direction, g -> g.V().local(__.both().order().by("age", direction).count()));
+            sameSequence("local order keeps ties " + direction, g -> g.V().has("name", "Alice")
+                .local(__.out().order().by("name", direction)).order().by(T.label).values("name"));
+            sameSequence("local order then limit " + direction, g -> g.V().has("name", "Alice")
+                .local(__.out().order().by("name", direction)).order().by(T.label).limit(1).values("name"));
+            sameSequence("local order then steps " + direction, g -> g.V().has("name", "Alice")
+                .local(__.outE().order().by(T.label, direction).by(T.id, direction)).inV().order().by(T.label).values("name"));
+            sameSequence("local order twice " + direction, g -> g.V().has("name", "Alice")
+                .local(__.out().order().by("name", direction)).local(__.out().order().by("name", direction)).order().by(T.label).values("name"));
+        }
+        same("local order then union", g -> g.V().local(__.out().order().by("name").limit(2)).union(__.out(), __.in()).order().by("name").values("name"));
+        same("local order then coalesce", g -> g.V().local(__.out().order().by("name").limit(2)).coalesce(__.out(), __.in()).order().by("name").values("name"));
+        same("local order then emit", g -> g.V().local(__.out().order().by("name").limit(2)).repeat(__.out()).emit().times(2).order().by("name").values("name"));
+        same("local order then match", g -> g.V().local(__.out().order().by("name").limit(2)).match(__.as("a").out().as("b")).select("b").order().by("name").values("name"));
         rejected("local tail without order", g -> g.V().local(__.out().tail(1)));
         rejected("local fold", g -> g.V().local(__.out().fold()));
         rejected("local aggregate", g -> g.V().local(__.aggregate("x")));

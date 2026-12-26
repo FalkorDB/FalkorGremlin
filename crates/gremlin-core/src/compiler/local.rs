@@ -46,6 +46,10 @@ impl Compiler {
             _ => (steps.as_slice(), false),
         };
         inner.local_steps(steps)?;
+        if count {
+            // The number of results does not depend on their order.
+            inner.sort = None;
+        }
         inner.flush_window();
         inner.flush_predicates();
         if inner.project_edges {
@@ -97,6 +101,16 @@ impl Compiler {
             ));
         }
         self.bound.extend(added);
+        // A later order() is stable: ties keep the order of the traversers, then the order in here.
+        if !inner.order_keys.is_empty() {
+            let input = format!("id({})", self.current);
+            for key in std::iter::once(input).chain(std::mem::take(&mut inner.order_keys)) {
+                if !self.order_keys.contains(&key) {
+                    self.order_keys.push(key);
+                }
+            }
+        }
+        self.dedup_dropped_keys |= inner.dedup_dropped_keys;
         self.current = std::mem::take(&mut inner.current);
         self.kind = inner.kind;
         self.edge = inner.edge.take();
