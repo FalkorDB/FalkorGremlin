@@ -9,8 +9,9 @@ Before you upgrade:
 - `allow-drop-all` is now needed for more traversals that can delete every element, such as
   `g.V().union(identity(), out()).drop()`, even if they would delete only some elements of
   your graph. The README has the rule.
-- The container image no longer serves the graph `g` by default. Set `GREMLIN_GRAPH` to limit
-  it to one graph. Modules loaded with the `graph` option work as before.
+- The container image is no longer limited to the graph `g` by default. Clients can use every graph
+  that their Valkey user can access. Set `GREMLIN_GRAPH=g` to keep the limit. Modules loaded with
+  the `graph` option work as before.
 
 Queries:
 
