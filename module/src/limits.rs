@@ -10,6 +10,8 @@ use tokio::sync::{oneshot, OwnedSemaphorePermit, Semaphore};
 const MIN_PENDING_CONNECTIONS: usize = 16;
 /// Logins that one address can check at the same time.
 const LOGINS_PER_ADDRESS: usize = 4;
+/// Logins that all addresses together can check at the same time.
+const MAX_LOGIN_CHECKS: usize = 16;
 /// How long a failed login keeps its place, and how late its reply is.
 pub const FAILED_LOGIN_DELAY: Duration = Duration::from_secs(1);
 
@@ -19,6 +21,8 @@ pub struct Limits {
     /// Connections that have not logged in, oldest first.
     pending: Mutex<PendingConnections>,
     logins: Mutex<HashMap<IpAddr, Arc<Semaphore>>>,
+    /// Password checks that run at the same time, for all addresses. They outlive evictions.
+    checks: Arc<Semaphore>,
 }
 
 #[derive(Default)]
@@ -47,6 +51,7 @@ impl Limits {
             max_pending: max_connections.max(MIN_PENDING_CONNECTIONS),
             pending: Mutex::default(),
             logins: Mutex::default(),
+            checks: Arc::new(Semaphore::new(MAX_LOGIN_CHECKS)),
         })
     }
 
@@ -99,6 +104,11 @@ impl PendingConnection {
             .acquire_owned()
             .await
             .expect("the semaphore is never closed")
+    }
+
+    /// Bounds the password checks. A check needs one permit, but not during the delay after a failure.
+    pub fn login_checks(&self) -> Arc<Semaphore> {
+        self.limits.checks.clone()
     }
 
     /// Exchanges this place for one of the `max-connections` places, if any is free. After that, the

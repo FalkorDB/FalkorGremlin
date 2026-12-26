@@ -1530,7 +1530,7 @@ fn compiles_label_predicates_tokens_and_both_vertices() {
                     ],
                 )],
             )],
-            "WHERE any(label IN labels(v0) + [null] WHERE (label > $p0 AND NOT any(other IN labels(v0) WHERE other = $p1) AND label < $p2)) WITH",
+            "WHERE coalesce(any(label IN labels(v0) + [null] WHERE (label > $p0 AND label < $p1 AND NOT any(other IN labels(v0) WHERE other = $p2))), false) WITH",
         ),
         (
             // The Java driver sends not(a and b) this way.
