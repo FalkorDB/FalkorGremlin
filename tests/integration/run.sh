@@ -95,6 +95,9 @@ FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
 FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
   "$TEMP_DIR/python/bin/python" "$ROOT/tests/integration/python/request_options_check.py"
 
+FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
+  "$TEMP_DIR/python/bin/python" "$ROOT/tests/integration/python/multi_graph_check.py" one
+
 mvn -q -f "$ROOT/tests/integration/java/pom.xml" compile dependency:build-classpath \
   -Dmdep.outputFile="$TEMP_DIR/java-classpath"
 FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
@@ -154,3 +157,14 @@ FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
 wait "$IDLE_CHECK"
 FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
   "$TEMP_DIR/python/bin/python" "$ROOT/tests/integration/python/login_limit_check.py"
+
+redis-cli -e -p "$VALKEY_PORT" -a secret --no-auth-warning MODULE UNLOAD falkorgremlin >/dev/null
+redis-cli -e -p "$VALKEY_PORT" -a secret --no-auth-warning MODULE LOAD \
+  /tmp/libfalkorgremlin_module.so port "$GREMLIN_PORT" valkey-port "$VALKEY_PORT" allow-writes true >/dev/null
+FALKORGREMLIN_TEST_VALKEY_PORT="$VALKEY_PORT" \
+FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
+  "$TEMP_DIR/python/bin/python" "$ROOT/tests/integration/python/multi_graph_check.py" any
+redis-cli -e -p "$VALKEY_PORT" -a secret --no-auth-warning GRAPH.QUERY g "CREATE (:Tmp)" >/dev/null
+FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
+java -cp "$ROOT/tests/integration/java/target/classes:$(cat "$TEMP_DIR/java-classpath")" \
+  org.falkordb.gremlin.MultiGraphCheck

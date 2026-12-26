@@ -5,7 +5,8 @@ use base64::Engine;
 use futures_util::{SinkExt, StreamExt};
 use gremlin_core::{
     compile_with_result_limit, decode_request, encode_authenticate, encode_batches, encode_error,
-    encode_success, request_id, request_options, CompiledQuery, GraphValue, Request, Value,
+    encode_success, graph_name, is_graph_name, request_id, request_options, CompiledQuery,
+    GraphValue, Request, Value,
 };
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
@@ -33,7 +34,8 @@ const MAX_IDLE_TIMEOUT_S: usize = 86_400;
 
 #[derive(Clone, Debug)]
 pub struct Config {
-    pub graph: String,
+    /// The only graph to serve. Without it, each request names its graph.
+    pub graph: Option<String>,
     pub bind: IpAddr,
     pub port: u16,
     pub tls: Option<TlsFiles>,
@@ -114,9 +116,10 @@ impl Config {
         for (key, value) in pairs {
             match key.to_ascii_lowercase().as_str() {
                 "graph" => {
-                    if value.is_empty() || value.chars().any(char::is_control) {
+                    if !is_graph_name(value) {
                         return Err(
-                            "graph must be non-empty and contain no control characters".into()
+                            "graph must be 1 to 1024 bytes and contain no control characters"
+                                .into(),
                         );
                     }
                     graph = Some(value.clone());
@@ -169,7 +172,7 @@ impl Config {
         }
 
         Ok(Self {
-            graph: graph.ok_or("the 'graph' module option is required")?,
+            graph,
             bind,
             port,
             tls,
@@ -181,6 +184,17 @@ impl Config {
             allow_writes,
             allow_drop_all,
         })
+    }
+}
+
+impl Config {
+    /// The graph for a request that names `requested`. `g` is what drivers send by default.
+    fn served_graph<'a>(&'a self, requested: &'a str) -> Result<&'a str, String> {
+        match self.graph.as_deref() {
+            None => Ok(requested),
+            Some(graph) if requested == "g" || requested == graph => Ok(graph),
+            Some(graph) => Err(format!("This server only serves the graph '{graph}'")),
+        }
     }
 }
 
@@ -564,6 +578,13 @@ async fn execute_request(
         (Ok(compiled), Ok(options)) => (compiled, options),
         (Err(error), _) | (_, Err(error)) => return reject(498, &error.to_string()),
     };
+    let graph = match graph_name(&request) {
+        Ok(name) => match config.served_graph(name) {
+            Ok(graph) => graph,
+            Err(error) => return reject(498, &error),
+        },
+        Err(error) => return reject(498, &error.to_string()),
+    };
     if compiled.is_write && !config.allow_writes {
         return reject(498, "Gremlin writes are disabled");
     }
@@ -579,7 +600,7 @@ async fn execute_request(
         .map_or(config.query_timeout_ms, |requested| {
             requested.min(config.query_timeout_ms)
         });
-    let query = backend::query(connection, &config.graph, &compiled, timeout_ms);
+    let query = backend::query(connection, graph, &compiled, timeout_ms);
     let result = timeout(Duration::from_millis(timeout_ms), query).await;
     match result {
         Ok(Ok(values)) => match options.batch_size {
@@ -718,6 +739,17 @@ mod tests {
     }
 
     #[test]
+    fn serves_the_configured_or_the_requested_graph() {
+        let any = Config::parse_pairs(&[]).unwrap();
+        assert_eq!(any.served_graph("g").unwrap(), "g");
+        assert_eq!(any.served_graph("social").unwrap(), "social");
+        let one = Config::parse_pairs(&pairs(&[("graph", "social")])).unwrap();
+        assert_eq!(one.served_graph("g").unwrap(), "social");
+        assert_eq!(one.served_graph("social").unwrap(), "social");
+        assert!(one.served_graph("fraud").unwrap_err().contains("'social'"));
+    }
+
+    #[test]
     fn idle_timeout_is_bounded() {
         let parse = |value: &str| {
             Config::parse_pairs(&[
@@ -749,8 +781,7 @@ mod tests {
     }
 
     #[test]
-    fn requires_a_graph_and_bounds_configuration() {
-        assert!(Config::parse_pairs(&[]).unwrap_err().contains("required"));
+    fn bounds_configuration() {
         let config = Config::parse_pairs(&pairs(&[
             ("graph", "social"),
             ("port", "8182"),

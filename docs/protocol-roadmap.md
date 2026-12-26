@@ -14,7 +14,7 @@ implementation starts.
 | Serializer | `application/vnd.graphbinary-v1.0` | Unsupported, including `-stringd` variants and all GraphSON versions. A text frame closes the connection |
 | Request form | `bytecode` op on the `traversal` processor | `eval` scripts, sessions, and other processors are rejected |
 | Authentication | SASL PLAIN with a Valkey ACL user | No other mechanism |
-| Request arguments | `gremlin`, `aliases` (`g` only), and the options `evaluationTimeout`, `batchSize`, `userAgent`, and `materializeProperties` (`tokens` only), also through `with()` on the traversal source | Other arguments and traversal strategies are rejected |
+| Request arguments | `gremlin`, `aliases` (only `g`, whose value names the graph), and the options `evaluationTimeout`, `batchSize`, `userAgent`, and `materializeProperties` (`tokens` only), also through `with()` on the traversal source | Other arguments and traversal strategies are rejected |
 | Responses | A `407` challenge before the first request on a connection is answered, then one message per request: status `200` with all results, or an error. With `batchSize`, partial `206` messages come before the final `200` | Results are never split unless the request asks for it |
 
 ## Decisions

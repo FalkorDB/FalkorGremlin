@@ -15,6 +15,6 @@ FROM falkordb/falkordb:6.4.0@sha256:581f33b16b77e4eaf07ad5c862c470d02bd53113b06a
 COPY LICENSE /usr/share/doc/falkorgremlin/LICENSE
 COPY --chmod=755 packaging/run-gremlin.sh /usr/local/bin/run-gremlin.sh
 COPY --from=module --chmod=755 /libfalkorgremlin_module.so /usr/local/lib/libfalkorgremlin_module.so
-ENV GREMLIN_GRAPH=g GREMLIN_ARGS=
+ENV GREMLIN_GRAPH= GREMLIN_ARGS=
 EXPOSE 8182
 ENTRYPOINT ["/usr/local/bin/run-gremlin.sh"]

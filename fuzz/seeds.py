@@ -83,7 +83,7 @@ def main(directory, dictionary):
         write(f"traversal-{index}", RequestMessage("traversal", "bytecode", arguments))
     write("login", RequestMessage("traversal", "authentication", {"sasl": "AGRlZmF1bHQAc2VjcmV0"}))
     options = traversal().with_remote(None).with_("evaluationTimeout", 5).with_("userAgent", "x").V()
-    arguments = {"gremlin": options.bytecode, "aliases": {"g": "g"}, "batchSize": 8}
+    arguments = {"gremlin": options.bytecode, "aliases": {"g": "social"}, "batchSize": 8}
     write("options", RequestMessage("traversal", "bytecode", arguments))
     write("eval", RequestMessage("", "eval", {"gremlin": "g.V()", "batchSize": 8}))
 

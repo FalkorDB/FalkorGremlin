@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Clients choose the graph with the name of the traversal source. The `graph` option is now
+  optional and limits the server to one graph.
 - Adds the `P.gt`, `gte`, `lt`, `lte`, `between`, `inside`, and `outside` predicates,
   the combinations `and`, `or`, and `P.not`, and `TextP.notStartingWith`,
   `notEndingWith`, and `notContaining`.
