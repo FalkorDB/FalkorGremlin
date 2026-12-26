@@ -2050,6 +2050,8 @@ fn compiles_properties() {
     let query = on("V", vec![properties(&[]), step("key", vec![])]).unwrap();
     assert_eq!(query.kind, ResultKind::Property);
 
+    assert!(on("V", vec![properties(&["a`b"])]).is_ok());
+
     let query = on("V", vec![properties(&["a", "b"]), drop()]).unwrap();
     assert!(query.is_write && query.kind == ResultKind::Empty);
     assert!(

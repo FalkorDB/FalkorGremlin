@@ -417,10 +417,10 @@ impl Compiler {
             .args
             .iter()
             .filter_map(|key| match key {
-                Value::String(key) => Some(cypher_identifier(key)),
+                Value::String(key) => Some(key.clone()),
                 _ => None,
             })
-            .collect::<Result<_, _>>()?;
+            .collect();
         self.result_kind = ResultKind::Properties {
             edge: self.kind == Element::Edge,
         };
