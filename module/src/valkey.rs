@@ -69,7 +69,7 @@ impl BackendConnection {
             slots: HashMap::new(),
         };
         let stream = connection.connect(&Node::Local).await?;
-        connection.keep(Node::Local, stream);
+        connection.open.push((Node::Local, stream));
         Ok(connection)
     }
 
@@ -80,51 +80,46 @@ impl BackendConnection {
         arguments: &[&[u8]],
     ) -> Result<RespReply, CommandError> {
         let slot = slot(key.as_bytes());
-        let mut node = self.slots.get(&slot).cloned().unwrap_or(Node::Local);
+        // Forgotten until the node has answered, so that after a query that fails or is canceled, the
+        // next one asks the local server.
+        let mut owner = self.slots.remove(&slot);
+        let mut node = owner.clone().unwrap_or(Node::Local);
         // What an earlier redirect said may be outdated. The local server knows better.
-        let mut remembered = node != Node::Local;
+        let mut remembered = owner.is_some();
         let mut asking = false;
         for _ in 0..=MAX_REDIRECTS {
             // The stream is put back only after a complete reply, so that a query that is canceled
             // or fails cannot leave a reply for the next one.
             let mut stream = match self.take_or_connect(&node).await {
                 Ok(stream) => stream,
-                Err(error) => {
-                    self.slots.remove(&slot);
-                    if !remembered {
-                        return Err(CommandError::NotSent(error));
-                    }
-                    (node, remembered) = (Node::Local, false);
+                Err(_) if remembered => {
+                    (node, owner, remembered) = (Node::Local, None, false);
                     continue;
                 }
+                Err(error) => return Err(CommandError::NotSent(error)),
             };
-            let reply = match exchange(&mut stream, asking, arguments).await {
-                Ok(reply) => reply,
-                Err(error) => {
-                    self.slots.remove(&slot);
-                    return Err(CommandError::NoReply(error));
-                }
-            };
-            self.keep(node.clone(), stream);
+            let reply = exchange(&mut stream, asking, arguments).await?;
+            self.open.push((node.clone(), stream));
             let redirect = match &reply {
                 RespReply::Rejected(error) => Redirect::parse(error, &node),
                 RespReply::Value(_) => None,
             };
             let Some(redirect) = redirect else {
+                if let Some(owner) = owner {
+                    self.slots.insert(slot, owner);
+                }
                 return Ok(reply);
             };
             asking = redirect.ask;
             if !asking {
-                self.slots.remove(&slot);
                 if remembered {
-                    (node, remembered) = (Node::Local, false);
+                    (node, owner, remembered) = (Node::Local, None, false);
                     continue;
                 }
-                self.slots.insert(slot, redirect.node.clone());
+                owner = Some(redirect.node.clone());
             }
             (node, remembered) = (redirect.node, false);
         }
-        self.slots.remove(&slot);
         Err(CommandError::NotSent(
             "The Valkey cluster redirected the query too often".into(),
         ))
@@ -136,17 +131,13 @@ impl BackendConnection {
     }
 
     async fn take_or_connect(&mut self, node: &Node) -> Result<Stream, String> {
-        match self.open.iter().position(|(open, _)| open == node) {
-            Some(index) => Ok(self.open.remove(index).1),
-            None => self.connect(node).await,
+        if let Some(index) = self.open.iter().position(|(open, _)| open == node) {
+            return Ok(self.open.remove(index).1);
         }
-    }
-
-    fn keep(&mut self, node: Node, stream: Stream) {
         if self.open.len() == MAX_OPEN_NODES {
             self.open.remove(0);
         }
-        self.open.push((node, stream));
+        self.connect(node).await
     }
 
     async fn connect(&self, node: &Node) -> Result<Stream, String> {
@@ -214,20 +205,27 @@ async fn exchange(
     stream: &mut Stream,
     asking: bool,
     arguments: &[&[u8]],
-) -> Result<RespReply, String> {
+) -> Result<RespReply, CommandError> {
     if asking {
+        let not_sent = |error: String| CommandError::NotSent(format!("ASKING failed: {error}"));
         write_command(stream.get_mut(), &[b"ASKING"])
             .await
-            .map_err(|error| error.to_string())?;
-        let reply = RespDecoder::new(stream, 4096).decode().await?;
+            .map_err(|error| not_sent(error.to_string()))?;
+        let reply = RespDecoder::new(stream, 4096)
+            .decode()
+            .await
+            .map_err(not_sent)?;
         if matches!(reply, RespReply::Rejected(_)) {
             return Ok(reply);
         }
     }
     write_command(stream.get_mut(), arguments)
         .await
-        .map_err(|error| error.to_string())?;
-    RespDecoder::new(stream, MAX_RESPONSE_BYTES).decode().await
+        .map_err(|error| CommandError::NoReply(error.to_string()))?;
+    RespDecoder::new(stream, MAX_RESPONSE_BYTES)
+        .decode()
+        .await
+        .map_err(CommandError::NoReply)
 }
 
 #[derive(Debug, PartialEq)]
@@ -444,5 +442,50 @@ mod tests {
                 "The Valkey cluster redirected the query too often".into()
             ))
         );
+    }
+
+    #[tokio::test]
+    async fn a_canceled_query_forgets_its_node() {
+        // A node that accepts connections but never answers, as one that has failed may do.
+        let silent = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let old = silent.local_addr().unwrap().port();
+        let (local, _task) = node(vec![vec![":1\r\n".into()]]).await;
+        let mut connection = log_in(local).await;
+        connection.slots.insert(9628, remote("127.0.0.1", old));
+        let command = connection.command("social", &[b"READ"]);
+        assert!(tokio::time::timeout(Duration::from_millis(50), command)
+            .await
+            .is_err());
+        assert_eq!(connection.command("social", &[b"READ"]).await, value(1));
+    }
+
+    #[tokio::test]
+    async fn a_failure_before_the_command_does_not_count_as_sent() {
+        for (replies, sent) in [(vec![], false), (vec!["+OK\r\n".to_owned()], true)] {
+            // The node disconnects after these replies.
+            let (importing, _importing_task) = node(vec![replies]).await;
+            let ask = format!("-ASK 9628 127.0.0.1:{importing}\r\n");
+            let (local, _local_task) = node(vec![vec![ask]]).await;
+            let error = log_in(local)
+                .await
+                .command("social", &[b"WRITE"])
+                .await
+                .unwrap_err();
+            assert_eq!(matches!(error, CommandError::NoReply(_)), sent, "{error:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn closes_the_oldest_connection_before_opening_another() {
+        let (local, _task) = node(vec![vec![]]).await;
+        let mut connection = log_in(local).await;
+        for _ in 0..MAX_OPEN_NODES + 1 {
+            let (port, _task) = node(vec![vec![]]).await;
+            let next = remote("127.0.0.1", port);
+            let stream = connection.take_or_connect(&next).await.unwrap();
+            assert!(connection.open.len() < MAX_OPEN_NODES);
+            connection.open.push((next, stream));
+        }
+        assert!(connection.open.iter().all(|(node, _)| *node != Node::Local));
     }
 }
