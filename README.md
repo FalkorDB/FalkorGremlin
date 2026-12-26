@@ -611,17 +611,15 @@ cargo +nightly fuzz run request fuzz/corpus/request fuzz/seeds -- \
 
 ## Releases
 
-A version tag builds and tests the module and image for x86-64 and arm64 Linux, but
-publishes nothing. Publishing is a separate manual step, which creates a GitHub release
-with checksums and `ghcr.io/falkordb/falkorgremlin`. To release a version:
+Pushing a version tag builds and tests the module and image for x86-64 and arm64 Linux, and
+then publishes them: a GitHub release with checksums, and `ghcr.io/falkordb/falkorgremlin`.
+The tag must be on `main`. To release a version:
 
 1. Set `version` in `Cargo.toml`, run `cargo check`, and date its section in
    `CHANGELOG.md`.
-2. Merge that change once CI passes, then push the tag, for example `v0.1.0`. A tag
-   such as `v0.2.0-rc.1` makes a prerelease.
-3. To publish, run the Release workflow on that tag with `publish` selected:
-   `gh workflow run release.yml --ref v0.1.0 -f publish=true`.
-4. After the first release only, make the container package public in its settings, and
+2. Merge that change once CI passes, then push the tag, for example `v0.2.0`. **This publishes
+   the version.** A tag such as `v0.3.0-rc.1` makes a prerelease.
+3. After the first release only, make the container package public in its settings, and
    update [Quick start](#quick-start) and [Remote connections](#remote-connections) to
    use the published image.
 
