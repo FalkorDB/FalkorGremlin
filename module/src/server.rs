@@ -612,26 +612,28 @@ async fn execute_request(
     }
 }
 
-async fn send_responses(
-    socket: &mut ClientSocket,
-    responses: Vec<Vec<u8>>,
-) -> Result<(), tokio_tungstenite::tungstenite::Error> {
-    for response in responses {
-        send_response(socket, response).await?;
-    }
-    Ok(())
-}
-
 async fn send_response(
     socket: &mut ClientSocket,
     bytes: Vec<u8>,
 ) -> Result<(), tokio_tungstenite::tungstenite::Error> {
-    timeout(
-        Duration::from_secs(5),
-        socket.send(Message::Binary(bytes.into())),
-    )
-    .await
-    .map_err(|error| std::io::Error::new(std::io::ErrorKind::TimedOut, error))?
+    send_responses(socket, vec![bytes]).await
+}
+
+/// Sends the messages of one reply. They share one deadline, so that a client cannot hold its place
+/// longer by asking for small batches.
+async fn send_responses(
+    socket: &mut ClientSocket,
+    responses: Vec<Vec<u8>>,
+) -> Result<(), tokio_tungstenite::tungstenite::Error> {
+    let send = async {
+        for response in responses {
+            socket.feed(Message::Binary(response.into())).await?;
+        }
+        socket.flush().await
+    };
+    timeout(Duration::from_secs(5), send)
+        .await
+        .map_err(|error| std::io::Error::new(std::io::ErrorKind::TimedOut, error))?
 }
 
 #[cfg(test)]
