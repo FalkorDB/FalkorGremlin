@@ -9,6 +9,7 @@ mod tests;
 mod traverse;
 mod writes;
 
+use crate::options::request_options;
 use crate::protocol::{Instruction, Merge, Order, Request, Value};
 use crate::{Direction, Token};
 use std::fmt;
@@ -613,23 +614,12 @@ pub fn compile_with_result_limit(
             "Only the sessionless traversal processor is supported".into(),
         ));
     }
-    let Some(Value::Bytecode { steps, sources }) = request.args.get("gremlin") else {
+    let Some(Value::Bytecode { steps, .. }) = request.args.get("gremlin") else {
         return Err(QueryError(
             "Request must contain Gremlin bytecode in 'gremlin'".into(),
         ));
     };
-    if !sources.is_empty() {
-        return Err(QueryError(
-            "Traversal source instructions and strategies are unsupported".into(),
-        ));
-    }
-    if request
-        .args
-        .keys()
-        .any(|key| !matches!(key.as_str(), "gremlin" | "aliases"))
-    {
-        return Err(QueryError("Unsupported request arguments".into()));
-    }
+    request_options(request)?;
     if let Some(aliases) = request.args.get("aliases") {
         let Value::Map(aliases) = aliases else {
             return Err(QueryError("Traversal aliases must be a map".into()));

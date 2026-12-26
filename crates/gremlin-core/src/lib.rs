@@ -1,12 +1,14 @@
 mod compiler;
+mod options;
 mod protocol;
 mod value;
 
 pub use compiler::{
     compile, compile_with_result_limit, CompiledQuery, QueryError, ResultKind, Scalar,
 };
+pub use options::{request_options, RequestOptions};
 pub use protocol::{
-    decode_request, encode_authenticate, encode_error, encode_success, request_id, Instruction,
-    Merge, Order, Request, Value,
+    decode_request, encode_authenticate, encode_batches, encode_error, encode_success, request_id,
+    Instruction, Merge, Order, Request, Value,
 };
 pub use value::{Direction, GraphValue, Token, Vertex};

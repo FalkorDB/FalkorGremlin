@@ -28,6 +28,7 @@ const TYPE_TEXT_P: u8 = 0x28;
 const TYPE_BYTECODE: u8 = 0x15;
 const TYPE_BOOLEAN: u8 = 0x27;
 const TYPE_TRAVERSER: u8 = 0x21;
+const TYPE_TRAVERSAL_STRATEGY: u8 = 0x29;
 const TYPE_NULL: u8 = 0xfe;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -50,6 +51,11 @@ pub enum Value {
         text: bool,
         name: String,
         args: Vec<Value>,
+    },
+    /// A traversal strategy class with its configuration, as `with()` on the source sends it.
+    Strategy {
+        class: String,
+        configuration: BTreeMap<String, Value>,
     },
     /// A map with at least one non-string key, such as a `mergeV()` argument.
     Entries(Vec<(Value, Value)>),
@@ -142,7 +148,28 @@ pub fn encode_error(id: [u8; 16], status: i32, message: &str) -> Vec<u8> {
 }
 
 pub fn encode_success(id: [u8; 16], values: &[GraphValue]) -> Result<Vec<u8>, String> {
-    let mut out = response_header(id, 200, None);
+    encode_results(id, 200, values)
+}
+
+/// Encodes results as messages of up to `batch_size` values. All but the last have status `206`.
+pub fn encode_batches(
+    id: [u8; 16],
+    values: &[GraphValue],
+    batch_size: usize,
+) -> Result<Vec<Vec<u8>>, String> {
+    if values.is_empty() {
+        return Ok(vec![encode_success(id, values)?]);
+    }
+    let batches = values.chunks(batch_size.max(1));
+    let last = batches.len() - 1;
+    batches
+        .enumerate()
+        .map(|(index, batch)| encode_results(id, if index == last { 200 } else { 206 }, batch))
+        .collect()
+}
+
+fn encode_results(id: [u8; 16], status: i32, values: &[GraphValue]) -> Result<Vec<u8>, String> {
+    let mut out = response_header(id, status, None);
     out.extend_from_slice(&[TYPE_LIST, 0]);
     write_length(values.len(), &mut out)?;
     for value in values {
@@ -487,6 +514,10 @@ impl<'a> Reader<'a> {
             }
             TYPE_MAP => self.map_value(),
             TYPE_BYTECODE => self.bytecode(),
+            TYPE_TRAVERSAL_STRATEGY => Ok(Value::Strategy {
+                class: self.string_contents()?,
+                configuration: self.map_contents()?,
+            }),
             TYPE_P | TYPE_TEXT_P => {
                 let name = self.string_contents()?;
                 let length = self.raw_length()?;
@@ -585,6 +616,31 @@ mod tests {
             bytes.extend_from_slice(args);
         }
         bytes
+    }
+
+    #[test]
+    fn splits_results_into_batches() {
+        let values = [
+            GraphValue::Long(1),
+            GraphValue::Long(2),
+            GraphValue::Long(3),
+        ];
+        let statuses = |count: usize, size| {
+            encode_batches([0; 16], &values[..count], size)
+                .unwrap()
+                .iter()
+                .map(|batch| i32::from_be_bytes(batch[18..22].try_into().unwrap()))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(statuses(0, 2), [200]);
+        assert_eq!(statuses(2, 2), [200]);
+        assert_eq!(statuses(3, 2), [206, 200]);
+        assert_eq!(statuses(3, 1), [206, 206, 200]);
+        assert_eq!(statuses(3, usize::MAX), [200]);
+        assert_eq!(
+            encode_batches([0; 16], &values, 3).unwrap(),
+            [encode_success([0; 16], &values).unwrap()]
+        );
     }
 
     #[test]

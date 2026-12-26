@@ -92,6 +92,9 @@ IDLE_CHECK=$!
 FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
   "$TEMP_DIR/python/bin/python" "$ROOT/tests/integration/python/driver_check.py"
 
+FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
+  "$TEMP_DIR/python/bin/python" "$ROOT/tests/integration/python/request_options_check.py"
+
 mvn -q -f "$ROOT/tests/integration/java/pom.xml" compile dependency:build-classpath \
   -Dmdep.outputFile="$TEMP_DIR/java-classpath"
 FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \

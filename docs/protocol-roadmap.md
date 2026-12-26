@@ -14,24 +14,23 @@ implementation starts.
 | Serializer | `application/vnd.graphbinary-v1.0` | Unsupported, including `-stringd` variants and all GraphSON versions. A text frame closes the connection |
 | Request form | `bytecode` op on the `traversal` processor | `eval` scripts, sessions, and other processors are rejected |
 | Authentication | SASL PLAIN with a Valkey ACL user | No other mechanism |
-| Request arguments | `gremlin` and `aliases` (`g` only) | `batchSize`, `evaluationTimeout`, `materializeProperties`, `userAgent`, and others are rejected |
-| Responses | A `407` challenge before the first request on a connection is answered, then one message per request: status `200` with all results, or an error | No partial (`206`) responses |
+| Request arguments | `gremlin`, `aliases` (`g` only), and the options `evaluationTimeout`, `batchSize`, `userAgent`, and `materializeProperties` (`tokens` only), also through `with()` on the traversal source | Other arguments and traversal strategies are rejected |
+| Responses | A `407` challenge before the first request on a connection is answered, then one message per request: status `200` with all results, or an error. With `batchSize`, partial `206` messages come before the final `200` | Results are never split unless the request asks for it |
 
 ## Decisions
 
 | Candidate | Decision | Order |
 | --- | --- | --- |
-| 3.8 request options | Accept | 1 |
-| 3.8 result batching | Accept | 2 |
+| 3.8 request options | Done | – |
+| 3.8 result batching | Done | – |
 | GraphSON 3 on the 3.8 endpoint | Defer until a user needs it | – |
 | GraphSON 1 and 2 | Decline | – |
 | Gremlin scripts (`eval`) on the 3.8 endpoint | Decline | – |
-| TinkerPop 4 | Separate project, once 4.0.0 is released | 3 |
+| TinkerPop 4 | Separate project, once 4.0.0 is released | 1 |
 
 ### 3.8 request options
 
-**Scope.** Drivers send per-request options that are rejected today, so a client
-that sets a timeout or a user agent fails.
+**Scope.** Drivers send per-request options, such as a timeout or a user agent.
 
 - `evaluationTimeout`: may lower `query-timeout-ms` for one request, never raise it.
 - `userAgent`: accepted and ignored.

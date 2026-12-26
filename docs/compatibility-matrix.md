@@ -29,7 +29,7 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 
 | Scenarios | pass | unsupported | mismatch | skipped | error |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2095 | 229 | 1831 | 21 | 14 | 0 |
+| 2095 | 230 | 1830 | 21 | 14 | 0 |
 
 ## By feature
 
@@ -178,7 +178,7 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `strategies/MatchAlgorithmStrategy.feature` | 3 | 0 | 3 | 0 | 0 | 0 |
 | `strategies/MatchPredicateStrategy.feature` | 2 | 0 | 2 | 0 | 0 | 0 |
 | `strategies/MessagePassingReductionStrategy.feature` | 2 | 0 | 2 | 0 | 0 | 0 |
-| `strategies/OptionsStrategy.feature` | 3 | 0 | 3 | 0 | 0 | 0 |
+| `strategies/OptionsStrategy.feature` | 3 | 1 | 2 | 0 | 0 | 0 |
 | `strategies/OrderLimitStrategy.feature` | 2 | 0 | 2 | 0 | 0 | 0 |
 | `strategies/PartitionStrategy.feature` | 24 | 0 | 24 | 0 | 0 | 0 |
 | `strategies/PathProcessorStrategy.feature` | 2 | 0 | 2 | 0 | 0 | 0 |
@@ -200,20 +200,21 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | Scenarios | Reason |
 | ---: | --- |
 | 272 | rejected: 498 Only V() and E() traversals are supported |
-| 155 | rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY) |
 | 133 | rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE) |
 | 126 | rejected: 498 Unsupported GraphBinary type 0x30 (GTYPE) |
+| 106 | rejected: 498 Traversal strategies other than with() options are unsupported |
 | 78 | rejected: 498 Unsupported traversal step 'repeat' |
 | 60 | rejected: 498 Unsupported traversal step 'fold' |
+| 53 | rejected: 498 Unsupported GraphBinary type 0x0b (SET) |
 | 48 | rejected: 498 Unsupported GraphBinary type 0x19 (OPERATOR) |
-| 42 | rejected: 498 Unsupported GraphBinary type 0x06 (CLASS) |
+| 43 | rejected: 498 Unsupported GraphBinary type 0x06 (CLASS) |
 | 42 | rejected: 498 Unsupported traversal step 'group' |
 | 38 | rejected: 498 Unsupported traversal step 'local' |
 | 37 | rejected: 498 Unsupported traversal step 'properties' |
 | 34 | rejected: 498 Unsupported traversal step 'match' |
 | 31 | rejected: 498 Unsupported GraphBinary type 0x1c (POP) |
-| 27 | rejected: 498 Traversal source instructions and strategies are unsupported |
 | 26 | rejected: 498 Unsupported GraphBinary type 0x17 (COLUMN) |
+| 25 | rejected: 498 Unsupported traversal source instruction 'withSideEffect' |
 | 24 | dataset: crew graph: meta-properties are not representable in FalkorDB |
 | 24 | rejected: 498 mergeV() and mergeE() must start the traversal |
 | 23 | rejected: 498 Unsupported GraphBinary type 0x1b (PICK) |
@@ -234,16 +235,15 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | 8 | rejected: 498 Unsupported traversal step 'pageRank' |
 | 8 | rejected: 498 Unsupported traversal step 'project' |
 | 7 | dataset: initializer graph: property value type UUID is not representable in FalkorDB |
-| 7 | rejected: 498 Unsupported GraphBinary type 0x0b (SET) |
 | 7 | rejected: 498 Unsupported GraphBinary type 0x26 (SHORT) |
 | 7 | rejected: 498 Unsupported traversal step 'format' |
 | 7 | rejected: 498 Unsupported traversal step 'math' |
 | 7 | rejected: 498 Unsupported traversal step 'substring' |
 
-## Passing scenarios (229)
+## Passing scenarios (230)
 
 <details>
-<summary>Show 229 scenarios</summary>
+<summary>Show 230 scenarios</summary>
 
 | Feature | Scenario | Reason |
 | --- | --- | --- |
@@ -475,6 +475,7 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `sideEffect/GroupCount.feature` | `g_V_outXcreatedX_groupCountXxX_byXnameX_byXageX` | client-side: the expected error is raised before any request reaches FalkorGremlin |
 | `sideEffect/GroupCount.feature` | `g_V_outXcreatedX_groupCount_byXnameX_byXageX` | client-side: the expected error is raised before any request reaches FalkorGremlin |
 | `sideEffect/Sack.feature` | `g_V_sackXassignX_byXageX_byXnameX_sack` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `strategies/OptionsStrategy.feature` | `g_withStrategiesXOptionsStrategyX_V` |  |
 | `strategies/VertexProgramRestrictionStrategy.feature` | `g_withStrategiesXVertexProgramRestrictionStrategy_VertexProgramStrategyX_V` | client-side: the expected error is raised before any request reaches FalkorGremlin |
 
 </details>

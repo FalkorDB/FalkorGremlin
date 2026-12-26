@@ -295,7 +295,7 @@ filter/Any.feature	g_injectXnull_nullX_anyXeqXnullXX	unsupported	rejected: 498 O
 filter/Coin.feature	g_V_coinX0X	unsupported	rejected: 498 Unsupported traversal step 'coin'
 filter/Coin.feature	g_V_coinX1X	unsupported	rejected: 498 Unsupported traversal step 'coin'
 filter/Coin.feature	g_V_coinX1_0X	unsupported	rejected: 498 Unsupported traversal step 'coin'
-filter/Coin.feature	g_withStrategiesXSeedStrategyX_V_order_byXnameX_coinX50X	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+filter/Coin.feature	g_withStrategiesXSeedStrategyX_V_order_byXnameX_coinX50X	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
 filter/CyclicPath.feature	g_VX1X_asXaX_outXcreatedX_asXbX_inXcreatedX_asXcX_cyclicPath_fromXaX_toXbX_path	unsupported	rejected: 498 Unsupported traversal step 'cyclicPath'
 filter/CyclicPath.feature	g_VX1X_both_both_cyclicPath_byXageX	unsupported	rejected: 498 Unsupported traversal step 'cyclicPath'
 filter/CyclicPath.feature	g_VX1X_outXcreatedX_inXcreatedX_cyclicPath	unsupported	rejected: 498 Unsupported traversal step 'cyclicPath'
@@ -328,7 +328,7 @@ filter/Dedup.feature	g_V_out_in_valuesXnameX_fold_dedupXlocalX_unfold	unsupporte
 filter/Dedup.feature	g_V_properties_dedup_byXvalueX_count	unsupported	rejected: 498 Unsupported token 'T.value'
 filter/Dedup.feature	g_V_properties_dedup_count	unsupported	rejected: 498 Unsupported traversal step 'properties'
 filter/Dedup.feature	g_V_repeatXdedupX_timesX2X_count	unsupported	rejected: 498 Unsupported traversal step 'repeat'
-filter/Dedup.feature	g_withStrategiesXProductiveByStrategyX_V_order_byXname_descX_barrier_dedup_age_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+filter/Dedup.feature	g_withStrategiesXProductiveByStrategyX_V_order_byXname_descX_barrier_dedup_age_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
 filter/Discard.feature	g_VX1X_outXcreatedX_discard	pass	
 filter/Discard.feature	g_V_count_discard	pass	
 filter/Discard.feature	g_V_discard	pass	
@@ -544,8 +544,8 @@ filter/Sample.feature	g_V_repeatXsampleX2XX_timesX2X	unsupported	rejected: 498 U
 filter/Sample.feature	g_V_sampleX1X_byXageX_byXT_idX	pass	client-side: the expected error is raised before any request reaches FalkorGremlin
 filter/Sample.feature	g_V_sampleX2X_sampleX2X	unsupported	rejected: 498 Unsupported traversal step 'sample'
 filter/Sample.feature	g_withStrategiesXSeedStrategyX_V_group_byXlabelX_byXbothE_weight_order_fold_sampleXlocal_5XXunfold	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
-filter/Sample.feature	g_withStrategiesXSeedStrategyX_V_group_byXlabelX_byXbothE_weight_order_sampleX2X_foldXunfold	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-filter/Sample.feature	g_withStrategiesXSeedStrategyX_V_order_byXlabel_descX_sampleX1X_byXageX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+filter/Sample.feature	g_withStrategiesXSeedStrategyX_V_group_byXlabelX_byXbothE_weight_order_sampleX2X_foldXunfold	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+filter/Sample.feature	g_withStrategiesXSeedStrategyX_V_order_byXlabel_descX_sampleX1X_byXageX	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
 filter/SimplePath.feature	g_VX1X_outXcreatedX_inXcreatedX_simplePath	unsupported	rejected: 498 Unsupported traversal step 'simplePath'
 filter/SimplePath.feature	g_V_asXaX_out_asXbX_out_asXcX_simplePath_byXlabelX_fromXbX_toXcX_path_byXnameX	unsupported	rejected: 498 Unsupported traversal step 'simplePath'
 filter/SimplePath.feature	g_V_both_asXaX_both_asXbX_simplePath_path_byXageX__fromXaX_toXbX	unsupported	rejected: 498 Unsupported traversal step 'simplePath'
@@ -632,9 +632,9 @@ filter/Where.feature	g_V_whereXlabel_isXpersonXX	pass
 filter/Where.feature	g_V_whereXlabel_isXsoftwareXX	pass	
 filter/Where.feature	g_V_whereXnotXoutXcreatedXXX_name	pass	
 filter/Where.feature	g_V_whereXoutXcreatedX_and_outXknowsX_or_inXknowsXX_valuesXnameX	unsupported	rejected: 498 and() requires at least one traversal; the infix form is not supported
-filter/Where.feature	g_withSideEffectXa_g_VX2XX_VX1X_out_whereXneqXaXX	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
-filter/Where.feature	g_withSideEffectXa_josh_peterX_VX1X_outXcreatedX_inXcreatedX_name_whereXwithinXaXX	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
-filter/Where.feature	g_withStrategiesXProductiveByStrategyX_VX3X_asXaX_in_out_asXbX_whereXa_eqXbXX_byXageX_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+filter/Where.feature	g_withSideEffectXa_g_VX2XX_VX1X_out_whereXneqXaXX	unsupported	rejected: 498 Unsupported traversal source instruction 'withSideEffect'
+filter/Where.feature	g_withSideEffectXa_josh_peterX_VX1X_outXcreatedX_inXcreatedX_name_whereXwithinXaXX	unsupported	rejected: 498 Unsupported traversal source instruction 'withSideEffect'
+filter/Where.feature	g_withStrategiesXProductiveByStrategyX_VX3X_asXaX_in_out_asXbX_whereXa_eqXbXX_byXageX_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
 filter/Where.feature	get_g_V_whereXage_isXgt_30XX	pass	
 map/AddEdge.feature	g_VX1X_asXaX_outXcreatedX_addEXcreatedByX_toXaX	unsupported	rejected: 498 Only property() steps may follow a mutation
 map/AddEdge.feature	g_VX1X_asXaX_outXcreatedX_addEXcreatedByX_toXaX_propertyXweight_2X	unsupported	rejected: 498 Only property() steps may follow a mutation
@@ -655,7 +655,7 @@ map/AddEdge.feature	g_addEXknowsvarXpropertyXweight_nullXfromXV_hasXname_markoXX
 map/AddEdge.feature	g_addV_asXfirstX_repeatXaddEXnextX_toXaddVX_inVX_timesX5X_addEXnextX_toXselectXfirstXX	unsupported	rejected: 498 addV() requires one label
 map/AddEdge.feature	g_injectX1_1X_addEXknowsX_fromXV_hasXname_markoXX_toXV_hasXname_vadasXX	unsupported	rejected: 498 Unsupported mutation traversal
 map/AddEdge.feature	g_unionXaddEXknowsvarXpropertyXweight_nullXfromXV_hasXname_markoXX_toXV_hasXname_vadasXXX	unsupported	rejected: 498 Only V() and E() traversals are supported
-map/AddEdge.feature	g_withSideEffectXb_bX_VXaX_addEXknowsX_toXbX_propertyXweight_0_5X	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
+map/AddEdge.feature	g_withSideEffectXb_bX_VXaX_addEXknowsX_toXbX_propertyXweight_0_5X	unsupported	rejected: 498 Unsupported traversal source instruction 'withSideEffect'
 map/AddVertex.feature	g_VX1X_addVXanimalX_propertyXage_selectXaX_byXageXX_propertyXname_puppyX	unsupported	rejected: 498 Only property() steps may follow a mutation
 map/AddVertex.feature	g_V_addVXanimalX_propertyXage_0X	unsupported	rejected: 498 V() in a write traversal requires exactly one non-negative integer graph ID
 map/AddVertex.feature	g_V_addVXanimalX_propertyXname_valuesXnameXX_propertyXname_an_animalX_propertyXvaluesXnameX_labelX	unsupported	rejected: 498 V() in a write traversal requires exactly one non-negative integer graph ID
@@ -693,9 +693,9 @@ map/AddVertex.feature	g_addV_propertyXsingle_mapX	unsupported	rejected: 498 addV
 map/AddVertex.feature	g_injectX1_1X_addVXanimalX	unsupported	rejected: 498 Unsupported mutation traversal
 map/AddVertex.feature	g_injectX1_1X_addVXanimalX_propertyXT_id_1X	unsupported	rejected: 498 Unsupported mutation traversal
 map/AddVertex.feature	g_injectXperson_person_person_person_softwareX_localXaddVXanimalX_propertyXsource_identityX_limitX1XX	unsupported	rejected: 498 Only V() and E() traversals are supported
-map/AddVertex.feature	g_withSideEffectXa_markoX_addV_propertyXname_selectXaXX_name	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
-map/AddVertex.feature	g_withSideEffectXa_nameX_addV_propertyXselectXaX_markoX_name	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
-map/AddVertex.feature	g_withSideEffectXa_testX_V_hasLabelXsoftwareX_propertyXtemp_selectXaXX_valueMapXname_tempX	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
+map/AddVertex.feature	g_withSideEffectXa_markoX_addV_propertyXname_selectXaXX_name	unsupported	rejected: 498 Unsupported traversal source instruction 'withSideEffect'
+map/AddVertex.feature	g_withSideEffectXa_nameX_addV_propertyXselectXaX_markoX_name	unsupported	rejected: 498 Unsupported traversal source instruction 'withSideEffect'
+map/AddVertex.feature	g_withSideEffectXa_testX_V_hasLabelXsoftwareX_propertyXtemp_selectXaXX_valueMapXname_tempX	unsupported	rejected: 498 Unsupported traversal source instruction 'withSideEffect'
 map/AddVertex.feature	get_g_addVXpersonX_propertyXsingle_name_stephenX_propertyXsingle_name_stephenm_since_2010X	unsupported	rejected: 498 property() requires a key and a scalar value
 map/AsBool.feature	g_VXX_localX_outE_countX_asBool	unsupported	rejected: 498 Unsupported traversal step 'local'
 map/AsBool.feature	g_V_sackXassignX_byX_hasLabelXpersonX_count_asBoolX_sackXandX_byX_outE_count_asBoolX_sack_path	unsupported	rejected: 498 Unsupported GraphBinary type 0x19 (OPERATOR)
@@ -1004,8 +1004,8 @@ map/Map.feature	g_VX1X_outE_label_mapXlengthX	unsupported	rejected: 498 Unsuppor
 map/Map.feature	g_VX1X_out_mapXvaluesXnameXX_mapXlengthX	unsupported	rejected: 498 Unsupported traversal step 'map'
 map/Map.feature	g_V_mapXconstantXnullXX	unsupported	rejected: 498 Unsupported traversal step 'map'
 map/Map.feature	g_V_mapXselectXaXX	unsupported	rejected: 498 Unsupported traversal step 'map'
-map/Map.feature	g_withPath_V_asXaX_out_mapXselectXaX_valuesXnameXX	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
-map/Map.feature	g_withPath_V_asXaX_out_out_asXbX_mapXselectXaX_valuesXnameX_concatXselectXbX_valuesXnameXXX	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
+map/Map.feature	g_withPath_V_asXaX_out_mapXselectXaX_valuesXnameXX	unsupported	rejected: 498 Unsupported traversal source instruction 'withPath'
+map/Map.feature	g_withPath_V_asXaX_out_out_asXbX_mapXselectXaX_valuesXnameX_concatXselectXbX_valuesXnameXXX	unsupported	rejected: 498 Unsupported traversal source instruction 'withPath'
 map/Match.feature	g_V_asXaX_out_asXbX_matchXa_out_count_c__b_in_count_cX	unsupported	rejected: 498 Unsupported traversal step 'match'
 map/Match.feature	g_V_asXaX_out_asXbX_matchXa_out_count_c__orXa_knows_b__b_in_count_c__and__c_isXgtX2XXXX	unsupported	rejected: 498 Unsupported traversal step 'match'
 map/Match.feature	g_V_hasLabelXsongsX_matchXa_name_b__a_performances_cX_selectXb_cX_count	unsupported	rejected: 498 Unsupported traversal step 'match'
@@ -1050,7 +1050,7 @@ map/Math.feature	g_V_outE_mathX0_minus_itX_byXweightX	unsupported	rejected: 498 
 map/Math.feature	g_V_projectXa_b_cX_byXbothE_weight_sumX_byXbothE_countX_byXnameX_order_byXmathXa_div_bX_descX_selectXcX	unsupported	rejected: 498 Unsupported traversal step 'project'
 map/Math.feature	g_V_valueMap_mathXit_plus_itXbyXselectXageX_unfoldXX	unsupported	rejected: 498 Unsupported traversal step 'math'
 map/Math.feature	g_withSackX1X_injectX1X_repeatXsackXsumX_byXconstantX1XXX_timesX5X_emit_mathXsin__X_byXsackX	unsupported	rejected: 498 Unsupported GraphBinary type 0x19 (OPERATOR)
-map/Math.feature	g_withSideEffectXx_100X_V_age_mathX__plus_xX	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
+map/Math.feature	g_withSideEffectXx_100X_V_age_mathX__plus_xX	unsupported	rejected: 498 Unsupported traversal source instruction 'withSideEffect'
 map/Max.feature	g_VX1X_valuesXageX_maxXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Max.feature	g_V_age_fold_maxXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Max.feature	g_V_age_max	unsupported	rejected: 498 Unsupported traversal step 'max'
@@ -1066,9 +1066,9 @@ map/Max.feature	g_V_name_fold_maxXlocalX	unsupported	rejected: 498 Unsupported G
 map/Max.feature	g_V_name_max	unsupported	rejected: 498 Unsupported traversal step 'max'
 map/Max.feature	g_V_repeatXbothX_timesX5X_age_max	unsupported	rejected: 498 Unsupported traversal step 'repeat'
 map/Max.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXageX_capXaX_maxXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
-map/Max.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXageX_capXaX_unfold_max	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+map/Max.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXageX_capXaX_unfold_max	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
 map/Max.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXfooX_capXaX_maxXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
-map/Max.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXfooX_capXaX_unfold_max	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+map/Max.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXfooX_capXaX_unfold_max	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
 map/Mean.feature	g_VX1X_valuesXageX_meanXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Mean.feature	g_V_age_fold_meanXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Mean.feature	g_V_age_mean	unsupported	rejected: 498 Unsupported traversal step 'mean'
@@ -1082,9 +1082,9 @@ map/Mean.feature	g_V_hasLabelXsoftwareX_group_byXnameX_byXbothE_weight_meanX	uns
 map/Mean.feature	g_V_localXunionXvaluesXageX_outE_valuesXweightXX_foldX_meanXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Mean.feature	g_injectXlistXnull_10_20_nullXX_meanXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Mean.feature	g_injectXnull_10_20_nullX_mean	unsupported	rejected: 498 Only V() and E() traversals are supported
-map/Mean.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXageX_capXaX_unfold_mean	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+map/Mean.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXageX_capXaX_unfold_mean	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
 map/Mean.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXageX_meanXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
-map/Mean.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXfooX_capXaX_unfold_mean	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+map/Mean.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXfooX_capXaX_unfold_mean	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
 map/Mean.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXfooX_meanXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Merge.feature	g_V_asXnameX_projectXnameX_byXnameX_mergeXother_blueprintX	unsupported	rejected: 498 Unsupported traversal step 'project'
 map/Merge.feature	g_V_elementMap_mergeXconstantXaXX	unsupported	rejected: 498 Unsupported traversal step 'merge'
@@ -1152,7 +1152,7 @@ map/MergeEdge.feature	g_mergeE_id_override_prohibited	pass	client-side: the expe
 map/MergeEdge.feature	g_mergeE_inV_override_prohibited	pass	client-side: the expected error is raised before any request reaches FalkorGremlin
 map/MergeEdge.feature	g_mergeE_inline_with_outVinV_options_map	unsupported	rejected: 498 Unsupported merge option 'Merge.outV'
 map/MergeEdge.feature	g_mergeE_inline_with_outVinV_options_select	unsupported	rejected: 498 Unsupported merge option 'Merge.outV'
-map/MergeEdge.feature	g_mergeE_label_dynamic_override_prohibited	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
+map/MergeEdge.feature	g_mergeE_label_dynamic_override_prohibited	unsupported	rejected: 498 Unsupported traversal source instruction 'withSideEffect'
 map/MergeEdge.feature	g_mergeE_label_override_prohibited	pass	client-side: the expected error is raised before any request reaches FalkorGremlin
 map/MergeEdge.feature	g_mergeE_outV_override_prohibited	pass	client-side: the expected error is raised before any request reaches FalkorGremlin
 map/MergeEdge.feature	g_mergeE_with_eid_specified_and_inheritance_1	unsupported	rejected: 498 mergeE() option maps support property keys, and T.label for onCreate
@@ -1163,17 +1163,17 @@ map/MergeEdge.feature	g_mergeV_mergeE_combination_existing_vertices	unsupported	
 map/MergeEdge.feature	g_mergeV_mergeE_combination_new_vertices	unsupported	rejected: 498 Unsupported merge option 'Merge.outV'
 map/MergeEdge.feature	g_unionXselectXmapX_selectXmapX_constantXcreated_NXX_fold_asXmX_mergeEXselectXmX_limitXlocal_1X_unfoldX_optionXonCreate_selectXmX_rangeXlocal_1_2X_unfoldX_optionXonMatch_selectXmX_tailXlocalX_unfoldX_to_create	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/MergeEdge.feature	g_unionXselectXmapX_selectXmapX_constantXcreated_NXX_fold_asXmX_mergeEXselectXmX_limitXlocal_1X_unfoldX_optionXonCreate_selectXmX_rangeXlocal_1_2X_unfoldX_optionXonMatch_selectXmX_tailXlocalX_unfoldX_to_match	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
-map/MergeEdge.feature	g_withSideEffectXa_label_knows_out_marko_in_vadasX_mergeEXselectXaXX	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
-map/MergeEdge.feature	g_withSideEffectXc_created_YX_withSideEffectXm_matchedX_mergeEXlabel_knows_out_marko1_in_vadas1X_optionXonCreate_selectXcXX_optionXonMatch_selectXmXX	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
-map/MergeEdge.feature	g_withSideEffectXc_created_YX_withSideEffectXm_matchedX_mergeEXlabel_knows_out_marko_in_vadasX_optionXonCreate_selectXcXX_optionXonMatch_selectXmXX	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
-map/MergeEdge.feature	g_withSideEffectXc_created_YX_withSideEffectXm_matchedX_mergeEXlabel_knows_out_marko_in_vadasX_optionXonCreate_selectXcXX_optionXonMatch_selectXmXX_exists	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
-map/MergeEdge.feature	g_withSideEffectXc_created_YX_withSideEffectXm_matchedX_mergeEXlabel_knows_out_marko_in_vadasX_optionXonCreate_selectXcXX_optionXonMatch_sideEffectXpropertiesXweightX_dropX_selectXmXX_exists	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
-map/MergeEdge.feature	g_withSideEffectXlabel_knows_out_marko_in_vadasX_injectX1X_selectXmX_mergeE	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
-map/MergeEdge.feature	g_withSideEffectXm1_label_knows_out_marko_in_vadas_m2_label_self_out_vadas_in_vadasX_unionXselectXm1X_selectXm2XX_mergeE	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
-map/MergeEdge.feature	g_withSideEffect_mergeEXout_vadasX_optionXonCreate_created_YX_optionXonMatch_created_NX_exists_updated_dynamic_override_sketchily_allowed	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
-map/MergeEdge.feature	g_withSideEffect_mergeE_id_dynamic_override_prohibited	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
-map/MergeEdge.feature	g_withSideEffect_mergeE_inV_dynamic_override_prohibited	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
-map/MergeEdge.feature	g_withSideEffect_withSideEffect_mergeE_outV_dynamic_override_prohibited	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
+map/MergeEdge.feature	g_withSideEffectXa_label_knows_out_marko_in_vadasX_mergeEXselectXaXX	unsupported	rejected: 498 Unsupported traversal source instruction 'withSideEffect'
+map/MergeEdge.feature	g_withSideEffectXc_created_YX_withSideEffectXm_matchedX_mergeEXlabel_knows_out_marko1_in_vadas1X_optionXonCreate_selectXcXX_optionXonMatch_selectXmXX	unsupported	rejected: 498 Unsupported traversal source instruction 'withSideEffect'
+map/MergeEdge.feature	g_withSideEffectXc_created_YX_withSideEffectXm_matchedX_mergeEXlabel_knows_out_marko_in_vadasX_optionXonCreate_selectXcXX_optionXonMatch_selectXmXX	unsupported	rejected: 498 Unsupported traversal source instruction 'withSideEffect'
+map/MergeEdge.feature	g_withSideEffectXc_created_YX_withSideEffectXm_matchedX_mergeEXlabel_knows_out_marko_in_vadasX_optionXonCreate_selectXcXX_optionXonMatch_selectXmXX_exists	unsupported	rejected: 498 Unsupported traversal source instruction 'withSideEffect'
+map/MergeEdge.feature	g_withSideEffectXc_created_YX_withSideEffectXm_matchedX_mergeEXlabel_knows_out_marko_in_vadasX_optionXonCreate_selectXcXX_optionXonMatch_sideEffectXpropertiesXweightX_dropX_selectXmXX_exists	unsupported	rejected: 498 Unsupported traversal source instruction 'withSideEffect'
+map/MergeEdge.feature	g_withSideEffectXlabel_knows_out_marko_in_vadasX_injectX1X_selectXmX_mergeE	unsupported	rejected: 498 Unsupported traversal source instruction 'withSideEffect'
+map/MergeEdge.feature	g_withSideEffectXm1_label_knows_out_marko_in_vadas_m2_label_self_out_vadas_in_vadasX_unionXselectXm1X_selectXm2XX_mergeE	unsupported	rejected: 498 Unsupported traversal source instruction 'withSideEffect'
+map/MergeEdge.feature	g_withSideEffect_mergeEXout_vadasX_optionXonCreate_created_YX_optionXonMatch_created_NX_exists_updated_dynamic_override_sketchily_allowed	unsupported	rejected: 498 Unsupported traversal source instruction 'withSideEffect'
+map/MergeEdge.feature	g_withSideEffect_mergeE_id_dynamic_override_prohibited	unsupported	rejected: 498 Unsupported traversal source instruction 'withSideEffect'
+map/MergeEdge.feature	g_withSideEffect_mergeE_inV_dynamic_override_prohibited	unsupported	rejected: 498 Unsupported traversal source instruction 'withSideEffect'
+map/MergeEdge.feature	g_withSideEffect_withSideEffect_mergeE_outV_dynamic_override_prohibited	unsupported	rejected: 498 Unsupported traversal source instruction 'withSideEffect'
 map/MergeVertex.feature	g_V_mapXmergeXlabel_person_name_joshXX	unsupported	rejected: 498 Unsupported traversal step 'map'
 map/MergeVertex.feature	g_V_mergeVXemptyX_optionXonMatch_nullX	unsupported	rejected: 498 mergeV() and mergeE() must start the traversal
 map/MergeVertex.feature	g_V_mergeVXemptyX_two_exist	unsupported	rejected: 498 mergeV() and mergeE() must start the traversal
@@ -1238,13 +1238,13 @@ map/MergeVertex.feature	g_mergeV_onCreate_inheritance_existing	unsupported	rejec
 map/MergeVertex.feature	g_mergeV_onCreate_inheritance_new_1	unsupported	rejected: 498 mergeV() does not support T.id or this map key
 map/MergeVertex.feature	g_mergeV_onCreate_inheritance_new_2	unsupported	rejected: 498 mergeV() option maps support property keys, and T.label for onCreate
 map/MergeVertex.feature	g_mergeXlabel_person_name_vadasX_optionXonMatch_age_35X	pass	
-map/MergeVertex.feature	g_withSideEffectXc_label_person_name_markoX_withSideEffectXm_age_19X_injectX0X_mergeVXselectXcXX_optionXonMatch_selectXmXX_option	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
-map/MergeVertex.feature	g_withSideEffectXc_label_person_name_markoX_withSideEffectXm_age_19X_mergeVXselectXcXX_optionXonMatch_selectXmXX_option	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
+map/MergeVertex.feature	g_withSideEffectXc_label_person_name_markoX_withSideEffectXm_age_19X_injectX0X_mergeVXselectXcXX_optionXonMatch_selectXmXX_option	unsupported	rejected: 498 Unsupported traversal source instruction 'withSideEffect'
+map/MergeVertex.feature	g_withSideEffectXc_label_person_name_markoX_withSideEffectXm_age_19X_mergeVXselectXcXX_optionXonMatch_selectXmXX_option	unsupported	rejected: 498 Unsupported traversal source instruction 'withSideEffect'
 map/MergeVertex.feature	g_withSideEffectXc_label_person_name_markoX_withSideEffectXm_age_19X_mergeVXselectXcXX_optionXonMatch_sideEffectXpropertiesXageX_dropX_selectXmXX_option	unsupported	dataset: initializer graph: multi-properties are not representable in FalkorDB
-map/MergeVertex.feature	g_withSideEffectXc_label_person_name_stephenX_withSideEffectXm_label_person_name_stephen_age_19X_injectX0X_mergeVXselectXcXX_optionXonCreate_selectXmXX_option	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
-map/MergeVertex.feature	g_withSideEffectXc_label_person_name_stephenX_withSideEffectXm_label_person_name_stephen_age_19X_mergeVXselectXcXX_optionXonCreate_selectXmXX_option	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
+map/MergeVertex.feature	g_withSideEffectXc_label_person_name_stephenX_withSideEffectXm_label_person_name_stephen_age_19X_injectX0X_mergeVXselectXcXX_optionXonCreate_selectXmXX_option	unsupported	rejected: 498 Unsupported traversal source instruction 'withSideEffect'
+map/MergeVertex.feature	g_withSideEffectXc_label_person_name_stephenX_withSideEffectXm_label_person_name_stephen_age_19X_mergeVXselectXcXX_optionXonCreate_selectXmXX_option	unsupported	rejected: 498 Unsupported traversal source instruction 'withSideEffect'
 map/MergeVertex.feature	g_withSideEffectXm_age_19X_V_hasXperson_name_markoX_mergeVXselectXcXX_optionXonMatch_sideEffectXpropertiesXageX_dropX_selectXmXX_option	unsupported	dataset: initializer graph: multi-properties are not representable in FalkorDB
-map/MergeVertex.feature	g_withSideEffect_mergeV_label_dynamic_override_prohibited	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
+map/MergeVertex.feature	g_withSideEffect_mergeV_label_dynamic_override_prohibited	unsupported	rejected: 498 Unsupported traversal source instruction 'withSideEffect'
 map/Min.feature	g_VX1X_valuesXageX_minXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Min.feature	g_V_age_fold_minXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Min.feature	g_V_age_min	unsupported	rejected: 498 Unsupported traversal step 'min'
@@ -1261,9 +1261,9 @@ map/Min.feature	g_V_name_fold_minXlocalX	unsupported	rejected: 498 Unsupported G
 map/Min.feature	g_V_name_min	unsupported	rejected: 498 Unsupported traversal step 'min'
 map/Min.feature	g_V_repeatXbothX_timesX5X_age_min	unsupported	rejected: 498 Unsupported traversal step 'repeat'
 map/Min.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXageX_capXaX_minXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
-map/Min.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXageX_capXaX_unfold_min	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+map/Min.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXageX_capXaX_unfold_min	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
 map/Min.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXfooX_capXaX_minXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
-map/Min.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXfooX_capXaX_unfold_min	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+map/Min.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXfooX_capXaX_unfold_min	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
 map/Order.feature	g_VX1X_elementMap_orderXlocalX_byXkeys_ascXunfold	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Order.feature	g_VX1X_elementMap_orderXlocalX_byXkeys_descXunfold	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Order.feature	g_VX1X_valuesXageX_orderXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
@@ -1289,7 +1289,7 @@ map/Order.feature	g_V_order_byXname_ascX_name	pass
 map/Order.feature	g_V_order_byXoutE_count_descX_byXnameX	unsupported	rejected: 498 order().by() supports a property key, T.id, or T.label with Order.asc or Order.desc
 map/Order.feature	g_V_outE_order_byXweight_descX_weight	pass	
 map/Order.feature	g_V_properties_order_byXkey_descX_key	unsupported	rejected: 498 Unsupported token 'T.key'
-map/Order.feature	g_withStrategiesXProductiveByStrategyX_V_orXhasLabelXpersonX_hasXsoftware_name_lopXX_order_byXageX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+map/Order.feature	g_withStrategiesXProductiveByStrategyX_V_orXhasLabelXpersonX_hasXsoftware_name_lopXX_order_byXageX	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
 map/PageRank.feature	g_V_hasLabelXpersonX_pageRank_withXpropertyName_kpageRankX_project_byXnameX_byXvaluesXpageRankX_mathX	unsupported	rejected: 498 Unsupported traversal step 'pageRank'
 map/PageRank.feature	g_V_hasLabelXsoftwareX_hasXname_rippleX_pageRankX1X_withXedges_inEXcreatedX_withXtimes_1X_withXpropertyName_priorsX_inXcreatedX_unionXboth__identityX_valueMapXname_priorsX	unsupported	rejected: 498 Unsupported traversal step 'pageRank'
 map/PageRank.feature	g_V_outXcreatedX_groupXmX_byXlabelX_pageRankX1X_withXpropertyName_pageRankX_withXedges_inEX_withXtimes_1X_inXcreatedX_groupXmX_byXpageRankX_capXmX	unsupported	rejected: 498 Unsupported traversal step 'group'
@@ -1309,7 +1309,7 @@ map/Path.feature	g_V_out_out_path_byXnameX_byXageX	mismatch	result: AssertionErr
 map/Path.feature	g_V_repeatXoutX_timesX2X_path_byXitX_byXnameX_byXlangX	unsupported	rejected: 498 Unsupported traversal step 'repeat'
 map/Path.feature	g_injectX1_null_nullX_path	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/Path.feature	g_injectX1_null_nullX_path_dedup	unsupported	rejected: 498 Only V() and E() traversals are supported
-map/Path.feature	g_withStrategiesXProductiveByStrategyX_VX1X_out_path_byXageX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+map/Path.feature	g_withStrategiesXProductiveByStrategyX_VX1X_out_path_byXageX	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
 map/PeerPressure.feature	g_V_hasXname_rippleX_inXcreatedX_peerPressure_withXedges_outEX_withyXpropertyName_clusterX_repeatXunionXidentity__bothX_timesX2X_dedup_valueMapXname_clusterX	unsupported	rejected: 498 Unsupported traversal step 'peerPressure'
 map/PeerPressure.feature	g_V_peerPressure_hasXclusterX	unsupported	rejected: 498 Unsupported traversal step 'peerPressure'
 map/PeerPressure.feature	g_V_peerPressure_withXpropertyName_clusterX_withXedges_outEXknowsXX_pageRankX1X_byXrankX_withXedges_outEXknowsX_withXtimes_2X_group_byXclusterX_byXrank_sumX_limitX100X	unsupported	rejected: 498 Unsupported traversal step 'peerPressure'
@@ -1334,7 +1334,7 @@ map/Project.feature	g_V_hasLabelXpersonX_projectXa_bX_byXoutE_countX_byXageX	uns
 map/Project.feature	g_V_outXcreatedX_projectXa_bX_byXnameX_byXinXcreatedX_countX_order_byXselectXbX__descX_selectXaX	unsupported	rejected: 498 Unsupported traversal step 'project'
 map/Project.feature	g_V_projectXa_bX_byXinE_countX_byXageX	unsupported	rejected: 498 Unsupported traversal step 'project'
 map/Project.feature	g_V_valueMap_projectXxX_byXselectXnameXX	unsupported	rejected: 498 Unsupported traversal step 'project'
-map/Project.feature	g_withStrategiesXProductiveByStrategyX_V_projectXa_bX_byXinE_countX_byXageX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+map/Project.feature	g_withStrategiesXProductiveByStrategyX_V_projectXa_bX_byXinE_countX_byXageX	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
 map/Properties.feature	g_V_hasXageX_propertiesXage_nameX_value	unsupported	rejected: 498 Unsupported traversal step 'properties'
 map/Properties.feature	g_V_hasXageX_propertiesXnameX	unsupported	rejected: 498 Unsupported traversal step 'properties'
 map/Properties.feature	g_V_hasXageX_propertiesXname_ageX_value	unsupported	rejected: 498 Unsupported traversal step 'properties'
@@ -1443,8 +1443,8 @@ map/Select.feature	g_V_valueMap_selectXfirst_a_bX	unsupported	rejected: 498 Unsu
 map/Select.feature	g_V_valueMap_selectXlast_aX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1c (POP)
 map/Select.feature	g_V_valueMap_selectXlast_a_bX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1c (POP)
 map/Select.feature	g_V_whereX_valueXnameX_isXmarkoXX_asXaX_selectXaX	pass	
-map/Select.feature	g_withSideEffectXk_nullX_injectXxX_selectXkX	unsupported	rejected: 498 Traversal source instructions and strategies are unsupported
-map/Select.feature	g_withStrategiesXProductiveByStrategyX_V_asXaX_selectXaX_byXageX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+map/Select.feature	g_withSideEffectXk_nullX_injectXxX_selectXkX	unsupported	rejected: 498 Unsupported traversal source instruction 'withSideEffect'
+map/Select.feature	g_withStrategiesXProductiveByStrategyX_V_asXaX_selectXaX_byXageX	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
 map/ShortestPath.feature	g_V_both_dedup_shortestPath	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), drop(), or property()
 map/ShortestPath.feature	g_V_hasXname_danielX_shortestPath_targetXhasXname_stephenXX_edgesXbothEXusesXX	unsupported	dataset: crew graph: meta-properties are not representable in FalkorDB
 map/ShortestPath.feature	g_V_hasXname_markoX_shortestPath	unsupported	rejected: 498 Unsupported traversal step 'shortestPath'
@@ -1507,9 +1507,9 @@ map/Sum.feature	g_injectX1f_26f_3fX_fold_sumXlocalX	unsupported	rejected: 498 Un
 map/Sum.feature	g_injectX1f_26f_3fX_sum	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/Sum.feature	g_injectXlistXnull_10_5_nullXX_sumXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Sum.feature	g_injectXnull_10_5_nullX_sum	unsupported	rejected: 498 Only V() and E() traversals are supported
-map/Sum.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXageX_capXaX_unfold_sum	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+map/Sum.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXageX_capXaX_unfold_sum	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
 map/Sum.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXageX_sumXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
-map/Sum.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXfooX_capXaX_unfold_sum	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+map/Sum.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXfooX_capXaX_unfold_sum	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
 map/Sum.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXfooX_sumXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/ToLower.feature	g_V_valuesXnameX_order_fold_toLowerXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/ToLower.feature	g_V_valuesXnameX_toLower	unsupported	rejected: 498 Unsupported traversal step 'toLower'
@@ -1752,9 +1752,9 @@ sideEffect/Aggregate.feature	g_withSideEffectXa_true_andX_V_constantXfalseX_aggr
 sideEffect/Aggregate.feature	g_withSideEffectXa_true_andX_V_constantXfalseX_localXaggregateX_aXX_capXaX	unsupported	rejected: 498 Unsupported GraphBinary type 0x19 (OPERATOR)
 sideEffect/Aggregate.feature	g_withSideEffectXa_true_orX_V_constantXfalseX_aggregateXaX_capXaX	unsupported	rejected: 498 Unsupported GraphBinary type 0x19 (OPERATOR)
 sideEffect/Aggregate.feature	g_withSideEffectXa_true_orX_V_constantXfalseX_localXaggregateX_aXX_capXaX	unsupported	rejected: 498 Unsupported GraphBinary type 0x19 (OPERATOR)
-sideEffect/Aggregate.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXxX_byXout_order_byXnameXX_capXxX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-sideEffect/Aggregate.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXxX_byXvaluesXageX_isXgtX29XXX_capXxX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-sideEffect/Aggregate.feature	g_withStrategiesXProductiveByStrategyX_V_localXaggregateXxX_byXageXX_capXxX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+sideEffect/Aggregate.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXxX_byXout_order_byXnameXX_capXxX	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
+sideEffect/Aggregate.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXxX_byXvaluesXageX_isXgtX29XXX_capXxX	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
+sideEffect/Aggregate.feature	g_withStrategiesXProductiveByStrategyX_V_localXaggregateXxX_byXageXX_capXxX	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
 sideEffect/Fail.feature	g_V_fail	unsupported	rejected: 498 Unsupported traversal step 'fail'
 sideEffect/Fail.feature	g_V_failXmsgX	unsupported	rejected: 498 Unsupported traversal step 'fail'
 sideEffect/Fail.feature	g_V_unionXout_failX	unsupported	rejected: 498 Unsupported step 'fail' inside union()
@@ -1789,7 +1789,7 @@ sideEffect/Group.feature	g_V_outXfollowedByX_group_byXsongTypeX_byXbothE_group_b
 sideEffect/Group.feature	g_V_out_group_byXlabelX_selectXpersonX_unfold_outXcreatedX_name_limitX2X	unsupported	rejected: 498 Unsupported traversal step 'group'
 sideEffect/Group.feature	g_V_repeatXbothXfollowedByXX_timesX2X_group_byXsongTypeX_byXcountX	unsupported	rejected: 498 Unsupported traversal step 'repeat'
 sideEffect/Group.feature	g_V_repeatXunionXoutXknowsX_groupXaX_byXageX__outXcreatedX_groupXbX_byXnameX_byXcountXX_groupXaX_byXnameXX_timesX2X_capXa_bX	skipped	upstream: AssumptionViolatedException This test is not supported by Gherkin because: The result is [a:[32:[v[4]],27:[v[2]],josh:[v[4]],ripple:[v[5],v[5]],lop:[v[3],v[3],v[3],v[3]],vadas:[v[2]]],b:[...
-sideEffect/Group.feature	g_withStrategiesXProductiveByStrategyX_V_group_byXageX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+sideEffect/Group.feature	g_withStrategiesXProductiveByStrategyX_V_group_byXageX	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
 sideEffect/GroupCount.feature	g_V_both_groupCountXaX_byXlabelX_asXbX_barrier_whereXselectXaX_selectXsoftwareX_isXgtX2XXX_selectXbX_name	unsupported	rejected: 498 Unsupported traversal step 'groupCount'
 sideEffect/GroupCount.feature	g_V_both_localXgroupCountXaXX_out_capXaX_selectXkeysX_unfold_both_localXgroupCountXaXX_capXaX	unsupported	rejected: 498 Unsupported GraphBinary type 0x17 (COLUMN)
 sideEffect/GroupCount.feature	g_V_groupCountXaX_selectXaX_countXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
@@ -1809,7 +1809,7 @@ sideEffect/GroupCount.feature	g_V_outXcreatedX_name_groupCountXaX_capXaX	unsuppo
 sideEffect/GroupCount.feature	g_V_repeatXout_groupCountXaX_byXnameXX_timesX2X_capXaX	unsupported	rejected: 498 Unsupported traversal step 'repeat'
 sideEffect/GroupCount.feature	g_V_unionXoutXknowsX__outXcreatedX_inXcreatedXX_groupCount_selectXvaluesX_unfold_sum	unsupported	rejected: 498 Unsupported GraphBinary type 0x17 (COLUMN)
 sideEffect/GroupCount.feature	g_V_unionXrepeatXoutX_timesX2X_groupCountXmX_byXlangXX__repeatXinX_timesX2X_groupCountXmX_byXnameXX_capXmX	unsupported	rejected: 498 Unsupported step 'repeat' inside union()
-sideEffect/GroupCount.feature	g_withStrategiesXProductiveByStrategyX_V_groupCount_byXageX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+sideEffect/GroupCount.feature	g_withStrategiesXProductiveByStrategyX_V_groupCount_byXageX	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
 sideEffect/Inject.feature	g_VX1X_out_name_injectXdanielX_asXaX_mapXlengthX_path	unsupported	rejected: 498 Unsupported traversal step 'inject'
 sideEffect/Inject.feature	g_VX1X_valuesXageX_inject	unsupported	rejected: 498 Unsupported traversal step 'inject'
 sideEffect/Inject.feature	g_VX1X_valuesXageX_injectXnullX	unsupported	rejected: 498 Unsupported traversal step 'inject'
@@ -1912,106 +1912,106 @@ sideEffect/Write.feature	g_io_writeXkryoX	skipped	upstream: AssumptionViolatedEx
 sideEffect/Write.feature	g_io_write_withXwriter_graphmlX	skipped	upstream: AssumptionViolatedException This test is not supported by Gherkin because: We don't have a nice way to assert the remotely written file with this framework - just testing compilation.
 sideEffect/Write.feature	g_io_write_withXwriter_graphsonX	skipped	upstream: AssumptionViolatedException This test is not supported by Gherkin because: We don't have a nice way to assert the remotely written file with this framework - just testing compilation.
 sideEffect/Write.feature	g_io_write_withXwriter_gryoX	skipped	upstream: AssumptionViolatedException This test is not supported by Gherkin because: We don't have a nice way to assert the remotely written file with this framework - just testing compilation.
-strategies/AdjacentToIncidentStrategy.feature	g_withStrategiesXAdjacentToIncidentStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/AdjacentToIncidentStrategy.feature	g_withStrategiesXAdjacentToIncidentStrategyX_V_out_count	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/AdjacentToIncidentStrategy.feature	g_withStrategiesXAdjacentToIncidentStrategyX_V_whereXoutX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/AdjacentToIncidentStrategy.feature	g_withStrategiesXAdjacentToIncidentStrategyX_V	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/AdjacentToIncidentStrategy.feature	g_withStrategiesXAdjacentToIncidentStrategyX_V_out_count	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/AdjacentToIncidentStrategy.feature	g_withStrategiesXAdjacentToIncidentStrategyX_V_whereXoutX	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
 strategies/AdjacentToIncidentStrategy.feature	g_withoutStrategiesXAdjacentToIncidentStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
-strategies/ByModulatorOptimizationStrategy.feature	g_withStrategiesXByModulatorOptimizationStrategyX_V_order_byXvaluesXnameXX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/ByModulatorOptimizationStrategy.feature	g_withStrategiesXByModulatorOptimizationStrategyX_V_order_byXvaluesXnameXX	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
 strategies/ByModulatorOptimizationStrategy.feature	g_withoutStrategiesXByModulatorOptimizationStrategyX_V_order_byXvaluesXnameXX	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
-strategies/ComputerFinalizationStrategy.feature	g_withStrategiesXComputerFinalizationStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/ComputerFinalizationStrategy.feature	g_withStrategiesXComputerFinalizationStrategyX_V	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
 strategies/ComputerFinalizationStrategy.feature	g_withoutStrategiesXByModulatorOptimizationStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
-strategies/ComputerVerificationStrategy.feature	g_withStrategiesXComputerVerificationStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/ComputerVerificationStrategy.feature	g_withStrategiesXComputerVerificationStrategyX_V	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
 strategies/ComputerVerificationStrategy.feature	g_withoutStrategiesXComputerVerificationStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
-strategies/ConnectiveStrategy.feature	g_withStrategiesXConnectiveStrategyStrategyX_V_hasXname_markoX_or_whereXinXknowsX_hasXname_markoXX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/ConnectiveStrategy.feature	g_withStrategiesXConnectiveStrategyStrategyX_V_hasXname_markoX_or_whereXinXknowsX_hasXname_markoXX	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
 strategies/ConnectiveStrategy.feature	g_withoutStrategiesXConnectiveStrategyX_V_hasXname_markoX_or_whereXinXknowsX_hasXname_markoXX	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
-strategies/CountStrategy.feature	g_withStrategiesXCountStrategyX_V_whereXoutE_count_isX0XX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/CountStrategy.feature	g_withStrategiesXCountStrategyX_V_whereXoutE_count_isX0XX	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
 strategies/CountStrategy.feature	g_withoutStrategiesXCountStrategyX_V_whereXoutE_count_isX0XX	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
-strategies/EarlyLimitStrategy.feature	g_withStrategiesXEarlyLimitStrategyX_V_out_order_byXnameX_valueMap_limitX3X_selectXnameX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/EarlyLimitStrategy.feature	g_withStrategiesXEarlyLimitStrategyX_V_out_order_byXnameX_valueMap_limitX3X_selectXnameX	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
 strategies/EarlyLimitStrategy.feature	g_withoutStrategiesXEarlyLimitStrategyX_V_out_order_byXnameX_valueMap_limitX3X_selectXnameX	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
-strategies/EdgeLabelVerificationStrategy.feature	g_withStrategiesXEdgeLabelVerificationStrategyXthrowException_false_logWarning_falseXX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/EdgeLabelVerificationStrategy.feature	g_withStrategiesXEdgeLabelVerificationStrategyXthrowException_true_logWarning_falseXX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/EdgeLabelVerificationStrategy.feature	g_withStrategiesXEdgeLabelVerificationStrategyXthrowException_false_logWarning_falseXX_V	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/EdgeLabelVerificationStrategy.feature	g_withStrategiesXEdgeLabelVerificationStrategyXthrowException_true_logWarning_falseXX_V	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
 strategies/EdgeLabelVerificationStrategy.feature	g_withoutStrategiesXEdgeLabelVerificationStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
-strategies/ElementIdStrategy.feature	g_withStrategiesXElementIdStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/ElementIdStrategy.feature	g_withStrategiesXElementIdStrategyX_V	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
 strategies/ElementIdStrategy.feature	g_withoutStrategiesXElementIdStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
-strategies/FilterRankingStrategy.feature	g_withStrategiesXFilterRankingStrategyX_V_out_order_dedup	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/FilterRankingStrategy.feature	g_withStrategiesXFilterRankingStrategyX_V_out_order_dedup	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
 strategies/FilterRankingStrategy.feature	g_withoutStrategiesXFilterRankingStrategyX_V_out_order_dedup	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
-strategies/GraphFilterStrategy.feature	g_withStrategiesXGraphFilterStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/GraphFilterStrategy.feature	g_withStrategiesXGraphFilterStrategyX_V	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
 strategies/GraphFilterStrategy.feature	g_withoutStrategiesXGraphFilterStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
-strategies/HaltedTraverserStrategy.feature	g_withStrategiesXHaltedTraverserStrategyXDetachedFactoryXX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/HaltedTraverserStrategy.feature	g_withStrategiesXHaltedTraverserStrategyXReferenceFactoryXX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/HaltedTraverserStrategy.feature	g_withStrategiesXHaltedTraverserStrategyXDetachedFactoryXX_V	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/HaltedTraverserStrategy.feature	g_withStrategiesXHaltedTraverserStrategyXReferenceFactoryXX_V	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
 strategies/HaltedTraverserStrategy.feature	g_withoutStrategiesXHaltedTraverserStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
-strategies/IdentityRemovalStrategy.feature	g_withStrategiesXIdentityRemovalStrategyX_V_identity_out	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/IdentityRemovalStrategy.feature	g_withStrategiesXIdentityRemovalStrategyX_V_identity_out	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
 strategies/IdentityRemovalStrategy.feature	g_withoutStrategiesXIdentityRemovalStrategyX_V_identity_out	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
-strategies/IncidentToAdjacentStrategy.feature	g_withStrategiesXIncidentToAdjacentStrategyX_V_outE_inV	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/IncidentToAdjacentStrategy.feature	g_withStrategiesXIncidentToAdjacentStrategyX_V_outE_inV	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
 strategies/IncidentToAdjacentStrategy.feature	g_withoutStrategiesXIncidentToAdjacentStrategyX_V_outE_inV	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
-strategies/InlineFilterStrategy.feature	g_withStrategiesXInlineFilterStrategyX_V_filterXhasXname_markoXX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/InlineFilterStrategy.feature	g_withStrategiesXInlineFilterStrategyX_V_filterXhasXname_markoXX	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
 strategies/InlineFilterStrategy.feature	g_withoutStrategiesXInlineFilterStrategyX_V_filterXhasXname_markoXX	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
-strategies/LambdaRestrictionStrategy.feature	g_withStrategiesXLambdaRestrictionStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/LambdaRestrictionStrategy.feature	g_withStrategiesXLambdaRestrictionStrategyX_V	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
 strategies/LambdaRestrictionStrategy.feature	g_withoutStrategiesXLambdaRestrictionStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
-strategies/LazyBarrierStrategy.feature	g_withStrategiesXLazyBarrierStrategyX_V_out_bothE_count	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/LazyBarrierStrategy.feature	g_withStrategiesXLazyBarrierStrategyX_V_out_bothE_count	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
 strategies/LazyBarrierStrategy.feature	g_withoutStrategiesXLazyBarrierStrategyX_V_out_bothE_count	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
-strategies/MatchAlgorithmStrategy.feature	g_withStrategiesXMatchAlgorithmStrategyXmatchAlgorithm_CountMatchAlgorithmXX_V_matchXa_knows_b__a_created_cX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/MatchAlgorithmStrategy.feature	g_withStrategiesXMatchAlgorithmStrategyXmatchAlgorithm_GreedyMatchAlgorithmXX_V_matchXa_knows_b__a_created_cX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/MatchAlgorithmStrategy.feature	g_withStrategiesXMatchAlgorithmStrategyXmatchAlgorithm_CountMatchAlgorithmXX_V_matchXa_knows_b__a_created_cX	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/MatchAlgorithmStrategy.feature	g_withStrategiesXMatchAlgorithmStrategyXmatchAlgorithm_GreedyMatchAlgorithmXX_V_matchXa_knows_b__a_created_cX	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
 strategies/MatchAlgorithmStrategy.feature	g_withoutStrategiesXMatchAlgorithmStrategyX_V_matchXa_knows_b__a_created_cX	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
-strategies/MatchPredicateStrategy.feature	g_withStrategiesXMatchPredicateStrategyX_V_matchXa_created_lop_b__b_0created_29_cX_whereXc_repeatXoutX_timesX2XX_selectXa_b_cX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/MatchPredicateStrategy.feature	g_withStrategiesXMatchPredicateStrategyX_V_matchXa_created_lop_b__b_0created_29_cX_whereXc_repeatXoutX_timesX2XX_selectXa_b_cX	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
 strategies/MatchPredicateStrategy.feature	g_withoutStrategiesXMatchPredicateStrategyX_V_matchXa_created_lop_b__b_0created_29_cX_whereXc_repeatXoutX_timesX2XX_selectXa_b_cX	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
-strategies/MessagePassingReductionStrategy.feature	g_withStrategiesXMessagePassingReductionStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/MessagePassingReductionStrategy.feature	g_withStrategiesXMessagePassingReductionStrategyX_V	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
 strategies/MessagePassingReductionStrategy.feature	g_withoutStrategiesXMessagePassingReductionStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
-strategies/OptionsStrategy.feature	g_withStrategiesXOptionsStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/OptionsStrategy.feature	g_withStrategiesXOptionsStrategyXmyVar_myValueXX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/OptionsStrategy.feature	g_withStrategiesXOptionsStrategyX_V	pass	
+strategies/OptionsStrategy.feature	g_withStrategiesXOptionsStrategyXmyVar_myValueXX_V	unsupported	rejected: 498 Unsupported request option 'myVar'
 strategies/OptionsStrategy.feature	g_withoutStrategiesXOptionsStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
-strategies/OrderLimitStrategy.feature	g_withStrategiesXOrderLimitStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/OrderLimitStrategy.feature	g_withStrategiesXOrderLimitStrategyX_V	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
 strategies/OrderLimitStrategy.feature	g_withoutStrategiesXOrderLimitStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
-strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_V_bothE_weight	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_V_both_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_V_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_V_out_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_addVXpersonX_propertyXname_aliceX_addXselfX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_injectX0X__mergeV_optionXonCreateX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_injectX0X_mergeV	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_injectX0XmergeE	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_injectXzeroX_addVXpersonX_propertyXname_aliceX_addXselfX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_mergeE	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_mergeV	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_mergeVXlabel_person_name_aliceX_optionXonMatch_name_bobX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_mergeV_optionXonCreateX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_a_bXX_V_bothE_dedup_weight	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_a_bXX_V_both_dedup_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_a_bXX_V_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_a_bXX_V_out_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_bXX_V_bothE_weight	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_bXX_V_both_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_bXX_V_in_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_cXX_V_bothE_weight	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_cXX_V_both_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_cXX_V_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_cXX_V_out_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/PathProcessorStrategy.feature	g_withStrategiesXPathProcessorStrategyX_V_asXaX_selectXaX_byXvaluesXnameXX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_V_bothE_weight	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
+strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_V_both_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
+strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_V_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
+strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_V_out_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
+strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_addVXpersonX_propertyXname_aliceX_addXselfX	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
+strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_injectX0X__mergeV_optionXonCreateX	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
+strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_injectX0X_mergeV	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
+strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_injectX0XmergeE	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
+strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_injectXzeroX_addVXpersonX_propertyXname_aliceX_addXselfX	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
+strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_mergeE	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
+strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_mergeV	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
+strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_mergeVXlabel_person_name_aliceX_optionXonMatch_name_bobX	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
+strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_aXX_mergeV_optionXonCreateX	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
+strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_a_bXX_V_bothE_dedup_weight	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
+strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_a_bXX_V_both_dedup_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
+strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_a_bXX_V_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
+strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_a_bXX_V_out_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
+strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_bXX_V_bothE_weight	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
+strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_bXX_V_both_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
+strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_bXX_V_in_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
+strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_cXX_V_bothE_weight	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
+strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_cXX_V_both_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
+strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_cXX_V_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
+strategies/PartitionStrategy.feature	g_withStrategiesXPartitionStrategyXwrite_a_read_cXX_V_out_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
+strategies/PathProcessorStrategy.feature	g_withStrategiesXPathProcessorStrategyX_V_asXaX_selectXaX_byXvaluesXnameXX	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
 strategies/PathProcessorStrategy.feature	g_withoutStrategiesXPathProcessorStrategyX_V_asXaX_selectXaX_byXvaluesXnameXX	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
-strategies/PathRetractionStrategy.feature	g_withStrategiesXPathRetractionStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/PathRetractionStrategy.feature	g_withStrategiesXPathRetractionStrategyX_V	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
 strategies/PathRetractionStrategy.feature	g_withoutStrategiesXPathRetractionStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
-strategies/ProductiveByStrategy.feature	g_withStrategiesXProductiveByStrategyX_V_group_byXageX_byXnameX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/ProductiveByStrategy.feature	g_withStrategiesXProductiveByStrategyX_V_group_byXageX_byXnameX	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
 strategies/ProductiveByStrategy.feature	g_withoutStrategiesXProductiveByStrategyX_V_group_byXageX_byXnameX	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
-strategies/ProfileStrategy.feature	g_withStrategiesXProfileStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/ProfileStrategy.feature	g_withStrategiesXProfileStrategyX_V	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
 strategies/ProfileStrategy.feature	g_withoutStrategiesXProfileStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
-strategies/ReadOnlyStrategy.feature	g_withStrategiesXReadOnlyStrategyX_E_propertyXweight_0X	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/ReadOnlyStrategy.feature	g_withStrategiesXReadOnlyStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/ReadOnlyStrategy.feature	g_withStrategiesXReadOnlyStrategyX_V_addVXpersonX_fromXVX1XX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/ReadOnlyStrategy.feature	g_withStrategiesXReadOnlyStrategyX_V_outXknowsX_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/ReadOnlyStrategy.feature	g_withStrategiesXReadOnlyStrategyX_V_propertyXname_joshX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/ReadOnlyStrategy.feature	g_withStrategiesXReadOnlyStrategyX_addVXpersonX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/ReadOnlyStrategy.feature	g_withStrategiesXReadOnlyStrategyX_addVXpersonX_fromXVX1XX_toXVX2XX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/ReferenceElementStrategy.feature	g_withStrategiesXReferenceElementStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/ReadOnlyStrategy.feature	g_withStrategiesXReadOnlyStrategyX_E_propertyXweight_0X	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/ReadOnlyStrategy.feature	g_withStrategiesXReadOnlyStrategyX_V	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/ReadOnlyStrategy.feature	g_withStrategiesXReadOnlyStrategyX_V_addVXpersonX_fromXVX1XX	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/ReadOnlyStrategy.feature	g_withStrategiesXReadOnlyStrategyX_V_outXknowsX_name	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/ReadOnlyStrategy.feature	g_withStrategiesXReadOnlyStrategyX_V_propertyXname_joshX	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/ReadOnlyStrategy.feature	g_withStrategiesXReadOnlyStrategyX_addVXpersonX	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/ReadOnlyStrategy.feature	g_withStrategiesXReadOnlyStrategyX_addVXpersonX_fromXVX1XX_toXVX2XX	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/ReferenceElementStrategy.feature	g_withStrategiesXReferenceElementStrategyX_V	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
 strategies/ReferenceElementStrategy.feature	g_withoutStrategiesXReferenceElementStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
-strategies/RepeatUnrollStrategy.feature	g_withStrategiesXRepeatUnrollStrategyX_V_order_byXnameX_repeatXboth_order_byXnameX_aggregateXxXX_timesX2X_limitX10X	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/RepeatUnrollStrategy.feature	g_withStrategiesXRepeatUnrollStrategyX_V_repeatXbothE_otherV_hasXage_ltX30XXX_timesX2X	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/RepeatUnrollStrategy.feature	g_withStrategiesXRepeatUnrollStrategyX_V_repeatXboth_hasXage_ltX30XXX_timesX2X	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/RepeatUnrollStrategy.feature	g_withStrategiesXRepeatUnrollStrategyX_V_repeatXboth_limitX1XX_timesX2X	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/RepeatUnrollStrategy.feature	g_withStrategiesXRepeatUnrollStrategyX_V_repeatXboth_sampleX1XX_timesX2X	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/RepeatUnrollStrategy.feature	g_withStrategiesXRepeatUnrollStrategyX_V_repeatXinX_timesX2X	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/RepeatUnrollStrategy.feature	g_withStrategiesXRepeatUnrollStrategyX_V_repeatXin_hasXage_gtX20XXX_timesX2X	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/RepeatUnrollStrategy.feature	g_withStrategiesXRepeatUnrollStrategyX_V_repeatXoutX_timesX2X	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/RepeatUnrollStrategy.feature	g_withStrategiesXRepeatUnrollStrategyX_V_repeatXout_hasXname_notStartingWithXzXXX_timesX2X	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/RepeatUnrollStrategy.feature	g_withStrategiesXRepeatUnrollStrategyX_V_order_byXnameX_repeatXboth_order_byXnameX_aggregateXxXX_timesX2X_limitX10X	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/RepeatUnrollStrategy.feature	g_withStrategiesXRepeatUnrollStrategyX_V_repeatXbothE_otherV_hasXage_ltX30XXX_timesX2X	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/RepeatUnrollStrategy.feature	g_withStrategiesXRepeatUnrollStrategyX_V_repeatXboth_hasXage_ltX30XXX_timesX2X	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/RepeatUnrollStrategy.feature	g_withStrategiesXRepeatUnrollStrategyX_V_repeatXboth_limitX1XX_timesX2X	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/RepeatUnrollStrategy.feature	g_withStrategiesXRepeatUnrollStrategyX_V_repeatXboth_sampleX1XX_timesX2X	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/RepeatUnrollStrategy.feature	g_withStrategiesXRepeatUnrollStrategyX_V_repeatXinX_timesX2X	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/RepeatUnrollStrategy.feature	g_withStrategiesXRepeatUnrollStrategyX_V_repeatXin_hasXage_gtX20XXX_timesX2X	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/RepeatUnrollStrategy.feature	g_withStrategiesXRepeatUnrollStrategyX_V_repeatXoutX_timesX2X	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/RepeatUnrollStrategy.feature	g_withStrategiesXRepeatUnrollStrategyX_V_repeatXout_hasXname_notStartingWithXzXXX_timesX2X	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
 strategies/RepeatUnrollStrategy.feature	g_withoutStrategiesXRepeatUnrollStrategyX_V_order_byXnameX_repeatXboth_order_byXnameX_aggregateXxXX_timesX2X_limitX10X	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
 strategies/RepeatUnrollStrategy.feature	g_withoutStrategiesXRepeatUnrollStrategyX_V_repeatXbothE_otherV_hasXage_ltX30XXX_timesX2X	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
 strategies/RepeatUnrollStrategy.feature	g_withoutStrategiesXRepeatUnrollStrategyX_V_repeatXboth_hasXage_ltX30XXX_timesX2X	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
@@ -2021,76 +2021,76 @@ strategies/RepeatUnrollStrategy.feature	g_withoutStrategiesXRepeatUnrollStrategy
 strategies/RepeatUnrollStrategy.feature	g_withoutStrategiesXRepeatUnrollStrategyX_V_repeatXin_hasXage_gtX20XXX_timesX2X	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
 strategies/RepeatUnrollStrategy.feature	g_withoutStrategiesXRepeatUnrollStrategyX_V_repeatXoutX_timesX2X	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
 strategies/RepeatUnrollStrategy.feature	g_withoutStrategiesXRepeatUnrollStrategyX_V_repeatXout_hasXname_notStartingWithXzXXX_timesX2X	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
-strategies/ReservedKeysVerificationStrategy.feature	g_withStrategiesXReservedKeysVerificationStrategyXthrowException_trueXX_addVXpersonX_propertyXage_29X_propertyXname_markoX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/ReservedKeysVerificationStrategy.feature	g_withStrategiesXReservedKeysVerificationStrategyXthrowException_trueXX_addVXpersonX_propertyXid_123X_propertyXname_markoX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/ReservedKeysVerificationStrategy.feature	g_withStrategiesXReservedKeysVerificationStrategyXthrowException_trueXX_addVXpersonX_propertyXage_29X_propertyXname_markoX	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
+strategies/ReservedKeysVerificationStrategy.feature	g_withStrategiesXReservedKeysVerificationStrategyXthrowException_trueXX_addVXpersonX_propertyXid_123X_propertyXname_markoX	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
 strategies/ReservedKeysVerificationStrategy.feature	g_withoutStrategiesXReservedKeysVerificationStrategyX_addVXpersonX_propertyXid_123X_propertyXname_markoX	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
 strategies/SeedStrategy.feature	g_withoutStrategiesXSeedStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
-strategies/StandardVerificationStrategy.feature	g_withStrategiesXStandardVerificationStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/StandardVerificationStrategy.feature	g_withStrategiesXStandardVerificationStrategyX_V	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
 strategies/StandardVerificationStrategy.feature	g_withoutStrategiesXStandardVerificationStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXcheckAdjacentVertices_subgraphDXX_E	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXcheckAdjacentVertices_subgraphDXX_EX9X_bothV	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXcheckAdjacentVertices_subgraphDXX_E	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXcheckAdjacentVertices_subgraphDXX_EX9X_bothV	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
 strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXedges_hasLabelXusesX_hasXskill_5XXX_V_outE_valueMap_selectXvaluesX_unfold	unsupported	dataset: crew graph: meta-properties are not representable in FalkorDB
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphAXX_E	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphAXX_EX11X_bothV	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphAXX_EX12X_bothV	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphAXX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphAXX_VX4X_both	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphAXX_VX4X_bothE	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphAXX_VX4X_in	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphAXX_VX4X_inE	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphAXX_VX4X_localXbothE_limitX1XX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphAXX_VX4X_out	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphAXX_VX4X_outE	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphBXX_E	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphBXX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphBXX_VX1X_out	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphBXX_VX1X_outE	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphBXX_VX1X_outXcreatedX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphBXX_VX4X_both	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphBXX_VX4X_bothE	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphBXX_VX4X_out	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphBXX_VX4X_outE	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphBXX_VX4X_outV_outE	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphBXX_VX4X_outXcreatedX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphCXX_E	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphCXX_EX11X_bothV	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphCXX_EX12X_bothV	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphCXX_EX9X_bothV	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphCXX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphCXX_VX4X_both	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphCXX_VX4X_bothE	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphCXX_VX4X_in	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphCXX_VX4X_inE	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphCXX_VX4X_localXbothE_limitX1XX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphCXX_VX4X_out	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphCXX_VX4X_outE	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphDXX_E	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphDXX_EX11X_bothV	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphDXX_EX12X_bothV	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphDXX_EX9X_bothV	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphDXX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphDXX_VX4X_both	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphDXX_VX4X_bothE	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphDXX_VX4X_in	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphDXX_VX4X_inE	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphDXX_VX4X_localXbothE_limitX1XX	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphDXX_VX4X_out	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphDXX_VX4X_outE	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXuseMapStepsInFilterX_E	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphAXX_E	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphAXX_EX11X_bothV	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphAXX_EX12X_bothV	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphAXX_V	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphAXX_VX4X_both	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphAXX_VX4X_bothE	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphAXX_VX4X_in	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphAXX_VX4X_inE	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphAXX_VX4X_localXbothE_limitX1XX	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphAXX_VX4X_out	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphAXX_VX4X_outE	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphBXX_E	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphBXX_V	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphBXX_VX1X_out	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphBXX_VX1X_outE	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphBXX_VX1X_outXcreatedX	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphBXX_VX4X_both	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphBXX_VX4X_bothE	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphBXX_VX4X_out	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphBXX_VX4X_outE	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphBXX_VX4X_outV_outE	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphBXX_VX4X_outXcreatedX	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphCXX_E	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphCXX_EX11X_bothV	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphCXX_EX12X_bothV	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphCXX_EX9X_bothV	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphCXX_V	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphCXX_VX4X_both	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphCXX_VX4X_bothE	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphCXX_VX4X_in	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphCXX_VX4X_inE	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphCXX_VX4X_localXbothE_limitX1XX	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphCXX_VX4X_out	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphCXX_VX4X_outE	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphDXX_E	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphDXX_EX11X_bothV	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphDXX_EX12X_bothV	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphDXX_EX9X_bothV	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphDXX_V	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphDXX_VX4X_both	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphDXX_VX4X_bothE	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphDXX_VX4X_in	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphDXX_VX4X_inE	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphDXX_VX4X_localXbothE_limitX1XX	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphDXX_VX4X_out	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXsubgraphDXX_VX4X_outE	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXuseMapStepsInFilterX_E	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
 strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXvertexProperties_hasXstartTime_gtX2005XXXX_V_asXaX_propertiesXlocationX_asXbX_selectXaX_outE_properties_selectXbX_value_dedup	unsupported	dataset: crew graph: meta-properties are not representable in FalkorDB
 strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXvertexProperties_hasXstartTime_gtX2005XXXX_V_asXaX_valuesXlocationX_asXbX_selectXaX_outE_properties_selectXbX_dedup	unsupported	dataset: crew graph: meta-properties are not representable in FalkorDB
 strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXvertexProperties_hasXstartTime_gtX2005XXXX_V_propertiesXlocationX_value	unsupported	dataset: crew graph: meta-properties are not representable in FalkorDB
 strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXvertexProperties_hasXstartTime_gtX2005XXXX_V_valuesXlocationX	unsupported	dataset: crew graph: meta-properties are not representable in FalkorDB
 strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXvertices_hasXname_neqXstephenXX_vertexProperties_hasXstartTime_gtX2005XXXX_V_propertiesXlocationX_value	unsupported	dataset: crew graph: meta-properties are not representable in FalkorDB
 strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXvertices_hasXname_neqXstephenXX_vertexProperties_hasXstartTime_gtX2005XXXX_V_valuesXlocationX	unsupported	dataset: crew graph: meta-properties are not representable in FalkorDB
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXvertices_hasXname_withinXripple_josh_markoXXX_V_asXaX_out_in_asXbX_dedupXa_bX_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXvertices_inXknowsX_hasXname_markoXXX_V_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXvertices_inXknowsX_whereXoutXcreatedX_hasXname_lopXXXX_V_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXvertices_in_hasXname_markoXXX_V_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXvertices_in_hasXname_markoX_outXcreatedX_hasXname_lopXXXX_V_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXvertices_orXboth_hasXname_markoX_hasXname_markoXXXX_V_name	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
-strategies/VertexProgramRestrictionStrategy.feature	g_withStrategiesXVertexProgramRestrictionStrategyX_withoutStrategiesXVertexProgramStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXvertices_hasXname_withinXripple_josh_markoXXX_V_asXaX_out_in_asXbX_dedupXa_bX_name	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXvertices_inXknowsX_hasXname_markoXXX_V_name	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXvertices_inXknowsX_whereXoutXcreatedX_hasXname_lopXXXX_V_name	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXvertices_in_hasXname_markoXXX_V_name	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXvertices_in_hasXname_markoX_outXcreatedX_hasXname_lopXXXX_V_name	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/SubgraphStrategy.feature	g_withStrategiesXSubgraphStrategyXvertices_orXboth_hasXname_markoX_hasXname_markoXXXX_V_name	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
+strategies/VertexProgramRestrictionStrategy.feature	g_withStrategiesXVertexProgramRestrictionStrategyX_withoutStrategiesXVertexProgramStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
 strategies/VertexProgramRestrictionStrategy.feature	g_withStrategiesXVertexProgramRestrictionStrategy_VertexProgramStrategyX_V	pass	client-side: the expected error is raised before any request reaches FalkorGremlin
 strategies/VertexProgramRestrictionStrategy.feature	g_withoutStrategiesXVertexProgramRestrictionStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)
-strategies/VertexProgramStrategy.feature	g_withStrategiesXVertexProgramStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x29 (TRAVERSALSTRATEGY)
+strategies/VertexProgramStrategy.feature	g_withStrategiesXVertexProgramStrategyX_V	unsupported	rejected: 498 Traversal strategies other than with() options are unsupported
 strategies/VertexProgramStrategy.feature	g_withoutStrategiesXVertexProgramStrategyX_V	unsupported	rejected: 498 Unsupported GraphBinary type 0x06 (CLASS)

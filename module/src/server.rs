@@ -4,8 +4,8 @@ use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use futures_util::{SinkExt, StreamExt};
 use gremlin_core::{
-    compile_with_result_limit, decode_request, encode_authenticate, encode_error, encode_success,
-    request_id, Request, Value,
+    compile_with_result_limit, decode_request, encode_authenticate, encode_batches, encode_error,
+    encode_success, request_id, request_options, Request, Value,
 };
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
@@ -325,8 +325,8 @@ async fn serve_connection(
                     }
                 };
                 if let Some(connection) = backend.as_mut() {
-                    let response = execute_request(connection, &config, request).await;
-                    if send_response(&mut socket, response).await.is_err() {
+                    let responses = execute_request(connection, &config, request).await;
+                    if send_responses(&mut socket, responses).await.is_err() {
                         return;
                     }
                 } else if request.op == "authentication" {
@@ -360,13 +360,13 @@ async fn serve_connection(
                     drop(connection);
                     pending_bytes = 0;
                     for request in std::mem::take(&mut pending) {
-                        let response = execute_request(
+                        let responses = execute_request(
                             backend.as_mut().expect("authenticated connection exists"),
                             &config,
                             request,
                         )
                         .await;
-                        if send_response(&mut socket, response).await.is_err() {
+                        if send_responses(&mut socket, responses).await.is_err() {
                             return;
                         }
                     }
@@ -541,44 +541,61 @@ async fn execute_request(
     connection: &mut backend::BackendConnection,
     config: &Config,
     request: Request,
-) -> Vec<u8> {
-    let compiled = match compile_with_result_limit(&request, config.max_results) {
-        Ok(compiled) => compiled,
-        Err(error) => return encode_error(request.id, 498, &error.to_string()),
+) -> Vec<Vec<u8>> {
+    let reject = |status, message: &str| vec![encode_error(request.id, status, message)];
+    let compiled = compile_with_result_limit(&request, config.max_results);
+    let (compiled, options) = match (compiled, request_options(&request)) {
+        (Ok(compiled), Ok(options)) => (compiled, options),
+        (Err(error), _) | (_, Err(error)) => return reject(498, &error.to_string()),
     };
     if compiled.is_write && !config.allow_writes {
-        return encode_error(request.id, 498, "Gremlin writes are disabled");
+        return reject(498, "Gremlin writes are disabled");
     }
     if compiled.drops_all && !config.allow_drop_all {
-        return encode_error(
-            request.id,
+        return reject(
             498,
             "Dropping every vertex or edge requires the allow-drop-all module option",
         );
     }
-    let query = backend::query(
-        connection,
-        &config.graph,
-        &compiled,
-        config.query_timeout_ms,
-    );
-    let result = timeout(Duration::from_millis(config.query_timeout_ms), query).await;
+    // A client may lower the configured timeout, but not raise it.
+    let timeout_ms = options
+        .evaluation_timeout_ms
+        .map_or(config.query_timeout_ms, |requested| {
+            requested.min(config.query_timeout_ms)
+        });
+    let query = backend::query(connection, &config.graph, &compiled, timeout_ms);
+    let result = timeout(Duration::from_millis(timeout_ms), query).await;
     match result {
-        Ok(Ok(values)) => match encode_success(request.id, &values) {
-            Ok(response) => response,
-            Err(error) => encode_error(request.id, 500, &backend::result_error(&compiled, error)),
-        },
-        Ok(Err(error)) => encode_error(request.id, 500, &error),
+        Ok(Ok(values)) => {
+            let encoded = match options.batch_size {
+                Some(size) => encode_batches(request.id, &values, size),
+                None => encode_success(request.id, &values).map(|response| vec![response]),
+            };
+            encoded.unwrap_or_else(|error| reject(500, &backend::result_error(&compiled, error)))
+        }
+        Ok(Err(error)) => reject(500, &error),
         Err(_) => {
             connection.reset();
-            let message = if compiled.is_write {
-                "Traversal timed out; the write may have been applied"
-            } else {
-                "Traversal exceeded the configured timeout"
-            };
-            encode_error(request.id, 500, message)
+            reject(
+                500,
+                if compiled.is_write {
+                    "Traversal timed out; the write may have been applied"
+                } else {
+                    "Traversal exceeded its timeout"
+                },
+            )
         }
     }
+}
+
+async fn send_responses(
+    socket: &mut ClientSocket,
+    responses: Vec<Vec<u8>>,
+) -> Result<(), tokio_tungstenite::tungstenite::Error> {
+    for response in responses {
+        send_response(socket, response).await?;
+    }
+    Ok(())
 }
 
 async fn send_response(
