@@ -295,9 +295,19 @@ traversal, so `limit(2).has(...)` and `has(...).limit(2)` differ. Filters,
   Without `order()`, the elements that a range selects are unspecified.
 
 Other predicates (`P.typeOf()` and `TextP.regex()`), and `valueMap(true)` and
-`with()` modulators, are unsupported. Traversal strategies/source instructions, scripts, lambdas,
+`with()` modulators, are unsupported. Traversal strategies other than the options below, scripts, lambdas,
 sessions, transactions, other processors, aliases besides `g`, and unlisted
 steps and request arguments are unsupported.
+
+Set these options for one request with `g.with(name, value)` in Java, `g.with_(name, value)`
+in Python, or the driver's request options:
+
+| Option | Meaning |
+| --- | --- |
+| `evaluationTimeout` | Milliseconds, at least 1. Lowers `query-timeout-ms` for this request; a higher value has no effect |
+| `batchSize` | Largest number of results in one message, at least 1. Without it, all results arrive in one message |
+| `materializeProperties` | Only `tokens`, which is how elements are always returned |
+| `userAgent` | Accepted and ignored |
 
 ### Opt-in writes
 

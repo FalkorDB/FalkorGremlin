@@ -14,7 +14,7 @@ standard Java and Python 3.8 drivers. Each traversal becomes one FalkorDB query.
 | --- | --- |
 | Reads | Traversal, filters with comparisons and combined predicates, ordering, paging, labels, paths, `union()`, and `choose()` work. Aggregation and `repeat()` do not |
 | Writes | Create, update, merge, and delete work when `allow-writes` is on. Transactions and property deletion do not |
-| Compatibility | 229 of 2,095 TinkerPop 3.8.3 scenarios pass, 1,831 are rejected, 14 are skipped, and 21 differ |
+| Compatibility | 230 of 2,095 TinkerPop 3.8.3 scenarios pass, 1,830 are rejected, 14 are skipped, and 21 differ |
 | Correctness | The 21 differences all come from FalkorDB storing every integer as 64 bits. Unsupported steps are meant to fail with an error, not return a wrong result |
 | Operations | Loopback by default, remote access with TLS, one graph per module, no metrics |
 | Releases | 0.1.0 is tagged but not published, so users must build from source. The full test suites run on x86-64 Linux with FalkorDB 6.4.0 on Valkey and Redis |
@@ -101,9 +101,8 @@ query timeout.
 
 ### 5. Protocol options
 
-Accept `evaluationTimeout`, `userAgent`, and `materializeProperties`, then
-`batchSize`. The [protocol roadmap](protocol-roadmap.md) has the scope and tests.
-This work is independent and can move earlier if a client needs it.
+Done: `evaluationTimeout`, `userAgent`, `materializeProperties`, and `batchSize`. The
+[protocol roadmap](protocol-roadmap.md) has the details.
 
 ## Later, when users ask
 

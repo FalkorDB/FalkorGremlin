@@ -19,6 +19,7 @@ import org.apache.tinkerpop.gremlin.process.traversal.TextP;
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversal;
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversalSource;
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.__;
+import org.apache.tinkerpop.gremlin.process.traversal.strategy.verification.ReadOnlyStrategy;
 import org.apache.tinkerpop.gremlin.process.traversal.strategy.optimization.LazyBarrierStrategy;
 import org.apache.tinkerpop.gremlin.structure.Edge;
 import org.apache.tinkerpop.gremlin.structure.Graph;
@@ -44,8 +45,9 @@ public final class DriverCheck {
             checkExistingSubset();
             checkEdgeStartsAndUndirectedSteps();
             checkPredicates();
-        checkFilterSteps();
-        checkElementForms();
+            checkFilterSteps();
+            checkElementForms();
+            checkRequestOptions();
             checkProjections();
             checkOrderAndRange();
             checkPathsAndBranches();
@@ -129,6 +131,41 @@ public final class DriverCheck {
         same("inE otherV", g -> g.V().has("name", "Carol").inE().otherV().values("name"));
         same("deduplicated bothE", g -> g.V().bothE().dedup().count());
         same("bothE edge references", g -> g.V().has("name", "Carol").bothE().id());
+    }
+
+    private static void checkRequestOptions() {
+        final GraphTraversalSource options = actual.with("evaluationTimeout", 4000L).with("userAgent", "test")
+                .with("materializeProperties", "tokens");
+        for (int size : new int[] {1, 2, 3, 100}) {
+            equal("batchSize " + size, canonicalize(expected.V().both().values("name").toList()),
+                    canonicalize(options.with("batchSize", size).V().both().values("name").toList()));
+        }
+        rejected("zero batchSize", g -> g.with("batchSize", 0).V());
+        rejected("negative evaluationTimeout", g -> g.with("evaluationTimeout", -1L).V());
+        rejected("materializeProperties all", g -> g.with("materializeProperties", "all").V());
+        rejected("unknown option", g -> g.with("unknown", 1).V());
+        rejected("other strategy", g -> g.withStrategies(ReadOnlyStrategy.instance()).V());
+        GraphTraversal<Vertex, Vertex> slow = actual.with("evaluationTimeout", 50L).V();
+        for (int hop = 0; hop < 16; hop++) {
+            slow = slow.both();
+        }
+        final long start = System.nanoTime();
+        try {
+            slow.count().next();
+        } catch (RuntimeException failure) {
+            if (System.nanoTime() - start > 3_000_000_000L) {
+                throw new AssertionError("evaluationTimeout had no effect", failure);
+            }
+            for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+                if (cause instanceof ResponseException
+                        && ((ResponseException) cause).getResponseStatusCode().getValue() == 500
+                        && cause.getMessage().toLowerCase().contains("time")) {
+                    return;
+                }
+            }
+            throw failure;
+        }
+        throw new AssertionError("a slow traversal must time out");
     }
 
     private static void checkElementForms() {

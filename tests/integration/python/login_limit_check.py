@@ -17,12 +17,13 @@ PORT = int(os.environ["FALKORGREMLIN_TEST_GREMLIN_PORT"])
 MAX_CONNECTIONS = 64
 
 
-async def login(session, password):
+async def login(session, password, query=None, **options):
     """Opens a connection, sends one query, and logs in. Returns the socket and the status."""
     serializer = GraphBinarySerializersV1()
     socket = await session.ws_connect(f"ws://127.0.0.1:{PORT}/gremlin")
-    bytecode = traversal().with_remote(None).V().count().bytecode
-    query = RequestMessage("traversal", "bytecode", {"gremlin": bytecode, "aliases": {"g": "g"}})
+    query = query or traversal().with_remote(None).V().count()
+    arguments = {"gremlin": query.bytecode, "aliases": {"g": "g"}, **options}
+    query = RequestMessage("traversal", "bytecode", arguments)
     sasl = base64.b64encode(f"\0default\0{password}".encode()).decode()
     credentials = RequestMessage("traversal", "authentication", {"sasl": sasl})
     for request, expected in ((query, 407), (credentials, None)):
@@ -101,12 +102,24 @@ async def logged_in_connections_are_limited(session):
             await socket.close()
 
 
+async def disconnecting_between_batches_frees_the_place(session):
+    query = traversal().with_remote(None).V().both().both().both().both().both()
+    for _ in range(MAX_CONNECTIONS + 5):
+        socket, status = await login(session, "secret", query, batchSize=1)
+        assert status["code"] == 206, status
+        socket._response.connection.transport.abort()
+    socket, status = await login(session, "secret")
+    assert status["code"] == 200, status
+    await socket.close()
+
+
 async def main():
     async with ClientSession(connector=TCPConnector(limit=0)) as session:
         await idle_connections_do_not_block_logins(session)
         await failed_logins_are_slow(session)
         await evicted_guesses_still_count(session)
         await logged_in_connections_are_limited(session)
+        await disconnecting_between_batches_frees_the_place(session)
     print("Clients that have not logged in do not block others")
 
 

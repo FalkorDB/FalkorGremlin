@@ -82,6 +82,9 @@ def main(directory, dictionary):
         arguments = {"gremlin": item.bytecode, "aliases": {"g": "g"}}
         write(f"traversal-{index}", RequestMessage("traversal", "bytecode", arguments))
     write("login", RequestMessage("traversal", "authentication", {"sasl": "AGRlZmF1bHQAc2VjcmV0"}))
+    options = traversal().with_remote(None).with_("evaluationTimeout", 5).with_("userAgent", "x").V()
+    arguments = {"gremlin": options.bytecode, "aliases": {"g": "g"}, "batchSize": 8}
+    write("options", RequestMessage("traversal", "bytecode", arguments))
     write("eval", RequestMessage("", "eval", {"gremlin": "g.V()", "batchSize": 8}))
 
     # libFuzzer's own mutations rarely produce whole step names.
@@ -90,7 +93,7 @@ def main(directory, dictionary):
         encoded = len(name).to_bytes(4, "big") + name.encode()
         lines.append('"' + "".join(f"\\x{byte:02x}" for byte in encoded) + '"\n')
     pathlib.Path(dictionary).write_text("".join(lines))
-    print(f"Wrote {len(TRAVERSALS) + 2} requests and {len(lines)} dictionary entries")
+    print(f"Wrote {len(TRAVERSALS) + 3} requests and {len(lines)} dictionary entries")
 
 
 if __name__ == "__main__":
