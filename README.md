@@ -17,7 +17,7 @@ The image is FalkorDB 6.4.0 with the module added. Start it on Linux, add some d
 and run an example from [Driver connection](#driver-connection):
 
 ```sh
-docker run -d --name falkorgremlin --network host \
+docker run -d --name falkorgremlin --network host -e BROWSER=0 \
   -e VALKEY_ARGS="--bind 127.0.0.1 --requirepass secret" \
   -e GREMLIN_GRAPH=social falkorgremlin
 until docker exec falkorgremlin redis-cli -a secret PING 2>/dev/null | grep -q PONG; do sleep 1; done
@@ -27,8 +27,9 @@ docker exec falkorgremlin redis-cli -a secret GRAPH.QUERY social \
 
 `GREMLIN_GRAPH` is the graph to serve, `g` by default. `GREMLIN_ARGS` adds
 [module options](#build-and-load), such as `allow-writes true`. The example keeps
-Valkey local too; choose a strong password if you change that. Host networking is
-needed because the module accepts only local connections by default. To publish port
+Valkey local too, and turns off the FalkorDB browser, which would accept remote
+connections. Choose a strong password if you change that. Host networking is needed
+because the module accepts only local connections by default. To publish port
 8182 instead, set up [TLS](#remote-connections).
 
 ## Build and load
