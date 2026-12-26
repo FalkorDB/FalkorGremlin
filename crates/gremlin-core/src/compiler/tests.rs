@@ -1,0 +1,1328 @@
+use super::*;
+use crate::protocol::{Instruction, Request, Value};
+use std::collections::BTreeMap;
+
+fn request(steps: Vec<Instruction>) -> Request {
+    Request {
+        id: [0; 16],
+        op: "bytecode".into(),
+        processor: "traversal".into(),
+        args: BTreeMap::from([
+            (
+                "aliases".into(),
+                Value::Map(BTreeMap::from([("g".into(), Value::String("g".into()))])),
+            ),
+            (
+                "gremlin".into(),
+                Value::Bytecode {
+                    steps,
+                    sources: vec![],
+                },
+            ),
+        ]),
+    }
+}
+
+fn step(operator: &str, args: Vec<Value>) -> Instruction {
+    Instruction {
+        operator: operator.into(),
+        args,
+    }
+}
+
+#[test]
+fn compiles_count_with_parameterized_label() {
+    let request = request(vec![
+        step("V", vec![]),
+        step("hasLabel", vec![Value::String("Person' MATCH (x)".into())]),
+        step("count", vec![]),
+    ]);
+    let query = compile(&request).unwrap();
+    assert_eq!(
+        query.text,
+        "CYPHER p0=\"Person' MATCH (x)\" MATCH (v0) WHERE ($p0 IN labels(v0)) WITH v0 AS result RETURN count(result)"
+    );
+    assert_eq!(query.kind, ResultKind::Scalar);
+}
+
+#[test]
+fn compiles_has_out_values_without_interpolating_identifiers() {
+    let request = request(vec![
+        step("V", vec![]),
+        step(
+            "has",
+            vec![
+                Value::String("name'{};".into()),
+                Value::String("Ada".into()),
+            ],
+        ),
+        step("out", vec![Value::String("KNOWS".into())]),
+        step("values", vec![Value::String("name".into())]),
+    ]);
+    let query = compile(&request).unwrap();
+    assert!(query.text.contains("v0.`name'{};` = $p0"));
+    assert!(query.text.contains("type(e2) = $p1"));
+    assert!(query.text.contains("v1.`name` AS result"));
+    assert!(query
+        .text
+        .starts_with("CYPHER p0=\"Ada\" p1=\"KNOWS\" p2=10001 "));
+}
+
+#[test]
+fn compiles_edge_direction_and_endpoint_steps() {
+    let query = compile(&request(vec![
+        step("V", vec![]),
+        step("outE", vec![Value::String("LIKES".into())]),
+        step("inV", vec![]),
+        step("id", vec![]),
+    ]))
+    .unwrap();
+    assert!(query.text.contains("MATCH (v0)-[e2]->(v1)"));
+    assert!(query.text.contains("type(e2) = $p0"));
+    assert!(query.text.contains("WITH id(v1) AS result"));
+
+    let revisit = compile(&request(vec![
+        step("V", vec![]),
+        step("out", vec![Value::String("KNOWS".into())]),
+        step("in", vec![Value::String("KNOWS".into())]),
+    ]))
+    .unwrap();
+    assert!(revisit
+        .text
+        .contains("MATCH (v0)-[e2]->(v1) MATCH (v3)-[e4]->(v1)"));
+}
+
+#[test]
+fn rejects_backticks_where_falkordb_cannot_quote_them() {
+    let key = || string("a` = 1 OR `b");
+    for steps in [
+        vec![step("has", vec![key(), Value::Int(1)])],
+        vec![step("values", vec![key()])],
+        vec![step("order", vec![]), step("by", vec![key()])],
+        vec![
+            step("as", vec![string("x"), string("y")]),
+            step("select", vec![string("x"), string("y")]),
+            step("by", vec![key()]),
+        ],
+    ] {
+        let mut traversal = vec![step("V", vec![])];
+        traversal.extend(steps);
+        let error = compile(&request(traversal)).unwrap_err();
+        assert!(error.0.contains("backtick"), "{error}");
+    }
+    for steps in [
+        step("valueMap", vec![key()]),
+        step("elementMap", vec![key()]),
+        step("values", vec![key(), string("c")]),
+    ] {
+        let query = compile(&request(vec![step("V", vec![]), steps])).unwrap();
+        assert!(query.text.starts_with("CYPHER p0=\"a` = 1 OR `b\""));
+    }
+}
+
+#[test]
+fn applies_dedup_limit_before_count() {
+    let query = compile(&request(vec![
+        step("V", vec![]),
+        step("dedup", vec![]),
+        step("limit", vec![Value::Long(7)]),
+        step("count", vec![]),
+    ]))
+    .unwrap();
+    assert!(query
+        .text
+        .contains("WITH DISTINCT result UNWIND [0] AS barrier WITH result LIMIT $p0 RETURN result } RETURN count(result)"));
+}
+
+#[test]
+fn orders_elements_before_projection_with_gremlin_semantics() {
+    let query = compile(&request(vec![
+        step("V", vec![]),
+        step("order", vec![]),
+        step("by", vec![string("a'ge"), Value::Order(Order::Desc)]),
+        step("by", vec![Value::Token(Token::Label)]),
+        step("skip", vec![Value::Int(1)]),
+        step("values", vec![string("name")]),
+        step("limit", vec![Value::Int(2)]),
+    ]))
+    .unwrap();
+    assert_eq!(
+        query.text,
+        "CYPHER p0=1 p1=2 MATCH (v0) WHERE v0.`a'ge` IS NOT NULL WITH v0 ORDER BY CASE typeOf(v0.`a'ge`) WHEN 'Boolean' THEN 0 WHEN 'Integer' THEN 1 WHEN 'Float' THEN 1 WHEN 'String' THEN 2 ELSE 3 END DESC, v0.`a'ge` DESC, coalesce(head(labels(v0)), ''), id(v0) WITH v0 WITH v0 UNWIND [0] AS barrier WITH v0 SKIP $p0 WITH v0 WITH v0.`name` AS result WHERE result IS NOT NULL UNWIND [0] AS barrier WITH result LIMIT $p1 RETURN result AS c0, toJSON(result) AS c1 UNION ALL RETURN null AS c0, null AS c1"
+    );
+
+    // A later order() is primary; the earlier one only breaks ties.
+    let stable = compile(&request(vec![
+        step("V", vec![]),
+        step("order", vec![]),
+        step("by", vec![Value::Token(Token::Label)]),
+        step("order", vec![]),
+        step(
+            "by",
+            vec![Value::Token(Token::Id), Value::Order(Order::Desc)],
+        ),
+    ]))
+    .unwrap();
+    assert!(stable
+        .text
+        .contains("ORDER BY id(v0) DESC, coalesce(head(labels(v0)), ''), id(v0) "));
+
+    // The earlier tie-breaker survives a move to another element.
+    let label = || step("by", vec![Value::Token(Token::Label)]);
+    let moved = compile(&request(vec![
+        step("E", vec![]),
+        step("order", vec![]),
+        label(),
+        step("inV", vec![]),
+        step("order", vec![]),
+        label(),
+    ]))
+    .unwrap();
+    assert!(
+        moved
+            .text
+            .contains("ORDER BY coalesce(head(labels(v2)), ''), type(e1), id(e1), id(v2) "),
+        "{}",
+        moved.text
+    );
+
+    let deduplicated = compile(&request(vec![
+        step("V", vec![]),
+        step("dedup", vec![]),
+        step("order", vec![]),
+        step(
+            "by",
+            vec![Value::Token(Token::Id), Value::Order(Order::Desc)],
+        ),
+        step("order", vec![]),
+        label(),
+    ]))
+    .unwrap();
+    assert!(
+        deduplicated.text.contains(
+            "ORDER BY coalesce(head(labels(result)), ''), id(result) DESC, id(result) UNWIND"
+        ),
+        "{}",
+        deduplicated.text
+    );
+}
+
+#[test]
+fn orders_projected_values_without_element_keys() {
+    let query = compile(&request(vec![
+        step("V", vec![]),
+        step("order", vec![]),
+        step("by", vec![string("age")]),
+        step("values", vec![string("name")]),
+        step("order", vec![]),
+        step("by", vec![Value::Order(Order::Desc)]),
+    ]))
+    .unwrap();
+    assert!(query.text.contains(
+        "WHERE result IS NOT NULL WITH result ORDER BY CASE typeOf(result) WHEN 'Boolean' THEN 0 WHEN 'Integer' THEN 1 WHEN 'Float' THEN 1 WHEN 'String' THEN 2 ELSE 3 END DESC, result DESC UNWIND [0] AS barrier WITH result LIMIT"
+    ));
+
+    let edges = compile(&request(vec![
+        step("V", vec![]),
+        step("outE", vec![]),
+        step("dedup", vec![]),
+        step("order", vec![]),
+        step("by", vec![string("weight")]),
+    ]))
+    .unwrap();
+    assert!(edges.text.contains(
+        "WITH DISTINCT result, in_vertex, out_vertex WITH result, in_vertex, out_vertex WHERE result.`weight` IS NOT NULL WITH result, in_vertex, out_vertex ORDER BY"
+    ));
+}
+
+#[test]
+fn composes_range_windows() {
+    let int = Value::Int;
+    for (steps, expected) in [
+        (
+            vec![("range", vec![int(1), int(3)])],
+            "SKIP $p0 LIMIT $p1|p0=1 p1=2 ",
+        ),
+        (vec![("range", vec![int(0), int(3)])], "LIMIT $p0|p0=3 "),
+        (
+            vec![("range", vec![int(2), int(2)])],
+            "SKIP $p0 LIMIT $p1|p0=2 p1=0 ",
+        ),
+        (
+            vec![("range", vec![int(2), int(-1)])],
+            "SKIP $p0 LIMIT $p1|p0=2 p1=10001 ",
+        ),
+        (
+            vec![("skip", vec![Value::Long(4)])],
+            "SKIP $p0 LIMIT $p1|p0=4 p1=10001 ",
+        ),
+        (
+            vec![("limit", vec![int(5)]), ("skip", vec![int(2)])],
+            "SKIP $p0 LIMIT $p1|p0=2 p1=3 ",
+        ),
+        (
+            vec![("limit", vec![int(2)]), ("skip", vec![int(5)])],
+            "SKIP $p0 LIMIT $p1|p0=5 p1=0 ",
+        ),
+        (
+            vec![
+                ("range", vec![int(2), int(8)]),
+                ("range", vec![int(1), int(4)]),
+            ],
+            "SKIP $p0 LIMIT $p1|p0=3 p1=3 ",
+        ),
+        (
+            vec![
+                ("skip", vec![Value::Long(i64::MAX)]),
+                ("skip", vec![int(1)]),
+            ],
+            "SKIP $p0 LIMIT $p1|p0=9223372036854775807 p1=10001 ",
+        ),
+    ] {
+        let mut traversal = vec![step("V", vec![])];
+        traversal.extend(steps.into_iter().map(|(name, args)| step(name, args)));
+        let (clause, params) = expected.split_once('|').unwrap();
+        let query = compile(&request(traversal)).unwrap();
+        assert!(
+            query.text.starts_with(&format!("CYPHER {params}")),
+            "{}",
+            query.text
+        );
+        assert!(
+            query.text.contains(&format!(
+                "UNWIND [0] AS barrier WITH result {clause} RETURN "
+            )),
+            "{}",
+            query.text
+        );
+    }
+
+    let count = compile(&request(vec![
+        step("V", vec![]),
+        step("range", vec![int(1), int(3)]),
+        step("count", vec![]),
+    ]))
+    .unwrap();
+    assert!(count.text.ends_with(
+        "UNWIND [0] AS barrier WITH result SKIP $p0 LIMIT $p1 RETURN result } RETURN count(result)"
+    ));
+}
+
+#[test]
+fn rejects_unsupported_order_and_range_forms() {
+    let int = Value::Int;
+    for steps in [
+        vec![step("by", vec![string("name")])],
+        vec![step("order", vec![string("local")])],
+        vec![step("order", vec![]), step("by", vec![int(1)])],
+        vec![
+            step("order", vec![]),
+            step("by", vec![string("name"), string("asc")]),
+        ],
+        vec![
+            step("order", vec![]),
+            step(
+                "by",
+                vec![Value::Bytecode {
+                    steps: vec![],
+                    sources: vec![],
+                }],
+            ),
+        ],
+        vec![
+            step("values", vec![string("name")]),
+            step("order", vec![]),
+            step("by", vec![string("name")]),
+        ],
+        vec![step("valueMap", vec![]), step("order", vec![])],
+        vec![step("elementMap", vec![]), step("order", vec![])],
+        vec![step("order", vec![]), step("out", vec![])],
+        vec![step("limit", vec![int(1)]), step("bothE", vec![])],
+        vec![
+            step("order", vec![]),
+            step("dedup", vec![]),
+            step("order", vec![]),
+        ],
+        vec![step("range", vec![int(1)])],
+        vec![step("range", vec![int(2), int(1)])],
+        vec![step("range", vec![int(-1), int(1)])],
+        vec![step("range", vec![int(0), int(-2)])],
+        vec![step("range", vec![int(0), int(10_001)])],
+        vec![step("limit", vec![int(10_001)])],
+        vec![
+            step("limit", vec![int(1)]),
+            step("limit", vec![int(10_001)]),
+        ],
+        vec![step("skip", vec![int(-1)])],
+        vec![step("skip", vec![])],
+    ] {
+        let mut traversal = vec![step("V", vec![])];
+        traversal.extend(steps);
+        assert!(
+            compile(&request(traversal.clone())).is_err(),
+            "{traversal:?}"
+        );
+    }
+}
+
+fn nested(steps: Vec<Instruction>) -> Value {
+    Value::Bytecode {
+        steps,
+        sources: vec![],
+    }
+}
+
+#[test]
+fn compiles_labels_and_paths_from_bound_variables() {
+    let steps = |last: Vec<Instruction>| {
+        let mut steps = vec![
+            step("V", vec![]),
+            step("as", vec![string("a\"")]),
+            step("out", vec![]),
+        ];
+        steps.extend(last);
+        steps
+    };
+    let select = compile(&request(steps(vec![
+        step("as", vec![string("b")]),
+        step("select", vec![string("a\""), string("b")]),
+        step("by", vec![string("name")]),
+        step("by", vec![Value::Token(Token::Id)]),
+    ])))
+    .unwrap();
+    assert_eq!(select.kind, ResultKind::Select);
+    assert!(select.text.starts_with("CYPHER p0=\"a\\\"\" p1=\"b\" "));
+    assert!(select.text.contains(
+        "WHERE v0.`name` IS NOT NULL WITH v0, e2, v1 WITH [[$p0, [2, v0.`name`]], [$p1, [2, id(v1)]]] AS result"
+    ), "{}", select.text);
+
+    let path = compile(&request(steps(vec![step("path", vec![])]))).unwrap();
+    assert_eq!(path.kind, ResultKind::Path);
+    assert!(path.text.contains(
+        "[[[$p0], [0, id(v0), coalesce(head(labels(v0)), '')]], [[], [0, id(v1), coalesce(head(labels(v1)), '')]]]"
+    ), "{}", path.text);
+
+    let compare = compile(&request(steps(vec![step(
+        "where",
+        vec![Value::Predicate {
+            text: false,
+            name: "neq".into(),
+            args: vec![string("a\"")],
+        }],
+    )])))
+    .unwrap();
+    assert!(compare.text.contains("WHERE id(v1) <> id(v0)"));
+}
+
+#[test]
+fn compiles_branches_to_subqueries() {
+    let out = |label: &str| nested(vec![step("out", vec![string(label)])]);
+    let filtered = compile(&request(vec![
+        step("V", vec![]),
+        step("where", vec![out("K")]),
+        step("not", vec![out("L")]),
+    ]))
+    .unwrap();
+    assert!(filtered.text.contains(
+        "MATCH (v0) WITH v0 CALL { WITH v0 WITH v0 MATCH (v0)-[e2]->(v1) WHERE type(e2) = $p0 WITH v0, e2, v1 WITH 1 AS u3 UNWIND [0] AS barrier WITH u3 LIMIT 1 RETURN count(*) AS w4 } WITH v0, w4 WHERE w4 > 0 WITH v0, w4 CALL {"
+    ), "{}", filtered.text);
+
+    let edge_values = compile(&request(vec![
+        step("V", vec![]),
+        step(
+            "union",
+            vec![
+                nested(vec![step("outE", vec![]), step("id", vec![])]),
+                nested(vec![step("inE", vec![]), step("id", vec![])]),
+            ],
+        ),
+    ]))
+    .unwrap();
+    assert!(!edge_values.text.contains("_other"));
+
+    let choose = compile(&request(vec![
+        step("V", vec![]),
+        step(
+            "choose",
+            vec![
+                out("K"),
+                nested(vec![step("values", vec![string("name")])]),
+                nested(vec![step("id", vec![])]),
+            ],
+        ),
+    ]))
+    .unwrap();
+    assert_eq!(choose.kind, ResultKind::Property);
+    // One between the branches and one before the end marker.
+    assert_eq!(choose.text.matches(" UNION ALL ").count(), 2);
+    assert!(choose.text.contains("WHERE w4 > 0") && choose.text.contains("WHERE w4 = 0"));
+}
+
+#[test]
+fn rejects_unsupported_labels_and_branches() {
+    let identity = || nested(vec![step("identity", vec![])]);
+    let label = |name: &str| step("as", vec![string(name)]);
+    let compare = |name: &str, label: &str| Value::Predicate {
+        text: false,
+        name: name.into(),
+        args: vec![string(label)],
+    };
+    let mut rejected = vec![
+        vec![step("as", vec![])],
+        vec![step("select", vec![string("missing")])],
+        vec![label("a"), step("select", vec![string("a"), string("a")])],
+        vec![
+            label("a"),
+            step("select", vec![string("a")]),
+            step("by", vec![identity()]),
+        ],
+        vec![step("values", vec![string("k")]), step("path", vec![])],
+        vec![step("path", vec![]), step("order", vec![])],
+        vec![step("union", vec![identity()]), step("path", vec![])],
+        vec![step("union", vec![])],
+        vec![step(
+            "union",
+            vec![identity(), nested(vec![step("outE", vec![])])],
+        )],
+        vec![step(
+            "union",
+            vec![identity(), nested(vec![step("id", vec![])])],
+        )],
+        vec![step("choose", vec![identity()])],
+        vec![step("choose", vec![Value::Token(Token::Label), identity()])],
+        vec![step("order", vec![]), step("union", vec![identity()])],
+        vec![
+            step("limit", vec![Value::Int(1)]),
+            step("where", vec![identity()]),
+        ],
+        vec![label("a"), step("where", vec![compare("gt", "a")])],
+        vec![label("a"), step("where", vec![compare("eq", "b")])],
+        vec![
+            label("a"),
+            step("outE", vec![]),
+            step("where", vec![compare("eq", "a")]),
+        ],
+        vec![
+            step("outE", vec![]),
+            label("e"),
+            step("inV", vec![]),
+            step("select", vec![string("e")]),
+            step("otherV", vec![]),
+        ],
+        vec![step(
+            "where",
+            vec![nested(vec![step("out", vec![]); MAX_NESTED_STEPS + 1])],
+        )],
+    ];
+    rejected.push(vec![step(
+        "union",
+        vec![nested(vec![]); MAX_NESTED_STEPS + 1],
+    )]);
+    for inner in [
+        "limit", "order", "dedup", "count", "as", "select", "path", "drop", "addV", "repeat",
+        "property",
+    ] {
+        rejected.push(vec![step("where", vec![nested(vec![step(inner, vec![])])])]);
+    }
+    for steps in rejected {
+        let mut traversal = vec![step("V", vec![])];
+        traversal.extend(steps);
+        assert!(
+            compile(&request(traversal.clone())).is_err(),
+            "{traversal:?}"
+        );
+    }
+}
+
+#[test]
+fn compiles_merges_to_one_atomic_query() {
+    let label = |name: &str| (Value::Token(Token::Label), string(name));
+    let pair = |key: &str, value: Value| (string(key), value);
+    let option = |event: Merge, map: Value| step("option", vec![Value::Merge(event), map]);
+    let map = |entries: &[(&str, Value)]| {
+        Value::Map(
+            entries
+                .iter()
+                .map(|(key, value)| ((*key).to_owned(), value.clone()))
+                .collect(),
+        )
+    };
+
+    let vertex = compile(&request(vec![
+        step(
+            "mergeV",
+            vec![Value::Entries(vec![
+                label("Person"),
+                pair("name", string("a\"b")),
+            ])],
+        ),
+        option(Merge::OnCreate, map(&[("created", Value::Int(1))])),
+        option(Merge::OnMatch, map(&[("seen", Value::Boolean(true))])),
+    ]))
+    .unwrap();
+    assert!(vertex.is_write);
+    assert_eq!(vertex.kind, ResultKind::Vertex);
+    assert_eq!(
+        vertex.text,
+        format!("CYPHER p0=\"a\\\"b\" p1=1 p2=true MERGE (result:`Person` {{`name`: $p0}}) ON CREATE SET result.`created` = $p1 ON MATCH SET result.`seen` = $p2 RETURN {VERTEX_COLUMNS}")
+    );
+
+    let ends = |out: Value| {
+        vec![
+            label("KNOWS"),
+            (Value::Direction(Direction::Out), out),
+            (Value::Direction(Direction::In), Value::Long(2)),
+        ]
+    };
+    let edge = compile(&request(vec![
+        step("mergeE", vec![Value::Entries(ends(Value::Int(1)))]),
+        option(Merge::OnCreate, Value::Null),
+    ]))
+    .unwrap();
+    assert_eq!(
+        edge.text,
+        format!("CYPHER p0=1 p1=2 MATCH (out_vertex), (in_vertex) WHERE id(out_vertex) = $p0 AND id(in_vertex) = $p1 MERGE (out_vertex)-[result:`KNOWS`]->(in_vertex) RETURN {EDGE_COLUMNS}")
+    );
+
+    let person = || {
+        step(
+            "mergeV",
+            vec![Value::Entries(vec![label("P"), pair("k", Value::Int(1))])],
+        )
+    };
+    for steps in [
+        vec![step("mergeV", vec![])],
+        vec![step(
+            "mergeV",
+            vec![Value::Entries(vec![label("bad label")])],
+        )],
+        vec![step(
+            "mergeV",
+            vec![Value::Entries(vec![label("P"), pair("k", Value::Null)])],
+        )],
+        vec![step(
+            "mergeV",
+            vec![Value::Entries(vec![
+                label("P"),
+                (Value::Token(Token::Id), Value::Int(1)),
+            ])],
+        )],
+        vec![step("mergeV", vec![Value::Entries(ends(Value::Int(1)))])],
+        vec![step("mergeE", vec![Value::Entries(vec![label("K")])])],
+        vec![step("mergeE", vec![Value::Entries(ends(string("1")))])],
+        vec![step("mergeE", vec![Value::Entries(ends(Value::Int(-1)))])],
+        vec![step("V", vec![]), person()],
+        vec![person(), step("values", vec![string("k")])],
+        vec![person(), step("property", vec![string("k"), Value::Int(2)])],
+        vec![
+            person(),
+            option(Merge::OnCreate, map(&[("k", Value::Int(2))])),
+        ],
+        vec![
+            person(),
+            option(Merge::OnMatch, Value::Entries(vec![label("Q")])),
+        ],
+        vec![
+            person(),
+            option(Merge::OnMatch, Value::Null),
+            option(Merge::OnMatch, Value::Null),
+        ],
+    ] {
+        assert!(compile(&request(steps.clone())).is_err(), "{steps:?}");
+    }
+
+    for (argument, option_map, expected) in [
+        (
+            map(&[("k", Value::Int(1))]),
+            Value::Null,
+            "MERGE (result {`k`: $p0}) ON CREATE SET result:`vertex` RETURN",
+        ),
+        (
+            Value::Null,
+            Value::Entries(vec![label("P"), pair("k", Value::Int(1))]),
+            "MERGE (result) ON CREATE SET result:`P`, result.`k` = $p0 RETURN",
+        ),
+    ] {
+        let unlabeled = compile(&request(vec![
+            step("mergeV", vec![argument]),
+            option(Merge::OnCreate, option_map),
+        ]))
+        .unwrap();
+        assert!(unlabeled.text.contains(expected), "{}", unlabeled.text);
+    }
+    let relabeled = vec![
+        person(),
+        option(Merge::OnCreate, Value::Entries(vec![label("Q")])),
+    ];
+    assert!(compile(&request(relabeled)).is_err());
+
+    let single = compile(&request(vec![
+        step("addV", vec![string("P")]),
+        step(
+            "property",
+            vec![Value::SingleCardinality, string("k"), Value::Int(1)],
+        ),
+    ]))
+    .unwrap();
+    assert!(single.text.contains("SET result.`k` = $p0"));
+    let edge_update = |args| {
+        compile(&request(vec![
+            step("E", vec![Value::Int(1)]),
+            step("property", args),
+        ]))
+    };
+    assert!(edge_update(vec![string("k"), Value::Int(1)]).is_ok());
+    assert!(edge_update(vec![Value::SingleCardinality, string("k"), Value::Int(1)]).is_err());
+}
+
+#[test]
+fn updates_every_selected_element() {
+    let update = |key: &str| step("property", vec![string(key), Value::Int(1)]);
+    let query = compile(&request(vec![
+        step("V", vec![]),
+        step("outE", vec![string("K")]),
+        step("limit", vec![Value::Int(2)]),
+        update("a"),
+        update("b"),
+    ]))
+    .unwrap();
+    assert!(query.is_write);
+    assert_eq!(query.kind, ResultKind::Edge);
+    assert!(query.text.ends_with(&format!(
+        "WITH e2 AS result, v1 AS in_vertex, v0 AS out_vertex SET result.`a` = $p2, result.`b` = $p3 RETURN {EDGE_COLUMNS}"
+    )), "{}", query.text);
+
+    let ids = step("E", vec![Value::Int(1), Value::Int(2)]);
+    assert!(compile(&request(vec![ids, update("a")])).unwrap().is_write);
+
+    for steps in [
+        vec![step("values", vec![string("k")]), update("a")],
+        vec![update("a"), update("a")],
+        vec![update("a"), step("count", vec![])],
+        vec![update("a"), step("limit", vec![Value::Int(1)])],
+        vec![update("a"), step("drop", vec![])],
+        vec![step("count", vec![]), update("a")],
+        vec![update("bad key")],
+        vec![
+            step("outE", vec![]),
+            step(
+                "property",
+                vec![Value::SingleCardinality, string("a"), Value::Int(1)],
+            ),
+        ],
+    ] {
+        // The filter keeps these off the single-element path, which has its own checks.
+        let mut traversal = vec![step("V", vec![]), step("hasLabel", vec![string("P")])];
+        traversal.extend(steps);
+        assert!(compile(&request(traversal)).is_err());
+    }
+}
+
+#[test]
+fn result_limit_does_not_cap_write_windows() {
+    let limit = step("limit", vec![Value::Int(6)]);
+    let range = step("range", vec![Value::Int(1), Value::Int(7)]);
+    let update = step("property", vec![string("k"), Value::Int(1)]);
+    for window in [limit, range] {
+        for (last, allowed) in [
+            (update.clone(), true),
+            (step("drop", vec![]), true),
+            (step("count", vec![]), false),
+        ] {
+            let steps = vec![step("V", vec![]), window.clone(), last];
+            let compiled = compile_with_result_limit(&request(steps), 5);
+            assert_eq!(compiled.is_ok(), allowed);
+            if let Ok(compiled) = compiled {
+                assert!(compiled.text.contains("LIMIT $p"), "{}", compiled.text);
+            }
+        }
+    }
+}
+
+#[test]
+fn detects_drops_of_every_element() {
+    let drops_all = |mut steps: Vec<Instruction>| {
+        steps.push(step("drop", vec![]));
+        let plain = compile(&request(steps.clone())).unwrap().drops_all;
+        steps.push(step("discard", vec![]));
+        assert_eq!(compile(&request(steps)).unwrap().drops_all, plain);
+        plain
+    };
+    for source in ["V", "E"] {
+        assert!(drops_all(vec![step(source, vec![])]));
+        assert!(!drops_all(vec![step(source, vec![Value::Int(1)])]));
+        assert!(!drops_all(vec![
+            step(source, vec![]),
+            step("has", vec![string("k"), Value::Int(1)]),
+        ]));
+    }
+    assert!(drops_all(vec![
+        step("V", vec![]),
+        step("identity", vec![]),
+        step("as", vec![string("a")]),
+        step("order", vec![]),
+        step("by", vec![Value::Token(Token::Id)]),
+    ]));
+    for source in ["V", "E"] {
+        let source = || step(source, vec![]);
+        for steps in [
+            vec![step("dedup", vec![])],
+            vec![step("skip", vec![Value::Int(0)])],
+            vec![step("range", vec![Value::Long(0), Value::Int(-1)])],
+        ] {
+            assert!(drops_all([vec![source()], steps].concat()));
+        }
+        for steps in [
+            vec![step("order", vec![]), step("by", vec![string("k")])],
+            vec![step("skip", vec![Value::Int(1)])],
+            vec![step("range", vec![Value::Int(0), Value::Int(5)])],
+            vec![step("range", vec![Value::Int(1), Value::Int(-1)])],
+        ] {
+            assert!(!drops_all([vec![source()], steps].concat()));
+        }
+    }
+    assert!(!drops_all(vec![
+        step("V", vec![]),
+        step("limit", vec![Value::Int(1)]),
+    ]));
+    assert!(!drops_all(vec![step("V", vec![]), step("outE", vec![])]));
+    assert!(
+        !compile(&request(vec![step("V", vec![])]))
+            .unwrap()
+            .drops_all
+    );
+}
+
+#[test]
+fn trailing_discard_runs_the_traversal_without_results() {
+    let discarded = compile(&request(vec![
+        step("V", vec![]),
+        step("values", vec![string("payload")]),
+        step("limit", vec![Value::Int(2)]),
+        step("discard", vec![]),
+    ]))
+    .unwrap();
+    assert_eq!(discarded.kind, ResultKind::Empty);
+    assert!(discarded.text.ends_with(
+        "UNWIND [0] AS barrier WITH result LIMIT $p0 RETURN result } RETURN count(result)"
+    ));
+
+    for (steps, is_write) in [
+        (vec![step("V", vec![]), step("count", vec![])], false),
+        (vec![step("V", vec![]), step("drop", vec![])], true),
+        (vec![step("addV", vec![string("Person")])], true),
+        (vec![step("mergeV", vec![Value::Null])], true),
+    ] {
+        let plain = compile(&request(steps.clone())).unwrap();
+        let mut iterated = steps;
+        iterated.push(step("discard", vec![]));
+        let discarded = compile(&request(iterated)).unwrap();
+        if is_write {
+            assert!(!discarded.text.contains("RETURN"));
+            assert!(plain.text.starts_with(&discarded.text));
+        } else {
+            assert_eq!(discarded.text, plain.text);
+        }
+        assert_eq!(discarded.is_write, is_write);
+        assert_eq!(discarded.kind, ResultKind::Empty);
+    }
+    for steps in [
+        vec![step("discard", vec![])],
+        vec![step("V", vec![]), step("discard", vec![Value::Int(1)])],
+        vec![
+            step("V", vec![]),
+            step("discard", vec![]),
+            step("count", vec![]),
+        ],
+    ] {
+        assert!(compile(&request(steps)).is_err());
+    }
+}
+
+#[test]
+fn drop_is_a_write_over_the_selected_elements() {
+    let vertices = compile(&request(vec![
+        step("V", vec![]),
+        step("has", vec![string("name"), string("x")]),
+        step("limit", vec![Value::Int(2)]),
+        step("drop", vec![]),
+    ]))
+    .unwrap();
+    assert!(vertices.is_write);
+    assert_eq!(vertices.kind, ResultKind::Empty);
+    assert_eq!(
+        vertices.text,
+        "CYPHER p0=\"x\" p1=2 MATCH (v0) WHERE v0.`name` = $p0 WITH v0 UNWIND [0] AS barrier WITH v0 LIMIT $p1 WITH v0 WITH v0 AS result DELETE result"
+    );
+
+    let edges = compile(&request(vec![
+        step("V", vec![Value::Long(1)]),
+        step("outE", vec![]),
+        step("dedup", vec![]),
+        step("drop", vec![]),
+    ]))
+    .unwrap();
+    assert!(edges.is_write);
+    assert!(edges
+        .text
+        .ends_with("WITH DISTINCT result, in_vertex, out_vertex DELETE result"));
+
+    for steps in [
+        vec![step("values", vec![string("name")]), step("drop", vec![])],
+        vec![step("count", vec![]), step("drop", vec![])],
+        vec![step("drop", vec![Value::Int(1)])],
+        vec![step("drop", vec![]), step("count", vec![])],
+        vec![
+            step("property", vec![string("a"), Value::Int(1)]),
+            step("drop", vec![]),
+        ],
+    ] {
+        let mut traversal = vec![step("V", vec![Value::Long(1)])];
+        traversal.extend(steps);
+        assert!(compile(&request(traversal)).is_err());
+    }
+}
+
+#[test]
+fn write_queries_bind_explicit_ids_and_property_values() {
+    let query = compile(&request(vec![
+        step("V", vec![Value::Long(17)]),
+        step("addE", vec![Value::String("KNOWS".into())]),
+        step(
+            "to",
+            vec![Value::Bytecode {
+                steps: vec![step("V", vec![Value::Int(23)])],
+                sources: vec![],
+            }],
+        ),
+        step(
+            "property",
+            vec![
+                Value::String("note".into()),
+                Value::String("a \"quote\"".into()),
+            ],
+        ),
+    ]))
+    .unwrap();
+    assert!(query.is_write);
+    assert_eq!(query.kind, ResultKind::Edge);
+    assert!(query
+        .text
+        .starts_with("CYPHER p0=17 p1=23 p2=\"a \\\"quote\\\"\" "));
+    assert!(query.text.contains(
+        "WHERE id(out_vertex) = $p0 AND id(in_vertex) = $p1 CREATE (out_vertex)-[result:`KNOWS`]->(in_vertex) SET result.`note` = $p2"
+    ));
+}
+
+#[test]
+fn rejects_unbounded_and_unsupported_writes() {
+    let key = Value::String("name".into());
+    let property = step("property", vec![key.clone(), Value::String("Alice".into())]);
+    for traversal in [
+        vec![step("V", vec![]), property.clone()],
+        vec![step("E", vec![]), property.clone()],
+        vec![step("V", vec![Value::Int(1)]), property.clone(), property],
+        vec![
+            step("V", vec![Value::Int(1)]),
+            step("property", vec![key, Value::Null]),
+        ],
+        vec![step("addV", vec![Value::String("bad`label".into())])],
+    ] {
+        assert!(compile(&request(traversal)).is_err());
+    }
+}
+
+#[test]
+fn rejects_mutations_strategies_predicates_and_bad_steps() {
+    let unsupported = request(vec![step("V", vec![]), step("fold", vec![])]);
+    assert_eq!(
+        compile(&unsupported).unwrap_err().0,
+        "Unsupported traversal step 'fold'"
+    );
+
+    let predicate = request(vec![
+        step("V", vec![]),
+        step("has", vec![Value::String("age".into()), Value::Null]),
+    ]);
+    assert!(compile(&predicate)
+        .unwrap_err()
+        .0
+        .contains("scalar equality"));
+
+    let strategy = Request {
+        id: [0; 16],
+        op: "bytecode".into(),
+        processor: "traversal".into(),
+        args: BTreeMap::from([(
+            "gremlin".into(),
+            Value::Bytecode {
+                steps: vec![step("V", vec![])],
+                sources: vec![step("withStrategies", vec![])],
+            },
+        )]),
+    };
+    assert!(compile(&strategy).unwrap_err().0.contains("strategies"));
+
+    let mut invalid_alias = request(vec![step("V", vec![])]);
+    invalid_alias.args.insert(
+        "aliases".into(),
+        Value::Map(BTreeMap::from([(
+            "g".into(),
+            Value::String("other".into()),
+        )])),
+    );
+    assert!(compile(&invalid_alias)
+        .unwrap_err()
+        .0
+        .contains("configured traversal source"));
+
+    let non_finite = request(vec![
+        step("V", vec![]),
+        step(
+            "has",
+            vec![Value::String("score".into()), Value::Double(f64::INFINITY)],
+        ),
+    ]);
+    assert!(compile(&non_finite)
+        .unwrap_err()
+        .0
+        .contains("scalar equality"));
+}
+
+#[test]
+fn escapes_cypher_parameter_literals() {
+    assert_eq!(
+        cypher_literal(&Scalar::String("a\"\\\n\u{0001}".into())),
+        "\"a\\\"\\\\\\n\\u0001\""
+    );
+}
+
+#[test]
+fn caps_unbounded_results_and_rejects_larger_requested_limits() {
+    let query = compile_with_result_limit(&request(vec![step("V", vec![])]), 5).unwrap();
+    assert!(query.has_end_marker);
+    assert!(query.text.ends_with(
+        "LIMIT $p0 RETURN id(result) AS c0, coalesce(head(labels(result)), '') AS c1 UNION ALL RETURN null AS c0, null AS c1"
+    ));
+    assert!(query.text.contains("p0=6"));
+
+    let request = request(vec![step("V", vec![]), step("limit", vec![Value::Int(6)])]);
+    assert!(compile_with_result_limit(&request, 5)
+        .unwrap_err()
+        .0
+        .contains("exceeds the configured maximum"));
+}
+
+#[test]
+fn supports_value_dedup_and_count() {
+    let query = compile(&request(vec![
+        step("V", vec![]),
+        step("values", vec![Value::String("name".into())]),
+        step("dedup", vec![]),
+        step("count", vec![]),
+    ]))
+    .unwrap();
+    assert!(query.text.contains(
+        "WITH DISTINCT result, typeOf(result) AS result_type WITH result RETURN count(result)"
+    ));
+}
+
+fn predicate(text: bool, name: &str, args: Vec<Value>) -> Value {
+    Value::Predicate {
+        text,
+        name: name.into(),
+        args,
+    }
+}
+
+fn string(value: &str) -> Value {
+    Value::String(value.into())
+}
+
+#[test]
+fn compiles_edge_starts_with_parameterized_ids() {
+    let query = compile(&request(vec![
+        step("E", vec![Value::Long(4), Value::Int(4)]),
+        step("outV", vec![]),
+    ]))
+    .unwrap();
+    assert!(query.text.starts_with(
+        "CYPHER p0=4 p1=4 p2=10001 UNWIND [$p0, $p1] AS requested_id MATCH (v0)-[e1]->(v2) WHERE id(e1) = requested_id WITH v0, e1, v2 WITH v0 AS result"
+    ));
+    assert_eq!(query.kind, ResultKind::Vertex);
+
+    for traversal in [
+        vec![step("E", vec![string("1")])],
+        vec![step("E", vec![]), step("otherV", vec![])],
+        vec![step("E", vec![]), step("hasLabel", vec![string("KNOWS")])],
+    ] {
+        assert!(compile(&request(traversal)).is_err());
+    }
+}
+
+#[test]
+fn duplicates_self_loops_for_undirected_traversals() {
+    let query = compile(&request(vec![
+        step("V", vec![]),
+        step("bothE", vec![string("LIKES")]),
+        step("has", vec![string("weight"), Value::Long(2)]),
+        step("inV", vec![]),
+    ]))
+    .unwrap();
+    assert!(query.text.contains(
+        "MATCH (v0)-[e2]-(v1) WHERE type(e2) = $p0 UNWIND CASE WHEN id(startNode(e2)) = id(endNode(e2)) THEN [0, 1] ELSE [0] END AS d3 WITH v0, e2, v1 WHERE e2.`weight` = $p1 WITH v0, e2, v1, endNode(e2) AS v4 WITH v4 AS result"
+    ));
+
+    let edge = compile(&request(vec![step("V", vec![]), step("bothE", vec![])])).unwrap();
+    assert!(edge
+        .text
+        .contains("WITH e2 AS result, endNode(e2) AS in_vertex, startNode(e2) AS out_vertex"));
+
+    let other = compile(&request(vec![
+        step("V", vec![]),
+        step("inE", vec![]),
+        step("otherV", vec![]),
+    ]))
+    .unwrap();
+    assert!(other
+        .text
+        .contains("MATCH (v1)-[e2]->(v0) WITH v0, e2, v1 WITH v1 AS result"));
+
+    // FalkorDB loses UNWIND rows when another MATCH follows the anchored ID lookup.
+    let anchored = compile(&request(vec![
+        step("V", vec![Value::Long(1), Value::Long(1)]),
+        step("out", vec![]),
+    ]))
+    .unwrap();
+    assert!(anchored.text.contains(
+        "UNWIND [$p0, $p1] AS requested_id MATCH (v0) WHERE id(v0) = requested_id WITH v0 MATCH (v0)-[e2]->(v1) WITH v0, e2, v1 WITH v1 AS result"
+    ));
+
+    // Unreferenced edge aliases would let FalkorDB collapse parallel edges.
+    let out = compile(&request(vec![step("V", vec![]), step("out", vec![])])).unwrap();
+    assert!(out
+        .text
+        .contains("MATCH (v0)-[e2]->(v1) WITH v0, e2, v1 WITH v1 AS result"));
+}
+
+#[test]
+fn compiles_supported_predicates_with_parameters() {
+    let query = compile(&request(vec![
+        step("V", vec![]),
+        step(
+            "has",
+            vec![
+                string("name'"),
+                predicate(true, "startingWith", vec![string("A') OR true //")]),
+            ],
+        ),
+        step(
+            "has",
+            vec![
+                string("age"),
+                predicate(
+                    false,
+                    "within",
+                    vec![Value::List(vec![Value::Int(1), string("x")])],
+                ),
+            ],
+        ),
+        step(
+            "has",
+            vec![string("age"), predicate(false, "without", vec![])],
+        ),
+        step(
+            "has",
+            vec![
+                string("age"),
+                predicate(false, "neq", vec![Value::Double(1.5)]),
+            ],
+        ),
+        step(
+            "hasId",
+            vec![predicate(
+                false,
+                "without",
+                vec![Value::Long(3), Value::Long(4)],
+            )],
+        ),
+        step("hasId", vec![Value::Int(7)]),
+    ]))
+    .unwrap();
+    assert!(query.text.contains(
+        "WHERE v0.`name'` STARTS WITH $p0 AND v0.`age` IN [$p1, $p2] AND v0.`age` IS NOT NULL AND v0.`age` <> $p3 AND NOT id(v0) IN [$p4, $p5] AND id(v0) = $p6"
+    ));
+    assert!(query
+        .text
+        .starts_with("CYPHER p0=\"A') OR true //\" p1=1 p2=\"x\" "));
+
+    let text = |name: &str| {
+        compile(&request(vec![
+            step("V", vec![]),
+            step(
+                "has",
+                vec![string("name"), predicate(true, name, vec![string("a")])],
+            ),
+        ]))
+        .map(|query| query.text)
+    };
+    assert!(text("endingWith").unwrap().contains("ENDS WITH $p0"));
+    assert!(text("containing").unwrap().contains("CONTAINS $p0"));
+    assert!(text("regex")
+        .unwrap_err()
+        .0
+        .contains("Unsupported text predicate"));
+}
+
+#[test]
+fn rejects_unsupported_predicate_arguments() {
+    let too_many = Value::List((0..129).map(Value::Int).collect());
+    for (args, error) in [
+        (
+            vec![string("age"), predicate(false, "gt", vec![Value::Int(1)])],
+            "Unsupported predicate",
+        ),
+        (
+            vec![string("age"), predicate(false, "eq", vec![Value::Null])],
+            "non-null",
+        ),
+        (
+            vec![string("age"), predicate(false, "eq", vec![])],
+            "one value",
+        ),
+        (
+            vec![string("age"), predicate(false, "within", vec![too_many])],
+            "at most 128",
+        ),
+        (
+            vec![
+                string("age"),
+                predicate(true, "containing", vec![Value::Int(1)]),
+            ],
+            "one string",
+        ),
+        (
+            vec![string("age"), predicate(false, "and", vec![])],
+            "Unsupported predicate",
+        ),
+    ] {
+        let message = compile(&request(vec![step("V", vec![]), step("has", args)]))
+            .unwrap_err()
+            .0;
+        assert!(message.contains(error), "{message}");
+    }
+    for args in [
+        vec![],
+        vec![string("1")],
+        vec![predicate(true, "containing", vec![string("1")])],
+        vec![predicate(false, "eq", vec![Value::Double(1.0)])],
+    ] {
+        assert!(compile(&request(vec![step("V", vec![]), step("hasId", args)])).is_err());
+    }
+}
+
+#[test]
+fn compiles_multi_key_values_and_property_maps() {
+    let values = compile(&request(vec![
+        step("V", vec![]),
+        step(
+            "values",
+            vec![string("name"), string("age"), string("name")],
+        ),
+    ]))
+    .unwrap();
+    assert!(values.text.starts_with("CYPHER p0=\"name\" p1=\"age\" "));
+    assert!(values.text.contains(
+        "UNWIND [property_key IN [$p0, $p1] | v0[property_key]] AS result WITH result WHERE result IS NOT NULL UNWIND [0] AS barrier"
+    ));
+    assert_eq!(values.kind, ResultKind::Property);
+
+    let value_map = compile(&request(vec![
+        step("V", vec![]),
+        step("valueMap", vec![string("na`me")]),
+    ]))
+    .unwrap();
+    assert!(value_map.text.contains(
+        "WITH [property_key IN [$p0] WHERE v0[property_key] IS NOT NULL | [property_key, v0[property_key]]] AS result"
+    ));
+    assert_eq!(value_map.kind, ResultKind::ValueMap { edge: false });
+
+    let element_map = compile(&request(vec![
+        step("V", vec![]),
+        step("outE", vec![]),
+        step("elementMap", vec![]),
+        step("dedup", vec![]),
+    ]))
+    .unwrap();
+    assert!(element_map.text.contains(
+        "WITH [id(e2), type(e2), [property_key IN keys(e2) | [property_key, e2[property_key]]], id(v1), coalesce(head(labels(v1)), ''), id(v0), coalesce(head(labels(v0)), '')] AS result WITH DISTINCT result"
+    ));
+    assert_eq!(element_map.kind, ResultKind::ElementMap { edge: true });
+
+    // valueMap(false, keys...) is the property-only overload and compiles identically.
+    for keys in [vec![], vec![string("name"), string("age")]] {
+        let plain = compile(&request(vec![
+            step("V", vec![]),
+            step("valueMap", keys.clone()),
+        ]))
+        .unwrap();
+        let mut with_false = vec![Value::Boolean(false)];
+        with_false.extend(keys);
+        let explicit = compile(&request(vec![
+            step("V", vec![]),
+            step("valueMap", with_false),
+        ]))
+        .unwrap();
+        assert_eq!(plain, explicit);
+        assert_eq!(explicit.kind, ResultKind::ValueMap { edge: false });
+    }
+
+    for traversal in [
+        vec![step("V", vec![]), step("values", vec![])],
+        vec![
+            step("V", vec![]),
+            step("valueMap", vec![Value::Boolean(true)]),
+        ],
+        vec![
+            step("V", vec![]),
+            step("valueMap", vec![Value::Boolean(true), string("name")]),
+        ],
+        vec![
+            step("V", vec![]),
+            step("valueMap", vec![string("name"), Value::Boolean(false)]),
+        ],
+        vec![
+            step("V", vec![]),
+            step(
+                "valueMap",
+                vec![Value::Boolean(false), Value::Boolean(false)],
+            ),
+        ],
+        vec![
+            step("V", vec![]),
+            step("elementMap", vec![Value::Boolean(false)]),
+        ],
+        vec![step("V", vec![]), step("elementMap", vec![Value::Int(1)])],
+        vec![
+            step("V", vec![]),
+            step("id", vec![]),
+            step("valueMap", vec![]),
+        ],
+        vec![
+            step("V", vec![]),
+            step("valueMap", vec![]),
+            step("out", vec![]),
+        ],
+    ] {
+        assert!(compile(&request(traversal)).is_err());
+    }
+}
+
+#[test]
+fn preserves_float_and_double_parameters_as_floating_point_values() {
+    let float = cypher_literal(&Scalar::Float(0.1));
+    assert_eq!(float.parse::<f64>().unwrap(), f64::from(0.1_f32));
+    let double = cypher_literal(&Scalar::Double(2_f64.powi(63)));
+    assert!(double.contains('e'));
+    assert_eq!(double.parse::<f64>().unwrap(), 2_f64.powi(63));
+}

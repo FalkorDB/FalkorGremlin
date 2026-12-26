@@ -449,7 +449,8 @@ with checksums and `ghcr.io/falkordb/falkorgremlin`. To release a version:
 3. To publish, run the Release workflow on that tag with `publish` selected:
    `gh workflow run release.yml --ref v0.1.0 -f publish=true`.
 4. After the first release only, make the container package public in its settings, and
-   update [Quick start](#quick-start) to use the published image.
+   update [Quick start](#quick-start) and [Remote connections](#remote-connections) to
+   use the published image.
 
 The packaged module needs glibc 2.34 or later.
 
