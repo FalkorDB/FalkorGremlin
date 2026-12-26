@@ -7,6 +7,8 @@ struct Pattern<'a> {
     start: &'a str,
     steps: &'a [Instruction],
     end: Option<&'a str>,
+    /// Labels that `where()` steps inside compare with.
+    compared: Vec<&'a str>,
 }
 
 enum Condition<'a> {
@@ -57,15 +59,25 @@ impl Compiler {
             self.name(root);
         }
         self.path_lost = true;
+        // Whether the variables that a pattern compares with are known.
+        let comparable = |compiler: &Self, pattern: &Pattern| {
+            pattern
+                .compared
+                .iter()
+                .all(|label| !variables.contains(label) || known(compiler, label))
+        };
 
         let mut patterns = patterns.into_iter().collect::<VecDeque<_>>();
         while !(patterns.is_empty() && conditions.is_empty()) {
             // Filters come first, so that later patterns start from fewer traversers.
             let ready = conditions.iter().position(|condition| match condition {
-                Condition::Nested(_, pattern) => [Some(pattern.start), pattern.end]
-                    .into_iter()
-                    .flatten()
-                    .all(|variable| known(self, variable)),
+                Condition::Nested(_, pattern) => {
+                    [Some(pattern.start), pattern.end]
+                        .into_iter()
+                        .flatten()
+                        .all(|variable| known(self, variable))
+                        && comparable(self, pattern)
+                }
                 Condition::Compare(_, variables) => {
                     variables.iter().all(|variable| known(self, variable))
                 }
@@ -91,7 +103,7 @@ impl Compiler {
                 }
                 continue;
             }
-            let ready = |pattern: &Pattern| known(self, pattern.start);
+            let ready = |pattern: &Pattern| known(self, pattern.start) && comparable(self, pattern);
             let index = patterns.iter().position(ready).ok_or_else(unsolvable)?;
             let pattern = patterns.remove(index).expect("the index was just found");
             self.go_to(pattern.start)?;
@@ -164,6 +176,12 @@ impl Compiler {
             )));
         }
         for traversal in traversals {
+            // Each of them has at least one step, so the later check would fail too.
+            if patterns.len() + conditions.len() >= MAX_NESTED_STEPS {
+                return Err(QueryError(format!(
+                    "Nested traversals are limited to {MAX_NESTED_STEPS} steps in total"
+                )));
+            }
             let steps = match traversal {
                 Value::Bytecode { steps, sources } if sources.is_empty() => steps.as_slice(),
                 _ => return Err(QueryError("match() requires anonymous traversals".into())),
@@ -249,7 +267,32 @@ impl<'a> Pattern<'a> {
                 "Every pattern of match() requires steps after as()".into(),
             ));
         }
-        Ok(Self { start, steps, end })
+        let mut compared = Vec::new();
+        compared_labels(steps, &mut compared);
+        Ok(Self {
+            start,
+            steps,
+            end,
+            compared,
+        })
+    }
+}
+
+fn compared_labels<'a>(steps: &'a [Instruction], labels: &mut Vec<&'a str>) {
+    for step in steps {
+        for arg in &step.args {
+            match arg {
+                Value::Bytecode { steps, .. } => compared_labels(steps, labels),
+                Value::String(label) if step.operator == "where" => labels.push(label),
+                Value::Predicate { args, .. } if step.operator == "where" => {
+                    labels.extend(args.iter().filter_map(|arg| match arg {
+                        Value::String(label) => Some(label.as_str()),
+                        _ => None,
+                    }));
+                }
+                _ => {}
+            }
+        }
     }
 }
 

@@ -628,6 +628,8 @@ public final class DriverCheck {
         same("match skip select", g -> g.V().match(__.as("a").out().as("b")).skip(0).select("a", "b"));
         same("match range map", g -> g.V().match(__.as("a").out().as("b")).range(0, 100));
         same("match limit local", g -> g.V().match(__.as("a").out().as("b")).limit(Scope.local, 5));
+        same("match waits for a label", g -> g.V().match(__.as("a").out().where(P.eq("b")).as("c"), __.as("a").out().as("b")));
+        same("match not waits for a label", g -> g.V().match(__.not(__.as("a").out().where(P.eq("b"))), __.as("a").both().as("b")));
         rejected("match two roots", g -> g.V().match(__.as("a").out().as("c"), __.as("b").out().as("c")));
         rejected("match value", g -> g.V().match(__.as("a").values("name").as("b")));
         rejected("match or", g -> g.V().match(__.as("a").out().as("b"), __.or(__.as("b").out("LIKES"), __.as("b").has("name", "Carol"))));

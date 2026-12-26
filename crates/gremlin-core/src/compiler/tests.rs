@@ -2554,6 +2554,7 @@ fn compiles_match() {
         ];
         assert!(text(steps).contains(result));
     }
+    let not = |pattern| nested(vec![step("not", vec![pattern])]);
     // The map is built only at the end, so that later steps can still use the variables.
     let limit = || step("limit", vec![Value::Int(1)]);
     let one = || match_(vec![pattern("a", "b")]);
@@ -2572,6 +2573,27 @@ fn compiles_match() {
         on_vertices(vec![one(), limit()]).unwrap().kind,
         ResultKind::Select
     );
+    // A pattern waits for the variables that it compares with.
+    let is_b = Value::Predicate {
+        text: false,
+        name: "eq".into(),
+        args: vec![string("b")],
+    };
+    let is_b = || step("where", vec![is_b.clone()]);
+    let waits = nested(vec![label("a"), out(), is_b(), label("c")]);
+    let inner = nested(vec![out(), is_b()]);
+    let nested_waits = nested(vec![label("a"), step("where", vec![inner])]);
+    for first in [
+        waits.clone(),
+        not(waits.clone()),
+        nested_waits.clone(),
+        not(nested_waits),
+    ] {
+        let steps = vec![match_(vec![first, pattern("a", "b"), pattern("a", "c")])];
+        assert!(on_vertices(steps.clone()).is_ok(), "{steps:?}");
+    }
+    let itself = nested(vec![label("a"), out(), is_b(), label("b")]);
+    assert!(on_vertices(vec![match_(vec![itself])]).is_err());
     // Comparisons count toward the limit of nested steps too.
     let equal = Value::Predicate {
         text: false,
@@ -2584,7 +2606,6 @@ fn compiles_match() {
     let steps = vec![match_(vec![pattern("a", "b"), many(30), many(30)])];
     assert!(on_vertices(steps).is_err());
 
-    let not = |pattern| nested(vec![step("not", vec![pattern])]);
     let neq = Value::Predicate {
         text: false,
         name: "neq".into(),
