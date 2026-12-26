@@ -41,7 +41,8 @@ impl Compiler {
     }
 
     /// A FalkorDB vertex can have several labels. One of them must satisfy all positive parts of a
-    /// predicate, and no label may satisfy a negated part. So `neq(x)` matches vertices without `x`.
+    /// predicate, and no label may satisfy a negated part. A predicate and its negation are exact
+    /// opposites, also when a driver has already moved the negation to the parts.
     fn vertex_label_predicate(
         &mut self,
         variable: &str,
@@ -51,67 +52,88 @@ impl Compiler {
         step: &str,
     ) -> Result<String, QueryError> {
         let labels = format!("labels({variable})");
-        if let Some(condition) = label_condition(text, name, args) {
-            return self.label_group("label", &labels, condition, step);
+        let test = LabelTest::new(text, name, args, false)?;
+        if test.negated().is_some() {
+            return self.label_test(&test, "label", &labels, step);
         }
-        let matches = self.mixed_label_predicate(&labels, false, name, args, step)?;
+        // An or() is compiled as the opposite of an and(), which makes the two exact opposites.
+        let (not, test) = match test {
+            LabelTest::Any(_) => ("NOT ", test.opposite()),
+            test => ("", test),
+        };
+        let matches = self.shared_label_test(&test, &labels, step)?;
         // With the extra null, a predicate can also hold for a vertex without labels.
-        Ok(format!("any(label IN {labels} + [null] WHERE {matches})"))
+        Ok(format!(
+            "{not}coalesce(any(label IN {labels} + [null] WHERE {matches}), false)"
+        ))
     }
 
-    /// Whether any label satisfies a condition, or none does if it is negated.
-    fn label_group(
+    /// Compiles a test whose parts are all positive, or all negated, over all labels.
+    fn label_test(
         &mut self,
+        test: &LabelTest,
         label: &str,
         labels: &str,
-        (negated, positive): (bool, Value),
         step: &str,
     ) -> Result<String, QueryError> {
-        let Value::Predicate { text, name, args } = &positive else {
-            unreachable!("label_condition() returns predicates");
+        let (not, matches) = if test.negated() == Some(true) {
+            ("NOT ", self.one_label_test(&test.opposite(), label, step)?)
+        } else {
+            ("", self.one_label_test(test, label, step)?)
         };
-        let matches = self.predicate(label, *text, name, args, label_name, step)?;
-        let not = if negated { "NOT " } else { "" };
         Ok(format!("{not}any({label} IN {labels} WHERE {matches})"))
     }
 
-    /// Compiles and(), or(), or not() of positive and negated predicates for one `label`. `negate`
-    /// asks for the opposite, which is pushed down to the parts.
-    fn mixed_label_predicate(
+    /// Compiles a test without negated parts for one label.
+    fn one_label_test(
         &mut self,
-        labels: &str,
-        negate: bool,
-        name: &str,
-        args: &[Value],
+        test: &LabelTest,
+        label: &str,
         step: &str,
     ) -> Result<String, QueryError> {
-        if args.is_empty() || args.len() > MAX_ARGUMENTS || (name == "not" && args.len() > 1) {
-            return Err(QueryError(format!(
-                "P.{name}() has an unsupported number of predicates"
-            )));
-        }
-        let negate_parts = negate != (name == "not");
-        let mut parts = Vec::with_capacity(args.len());
-        for argument in args {
-            let Value::Predicate { text, name, args } = argument else {
-                return Err(QueryError(format!("P.{name}() requires predicates")));
-            };
-            parts.push(match label_condition(*text, name, args) {
-                Some((negated, positive)) if negated == negate_parts => {
-                    let Value::Predicate { text, name, args } = &positive else {
-                        unreachable!("label_condition() returns predicates");
-                    };
-                    self.predicate("label", *text, name, args, label_name, step)?
-                }
-                Some((_, positive)) => self.label_group("other", labels, (true, positive), step)?,
-                None => self.mixed_label_predicate(labels, negate_parts, name, args, step)?,
-            });
-        }
-        let joint = if (name == "or") != negate {
-            " OR "
-        } else {
-            " AND "
+        let (tests, joint) = match test {
+            LabelTest::One {
+                text, name, args, ..
+            } => return self.predicate(label, *text, name, args, label_name, step),
+            LabelTest::All(tests) => (tests, " AND "),
+            LabelTest::Any(tests) => (tests, " OR "),
         };
+        let mut parts = Vec::with_capacity(tests.len());
+        for test in tests {
+            parts.push(self.one_label_test(test, label, step)?);
+        }
+        Ok(format!("({})", parts.join(joint)))
+    }
+
+    /// Compiles a test for the current `label`. Its negated parts look at all labels instead.
+    fn shared_label_test(
+        &mut self,
+        test: &LabelTest,
+        labels: &str,
+        step: &str,
+    ) -> Result<String, QueryError> {
+        match test.negated() {
+            Some(false) => return self.one_label_test(test, "label", step),
+            Some(true) => return self.label_test(test, "other", labels, step),
+            None => {}
+        }
+        let (all, tests) = match test {
+            LabelTest::All(tests) => (true, tests),
+            LabelTest::Any(tests) => (false, tests),
+            LabelTest::One { .. } => unreachable!("a single test is positive or negated"),
+        };
+        // Negated parts stay together: `not a or not b` means that no label satisfies both.
+        let (negated, others): (Vec<_>, Vec<_>) =
+            tests.iter().partition(|test| test.negated() == Some(true));
+        let mut parts = Vec::with_capacity(others.len() + 1);
+        for test in others {
+            parts.push(self.shared_label_test(test, labels, step)?);
+        }
+        if !negated.is_empty() {
+            let negated = LabelTest::group(all, negated.into_iter().cloned().collect());
+            parts.push(self.label_test(&negated, "other", labels, step)?);
+        }
+        let joint = if all { " AND " } else { " OR " };
         Ok(format!("({})", parts.join(joint)))
     }
 
@@ -526,46 +548,108 @@ impl Compiler {
     }
 }
 
-/// Reduces a predicate to one without negations, and whether to negate its result. Returns `None`
-/// for a combination of positive and negated predicates.
-fn label_condition(text: bool, name: &str, args: &[Value]) -> Option<(bool, Value)> {
-    let predicate = |name: &str, args: Vec<Value>| Value::Predicate {
-        text,
-        name: name.to_owned(),
-        args,
-    };
-    let opposite = match name {
-        "neq" => "eq",
-        "without" => "within",
-        "notStartingWith" => "startingWith",
-        "notEndingWith" => "endingWith",
-        "notContaining" => "containing",
-        "and" | "or" | "not" => {
-            let mut negated = Vec::with_capacity(args.len());
-            let mut conditions = Vec::with_capacity(args.len());
-            for argument in args {
-                let Value::Predicate { text, name, args } = argument else {
-                    return None;
-                };
-                let (is_negated, condition) = label_condition(*text, name, args)?;
-                negated.push(is_negated);
-                conditions.push(condition);
+/// A label predicate with every negation moved to its single tests.
+#[derive(Clone)]
+enum LabelTest<'a> {
+    One {
+        negated: bool,
+        text: bool,
+        name: &'a str,
+        args: &'a [Value],
+    },
+    All(Vec<LabelTest<'a>>),
+    Any(Vec<LabelTest<'a>>),
+}
+
+impl<'a> LabelTest<'a> {
+    fn new(
+        text: bool,
+        name: &'a str,
+        args: &'a [Value],
+        negated: bool,
+    ) -> Result<Self, QueryError> {
+        let (name, negated) = match name {
+            "neq" => ("eq", !negated),
+            "without" => ("within", !negated),
+            "notStartingWith" => ("startingWith", !negated),
+            "notEndingWith" => ("endingWith", !negated),
+            "notContaining" => ("containing", !negated),
+            "and" | "or" | "not" => {
+                if args.is_empty()
+                    || args.len() > MAX_ARGUMENTS
+                    || (name == "not" && args.len() > 1)
+                {
+                    return Err(QueryError(format!(
+                        "P.{name}() has an unsupported number of predicates"
+                    )));
+                }
+                let negated = negated != (name == "not");
+                let mut tests = Vec::with_capacity(args.len());
+                for argument in args {
+                    let Value::Predicate { text, name, args } = argument else {
+                        return Err(QueryError(format!("P.{name}() requires predicates")));
+                    };
+                    tests.push(Self::new(*text, name, args, negated)?);
+                }
+                return Ok(Self::group((name == "or") == negated, tests));
             }
-            return match (name, conditions.len()) {
-                ("not", 1) => Some((!negated[0], conditions.remove(0))),
-                ("not", _) | (_, 0) => None,
-                _ if negated.iter().all(|negated| !negated) => {
-                    Some((false, predicate(name, conditions)))
-                }
-                // `not a and not b` is `not (a or b)`, and the other way around.
-                _ if negated.iter().all(|negated| *negated) => {
-                    let name = if name == "and" { "or" } else { "and" };
-                    Some((true, predicate(name, conditions)))
-                }
-                _ => None,
-            };
+            name => (name, negated),
+        };
+        Ok(Self::One {
+            negated,
+            text,
+            name,
+            args,
+        })
+    }
+
+    /// Joins tests, and merges nested groups of the same kind.
+    fn group(all: bool, tests: Vec<Self>) -> Self {
+        let mut merged = Vec::with_capacity(tests.len());
+        for test in tests {
+            match test {
+                Self::All(tests) if all => merged.extend(tests),
+                Self::Any(tests) if !all => merged.extend(tests),
+                test => merged.push(test),
+            }
         }
-        name => return Some((false, predicate(name, args.to_vec()))),
-    };
-    Some((true, predicate(opposite, args.to_vec())))
+        match merged.len() {
+            1 => merged.remove(0),
+            _ if all => Self::All(merged),
+            _ => Self::Any(merged),
+        }
+    }
+
+    /// Whether all single tests are negated, or `None` if only some are.
+    fn negated(&self) -> Option<bool> {
+        match self {
+            Self::One { negated, .. } => Some(*negated),
+            Self::All(tests) | Self::Any(tests) => {
+                let first = tests.first()?.negated()?;
+                tests
+                    .iter()
+                    .all(|test| test.negated() == Some(first))
+                    .then_some(first)
+            }
+        }
+    }
+
+    fn opposite(&self) -> Self {
+        let opposites = |tests: &[Self]| tests.iter().map(Self::opposite).collect();
+        match self {
+            Self::One {
+                negated,
+                text,
+                name,
+                args,
+            } => Self::One {
+                negated: !negated,
+                text: *text,
+                name,
+                args,
+            },
+            Self::All(tests) => Self::Any(opposites(tests)),
+            Self::Any(tests) => Self::All(opposites(tests)),
+        }
+    }
 }
