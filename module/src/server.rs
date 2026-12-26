@@ -1,5 +1,6 @@
 use crate::backend;
 use crate::limits::{Limits, PendingConnection, FAILED_LOGIN_DELAY};
+use crate::valkey::{BackendConnection, Valkey};
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use futures_util::{SinkExt, StreamExt};
@@ -18,8 +19,8 @@ use tokio::task::JoinSet;
 use tokio::time::{sleep, timeout, timeout_at, Instant};
 use tokio_rustls::rustls::pki_types::pem::PemObject;
 use tokio_rustls::rustls::pki_types::{CertificateDer, PrivateKeyDer};
-use tokio_rustls::rustls::{crypto::aws_lc_rs, ServerConfig};
-use tokio_rustls::TlsAcceptor;
+use tokio_rustls::rustls::{crypto::aws_lc_rs, ClientConfig, RootCertStore, ServerConfig};
+use tokio_rustls::{TlsAcceptor, TlsConnector};
 use tokio_tungstenite::tungstenite::handshake::server::Request as WsRequest;
 use tokio_tungstenite::tungstenite::protocol::{Message, WebSocketConfig};
 use tokio_tungstenite::WebSocketStream;
@@ -40,6 +41,8 @@ pub struct Config {
     pub port: u16,
     pub tls: Option<TlsFiles>,
     pub valkey_port: u16,
+    pub valkey_tls: Option<ValkeyTls>,
+    pub cluster_plaintext: bool,
     pub max_connections: usize,
     pub max_results: usize,
     pub query_timeout_ms: u64,
@@ -55,17 +58,66 @@ pub struct TlsFiles {
     pub key: String,
 }
 
+/// TLS for the connections to Valkey.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ValkeyTls {
+    /// Path of the PEM certificates that sign those of the Valkey nodes.
+    pub ca: String,
+    /// Shown to nodes that ask for a client certificate.
+    pub identity: Option<TlsFiles>,
+}
+
+impl ValkeyTls {
+    fn connector(&self) -> Result<TlsConnector, String> {
+        let mut roots = RootCertStore::empty();
+        for certificate in read_certificates("valkey-tls-ca-file", &self.ca)? {
+            roots
+                .add(certificate)
+                .map_err(|error| format!("could not use valkey-tls-ca-file: {error}"))?;
+        }
+        let builder = ClientConfig::builder_with_provider(Arc::new(aws_lc_rs::default_provider()))
+            .with_safe_default_protocol_versions()
+            .map_err(|error| format!("could not use TLS for Valkey: {error}"))?
+            .with_root_certificates(roots);
+        let config = match &self.identity {
+            Some(files) => {
+                let (certificates, key) =
+                    files.read("valkey-tls-cert-file", "valkey-tls-key-file")?;
+                builder
+                    .with_client_auth_cert(certificates, key)
+                    .map_err(|error| format!("could not use valkey-tls-cert-file: {error}"))?
+            }
+            None => builder.with_no_client_auth(),
+        };
+        Ok(TlsConnector::from(Arc::new(config)))
+    }
+}
+
+fn read_certificates(option: &str, path: &str) -> Result<Vec<CertificateDer<'static>>, String> {
+    let certificates = CertificateDer::pem_file_iter(path)
+        .and_then(Iterator::collect::<Result<Vec<_>, _>>)
+        .map_err(|error| format!("could not read {option}: {error}"))?;
+    if certificates.is_empty() {
+        return Err(format!("{option} contains no certificate"));
+    }
+    Ok(certificates)
+}
+
 impl TlsFiles {
+    fn read(
+        &self,
+        certificate_option: &str,
+        key_option: &str,
+    ) -> Result<(Vec<CertificateDer<'static>>, PrivateKeyDer<'static>), String> {
+        let certificates = read_certificates(certificate_option, &self.certificate)?;
+        let key = PrivateKeyDer::from_pem_file(&self.key)
+            .map_err(|error| format!("could not read {key_option}: {error}"))?;
+        Ok((certificates, key))
+    }
+
     /// Reads the files once. Renewed certificates need the module to be loaded again.
     pub fn acceptor(&self) -> Result<TlsAcceptor, String> {
-        let certificates = CertificateDer::pem_file_iter(&self.certificate)
-            .and_then(Iterator::collect::<Result<Vec<_>, _>>)
-            .map_err(|error| format!("could not read tls-cert-file: {error}"))?;
-        if certificates.is_empty() {
-            return Err("tls-cert-file contains no certificate".into());
-        }
-        let key = PrivateKeyDer::from_pem_file(&self.key)
-            .map_err(|error| format!("could not read tls-key-file: {error}"))?;
+        let (certificates, key) = self.read("tls-cert-file", "tls-key-file")?;
         let config = ServerConfig::builder_with_provider(Arc::new(aws_lc_rs::default_provider()))
             .with_safe_default_protocol_versions()
             .and_then(|builder| {
@@ -106,6 +158,10 @@ impl Config {
         let mut certificate = None;
         let mut tls_key = None;
         let mut valkey_port = 6379;
+        let mut valkey_ca = None;
+        let mut valkey_certificate = None;
+        let mut valkey_key = None;
+        let mut cluster_plaintext = false;
         let mut max_connections = 64;
         let mut max_results = 10_000;
         let mut query_timeout_ms = 5_000;
@@ -133,6 +189,14 @@ impl Config {
                 "tls-cert-file" => certificate = Some(value.clone()),
                 "tls-key-file" => tls_key = Some(value.clone()),
                 "valkey-port" => valkey_port = parse_port(key, value)?,
+                "valkey-tls-ca-file" => valkey_ca = Some(value.clone()),
+                "valkey-tls-cert-file" => valkey_certificate = Some(value.clone()),
+                "valkey-tls-key-file" => valkey_key = Some(value.clone()),
+                "cluster-plaintext" => {
+                    cluster_plaintext = value
+                        .parse()
+                        .map_err(|_| "cluster-plaintext must be true or false")?;
+                }
                 "max-connections" => {
                     max_connections = parse_bounded(key, value, 1, MAX_CONNECTIONS)?
                 }
@@ -164,6 +228,23 @@ impl Config {
             (None, None) => None,
             _ => return Err("tls-cert-file and tls-key-file must be used together".into()),
         };
+        let valkey_tls = match (valkey_ca, valkey_certificate, valkey_key) {
+            (None, None, None) => None,
+            (Some(ca), None, None) => Some(ValkeyTls { ca, identity: None }),
+            (Some(ca), Some(certificate), Some(key)) => Some(ValkeyTls {
+                ca,
+                identity: Some(TlsFiles { certificate, key }),
+            }),
+            _ => {
+                return Err(
+                    "valkey-tls-cert-file and valkey-tls-key-file must be used together, and with valkey-tls-ca-file"
+                        .into(),
+                )
+            }
+        };
+        if valkey_tls.is_some() && cluster_plaintext {
+            return Err("cluster-plaintext cannot be used with valkey-tls-ca-file".into());
+        }
         // Passwords and data would otherwise cross the network unencrypted.
         if !bind.is_loopback() && tls.is_none() {
             return Err(format!(
@@ -177,6 +258,8 @@ impl Config {
             port,
             tls,
             valkey_port,
+            valkey_tls,
+            cluster_plaintext,
             max_connections,
             max_results,
             query_timeout_ms,
@@ -188,6 +271,18 @@ impl Config {
 }
 
 impl Config {
+    pub fn valkey(&self) -> Result<Valkey, String> {
+        Ok(Valkey {
+            port: self.valkey_port,
+            tls: self
+                .valkey_tls
+                .as_ref()
+                .map(ValkeyTls::connector)
+                .transpose()?,
+            cluster_plaintext: self.cluster_plaintext,
+        })
+    }
+
     /// The graph for a request that names `requested`. `g` is what drivers send by default.
     fn served_graph<'a>(&'a self, requested: &'a str) -> Result<&'a str, String> {
         match self.graph.as_deref() {
@@ -222,9 +317,11 @@ pub async fn serve(
     listener: TcpListener,
     config: Config,
     tls: Option<TlsAcceptor>,
+    valkey: Valkey,
     shutdown: watch::Receiver<bool>,
 ) {
     let limits = Limits::new(config.max_connections);
+    let valkey = Arc::new(valkey);
     let mut tasks = JoinSet::new();
     let mut shutdown = shutdown;
 
@@ -246,12 +343,13 @@ pub async fn serve(
                 let mut connection_shutdown = shutdown.clone();
                 let config = config.clone();
                 let tls = tls.clone();
+                let valkey = valkey.clone();
                 tasks.spawn(async move {
                     tokio::select! {
                         biased;
                         _ = connection_shutdown.changed() => {}
                         Ok(()) = evicted => {}
-                        _ = serve_connection(stream, config, tls, pending) => {}
+                        _ = serve_connection(stream, config, tls, valkey, pending) => {}
                     }
                 });
             }
@@ -282,6 +380,7 @@ async fn serve_connection(
     stream: TcpStream,
     config: Config,
     tls: Option<TlsAcceptor>,
+    valkey: Arc<Valkey>,
     connection: PendingConnection,
 ) {
     let mut unauthenticated = Some(connection);
@@ -301,7 +400,7 @@ async fn serve_connection(
     let mut pending: Vec<Request> = Vec::new();
     let mut pending_bytes = 0;
     let deadline = Instant::now() + AUTHENTICATION_TIMEOUT;
-    let mut backend: Option<backend::BackendConnection> = None;
+    let mut backend: Option<BackendConnection> = None;
     let mut decode_errors = 0;
 
     loop {
@@ -356,7 +455,7 @@ async fn serve_connection(
                     let connection = unauthenticated
                         .take()
                         .expect("a connection authenticates once");
-                    match authenticate_connection(&request, &config, &connection, deadline).await {
+                    match authenticate_connection(&request, &valkey, &connection, deadline).await {
                         Ok(authenticated) => backend = Some(authenticated),
                         Err(message) => {
                             let response = encode_error(challenged, 401, &message);
@@ -491,10 +590,10 @@ fn is_loopback_origin(origin: &str) -> bool {
 
 async fn authenticate_connection(
     request: &Request,
-    config: &Config,
+    valkey: &Arc<Valkey>,
     connection: &PendingConnection,
     deadline: Instant,
-) -> Result<backend::BackendConnection, String> {
+) -> Result<BackendConnection, String> {
     if !matches!(request.processor.as_str(), "" | "traversal")
         || request.args.len() > 2
         || !request.args.contains_key("sasl")
@@ -533,7 +632,7 @@ async fn authenticate_connection(
     let Ok(permit) = timeout_at(deadline, connection.login_permit()).await else {
         return Err("Too many failed logins from this address; try again later".into());
     };
-    let (port, username, password) = (config.valkey_port, username.to_owned(), password.to_owned());
+    let (valkey, username, password) = (valkey.clone(), username.to_owned(), password.to_owned());
     let login_deadline = deadline.min(Instant::now() + Duration::from_secs(5));
     // A task of its own holds the permit, so that neither disconnecting nor an eviction shortens the
     // delay after a failed login.
@@ -541,7 +640,7 @@ async fn authenticate_connection(
     let login = tokio::spawn(async move {
         let check = async {
             let _check = checks.acquire().await;
-            backend::authenticate(port, &username, &password).await
+            BackendConnection::log_in(valkey, username, password).await
         };
         let result = timeout_at(login_deadline, check)
             .await
@@ -568,7 +667,7 @@ enum Reply {
 }
 
 async fn execute_request(
-    connection: &mut backend::BackendConnection,
+    connection: &mut BackendConnection,
     config: &Config,
     request: Request,
 ) -> Reply {
@@ -616,17 +715,14 @@ async fn execute_request(
             ),
         },
         Ok(Err(error)) => reject(500, &error),
-        Err(_) => {
-            connection.reset();
-            reject(
-                500,
-                if compiled.is_write {
-                    "Traversal timed out; the write may have been applied"
-                } else {
-                    "Traversal exceeded its timeout"
-                },
-            )
-        }
+        Err(_) => reject(
+            500,
+            if compiled.is_write {
+                "Traversal timed out; the write may have been applied"
+            } else {
+                "Traversal exceeded its timeout"
+            },
+        ),
     }
 }
 
@@ -717,6 +813,46 @@ mod tests {
             "localhost:8182",
             false
         ));
+    }
+
+    #[test]
+    fn valkey_tls_options_belong_together() {
+        let parse = |options: &[(&str, &str)]| Config::parse_pairs(&pairs(options));
+        let config = parse(&[]).unwrap();
+        assert!(config.valkey_tls.is_none() && !config.cluster_plaintext);
+        assert!(
+            parse(&[("cluster-plaintext", "true")])
+                .unwrap()
+                .cluster_plaintext
+        );
+        let ca = ("valkey-tls-ca-file", "ca.pem");
+        let certificate = ("valkey-tls-cert-file", "node.pem");
+        let key = ("valkey-tls-key-file", "node.key");
+        let tls = |options: &[(&str, &str)]| parse(options).unwrap().valkey_tls.unwrap();
+        assert_eq!(tls(&[ca]).identity, None);
+        assert_eq!(
+            tls(&[ca, certificate, key]).identity,
+            Some(TlsFiles {
+                certificate: "node.pem".into(),
+                key: "node.key".into()
+            })
+        );
+        for (index, options) in [
+            &[certificate, key][..],
+            &[ca, key],
+            &[ca, certificate],
+            &[ca, ("cluster-plaintext", "true")],
+            &[("cluster-plaintext", "maybe")],
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            assert!(parse(options).is_err(), "combination {index}");
+        }
+        assert!(
+            parse(&[ca]).unwrap().valkey().is_err(),
+            "a missing file must be an error"
+        );
     }
 
     #[test]

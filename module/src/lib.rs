@@ -3,6 +3,7 @@
 mod backend;
 mod limits;
 mod server;
+mod valkey;
 
 use std::net::{SocketAddr, TcpListener};
 use std::sync::Mutex;
@@ -104,6 +105,7 @@ fn start_server(config: server::Config) -> Result<ServerHandle, String> {
         .as_ref()
         .map(server::TlsFiles::acceptor)
         .transpose()?;
+    let valkey = config.valkey()?;
     let address = SocketAddr::new(config.bind, config.port);
     let listener =
         TcpListener::bind(address).map_err(|error| format!("could not bind {address}: {error}"))?;
@@ -139,7 +141,7 @@ fn start_server(config: server::Config) -> Result<ServerHandle, String> {
             };
 
             let _ = ready_tx.send(Ok(()));
-            runtime.block_on(server::serve(listener, config, tls, shutdown_rx));
+            runtime.block_on(server::serve(listener, config, tls, valkey, shutdown_rx));
         })
         .map_err(|error| format!("could not create listener thread: {error}"))?;
 
