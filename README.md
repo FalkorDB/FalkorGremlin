@@ -254,10 +254,11 @@ FalkorDB query. Read traversals always use `GRAPH.RO_QUERY`.
 | `properties()`, `properties(keys...)` | Properties of vertices or edges. `key()` and `value()` return their parts. FalkorDB properties have no IDs, so the ID of a vertex property is made of the vertex ID and the key |
 | `elementMap(keys...)` | Element traversers; includes `T.id` and `T.label`, plus `Direction.IN`/`Direction.OUT` vertex references for edges |
 | `order()`, `order().by(...)` | Orders elements by ID, or values by themselves. `by()` takes a property key, `T.id`, or `T.label` on elements, each with an optional `Order.asc` (default) or `Order.desc`; `by(Order)` keeps the default key. See [ordering](#ordering-and-pagination) |
-| `dedup()` | May appear once after traversal/projection steps and before only `order()`, `range()`, `skip()`, `limit()`, `count()`, `fold()`, `sum()`, `min()`, `max()`, or `mean()`. Integers and doubles such as `1` and `1.0` stay distinct, except in a list inside another list property, where FalkorDB treats them as equal |
+| `dedup()` | May appear once after traversal/projection steps and before only `order()`, `range()`, `skip()`, `limit()`, `tail()`, `count()`, `fold()`, `sum()`, `min()`, `max()`, or `mean()`. Integers and doubles such as `1` and `1.0` stay distinct, except in a list inside another list property, where FalkorDB treats them as equal |
 | `range(low, high)` | Half-open window with `0 <= low <= high`; `high` of `-1` means no upper bound. `high - low` is at most `max-results` |
 | `skip(n)` | One non-negative integer; same as `range(n, -1)` |
 | `limit(n)` | One non-negative integer, at most `max-results`; same as `range(0, n)` |
+| `tail()`, `tail(n)` | The last `n` results, or the last one; at most `max-results`. Requires an earlier `order()`, because the last results are otherwise unspecified |
 | `count()` | Terminal step; counts traversers, including duplicates unless preceded by `dedup()` |
 | `fold()` | Returns all results as one list, `[]` if there are none. See [lists and maps](#lists-and-maps) for the steps that can follow. Its elements count toward `max-results` |
 | `unfold()` | Splits lists and maps; elements and single values stay the same. See [lists and maps](#lists-and-maps) |
@@ -329,7 +330,7 @@ paths. Steps that would need state across rows in the module are rejected.
 | --- | --- |
 | `unfold()` | All of these. The entries of a map become maps with one entry, which is how TinkerPop sends them. Also splits list properties |
 | `select(Column.keys)`, `select(Column.values)` | All maps, for a set of the keys and a list of the values. After `unfold()`, the key or value of each entry |
-| `count(Scope.local)`, `limit(Scope.local, n)`, `range(Scope.local, low, high)`, `skip(Scope.local, n)` | All of these, and the lists from `select()` |
+| `count(Scope.local)`, `limit(Scope.local, n)`, `range(Scope.local, low, high)`, `skip(Scope.local, n)`, `tail(Scope.local, n)` | All of these, and the lists from `select()` |
 | `order(Scope.local)` | The one list or map after `fold()`, `group()`, or `groupCount()`. A map needs `by(Column.keys)` or `by(Column.values)`, and these must be single values, not elements or lists |
 
 For example, the ten most common names are
@@ -343,7 +344,7 @@ For example, the ten most common names are
 
 #### Ordering and pagination
 
-`order()`, `range()`, `skip()`, and `limit()` apply where they appear in the
+`order()`, `range()`, `skip()`, `limit()`, and `tail()` apply where they appear in the
 traversal, so `limit(2).has(...)` and `has(...).limit(2)` differ. Filters,
 `inV()`/`outV()`/`bothV()`/`otherV()`, and projections may follow them; `out()`, `in()`,
 `both()`, and their edge forms may not. Pagination runs in FalkorDB before the

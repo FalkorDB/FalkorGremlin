@@ -80,7 +80,7 @@ impl Compiler {
                 };
                 self.select_column(*column)
             }
-            ("count" | "order" | "limit" | "range" | "skip", [Value::Scope(Scope::Local), args @ ..]) => {
+            ("count" | "order" | "limit" | "range" | "skip" | "tail", [Value::Scope(Scope::Local), args @ ..]) => {
                 one_scope(step, args)?;
                 let instruction = Instruction {
                     operator: step.into(),
@@ -88,7 +88,13 @@ impl Compiler {
                 };
                 // Steps check that the traversal has not ended.
                 self.terminal = false;
-                self.apply(&instruction, modulators)?;
+                if step == "tail" {
+                    // Like limit(), this works on a list in any order.
+                    let limit = self.tail_limit(&instruction)?;
+                    self.keep_last(limit)?;
+                } else {
+                    self.apply(&instruction, modulators)?;
+                }
                 self.terminal = true;
                 match (step, self.output) {
                     ("count", _) => self.output = Output::Rows,
@@ -124,6 +130,17 @@ impl Compiler {
                 format!("CASE WHEN {IS_LIST} THEN size(result[1]) ELSE 1 END")
             };
             self.rows(&size, ResultKind::Property);
+            return Ok(());
+        }
+        if step == "tail" {
+            let limit = self.tail_limit(instruction)?;
+            // A negative zero would keep everything.
+            let range = if limit == 0 {
+                "[0..0]".to_owned()
+            } else {
+                format!("[{}..]", self.parameter(Scalar::Long(-limit)))
+            };
+            self.slice(&range, is_map);
             return Ok(());
         }
         let (skip, limit) = self.window_bounds(instruction)?;

@@ -187,6 +187,8 @@ struct Compiler {
     order_keys: Vec<String>,
     /// dedup() followed an order(), whose element keys are then out of scope.
     dedup_dropped_keys: bool,
+    /// There was an order() step.
+    ordered: bool,
     /// An order() or range step has fixed the traverser sequence.
     sequenced: bool,
     /// Visited elements in path order, each with its `as()` labels.
@@ -238,6 +240,7 @@ impl Compiler {
             tail: String::new(),
             order_keys: Vec::new(),
             dedup_dropped_keys: false,
+            ordered: false,
             sequenced: false,
             history: Vec::new(),
             labels: Vec::new(),
@@ -411,7 +414,7 @@ impl Compiler {
                 && self.output != Output::Rows
                 && matches!(
                     operator,
-                    "unfold" | "select" | "count" | "order" | "limit" | "range" | "skip"
+                    "unfold" | "select" | "count" | "order" | "limit" | "range" | "skip" | "tail"
                 );
             if self.terminal && !collected {
                 return Err(QueryError(format!(
@@ -431,6 +434,7 @@ impl Compiler {
                 && !matches!(
                     operator,
                     "order"
+                        | "tail"
                         | "count"
                         | "fold"
                         | "sum"
@@ -442,11 +446,11 @@ impl Compiler {
                 )
             {
                 return Err(QueryError(
-                    "dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), fold(), sum(), min(), max(), mean(), drop(), or property()"
+                    "dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), tail(), count(), fold(), sum(), min(), max(), mean(), drop(), or property()"
                         .into(),
                 ));
             }
-            if !window_step && operator != "count" {
+            if !window_step && !matches!(operator, "count" | "tail") {
                 self.flush_window();
             }
 
@@ -606,8 +610,10 @@ impl Compiler {
         instruction: &Instruction,
         modulators: &[&Instruction],
     ) -> Result<(), QueryError> {
-        if let ("count" | "order" | "limit" | "range" | "skip", [Value::Scope(scope), args @ ..]) =
-            (instruction.operator.as_str(), instruction.args.as_slice())
+        if let (
+            "count" | "order" | "limit" | "range" | "skip" | "tail",
+            [Value::Scope(scope), args @ ..],
+        ) = (instruction.operator.as_str(), instruction.args.as_slice())
         {
             collections::one_scope(&instruction.operator, args)?;
             let instruction = Instruction {
@@ -666,6 +672,15 @@ impl Compiler {
             "limit" | "range" | "skip" => {
                 let (skip, limit) = self.window_bounds(instruction)?;
                 self.window(skip, limit)?;
+            }
+            "tail" => {
+                let limit = self.tail_limit(instruction)?;
+                if !self.ordered {
+                    return Err(QueryError(
+                        "tail() requires an earlier order(), because the last results are otherwise unspecified".into(),
+                    ));
+                }
+                self.keep_last(limit)?;
             }
             "count" => self.count(instruction)?,
             "fold" => self.fold(instruction)?,

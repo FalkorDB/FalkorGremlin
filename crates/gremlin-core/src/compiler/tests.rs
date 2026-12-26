@@ -1834,6 +1834,7 @@ fn rejects_repeated_scopes() {
         ("limit", vec![one()]),
         ("range", vec![one(), one()]),
         ("skip", vec![one()]),
+        ("tail", vec![one()]),
     ] {
         for first in [Scope::Global, Scope::Local] {
             for second in [Scope::Global, Scope::Local] {
@@ -2106,5 +2107,62 @@ fn compiles_properties() {
         vec![step("key", vec![])],
     ] {
         assert!(on("V", steps.clone()).is_err(), "{steps:?}");
+    }
+}
+
+#[test]
+fn compiles_tail_after_order() {
+    let tail = |args: Vec<Value>| step("tail", args);
+    let order = || step("order", vec![]);
+    let names = || step("values", vec![string("name")]);
+    let on_vertices =
+        |steps: Vec<Instruction>| compile(&request([vec![step("V", vec![])], steps].concat()));
+    // The first rows in reverse order, and then the original order.
+    let text = on_vertices(vec![order(), tail(vec![Value::Int(2)])])
+        .unwrap()
+        .text;
+    assert!(
+        text.contains("ORDER BY id(v0) DESC LIMIT $p0 WITH v0 WITH v0 ORDER BY id(v0) WITH v0"),
+        "{text}"
+    );
+    // Steps in between keep the order, but do not leave anything to sort by.
+    let text = on_vertices(vec![order(), names(), tail(vec![])])
+        .unwrap()
+        .text;
+    assert!(
+        text.contains("collect([result]) AS rows UNWIND rows[$p0..] AS row WITH row[0] AS result"),
+        "{text}"
+    );
+    assert!(text.starts_with("CYPHER p0=-1 "), "{text}");
+    let limited = vec![order(), step("limit", vec![Value::Int(3)]), tail(vec![])];
+    assert!(on_vertices(limited).unwrap().text.contains("rows[$p1..]"));
+    let local = tail(vec![Value::Scope(Scope::Local)]);
+    assert!(on_vertices(vec![step("fold", vec![]), local]).is_ok());
+    let none = on_vertices(vec![order(), tail(vec![Value::Int(0)])])
+        .unwrap()
+        .text;
+    assert!(
+        none.contains("LIMIT $p") && !none.contains("collect("),
+        "{none}"
+    );
+
+    for steps in [
+        vec![tail(vec![])],
+        vec![names(), tail(vec![Value::Int(1)])],
+        vec![order(), tail(vec![Value::Int(-1)])],
+        vec![order(), tail(vec![Value::Int(10_001)])],
+        vec![order(), tail(vec![string("x")])],
+        vec![step("limit", vec![Value::Int(2)]), tail(vec![])],
+        vec![step("skip", vec![Value::Int(2)]), names(), tail(vec![])],
+        vec![step("fold", vec![]), tail(vec![])],
+        vec![
+            order(),
+            step("groupCount", vec![]),
+            step("unfold", vec![]),
+            tail(vec![]),
+        ],
+        vec![tail(vec![Value::Scope(Scope::Local)])],
+    ] {
+        assert!(on_vertices(steps.clone()).is_err(), "{steps:?}");
     }
 }
