@@ -498,11 +498,6 @@ fn rejects_unsupported_labels_and_branches() {
         vec![label("a"), step("where", vec![compare("gt", "a")])],
         vec![label("a"), step("where", vec![compare("eq", "b")])],
         vec![
-            label("a"),
-            step("outE", vec![]),
-            step("where", vec![compare("eq", "a")]),
-        ],
-        vec![
             step("outE", vec![]),
             label("e"),
             step("inV", vec![]),
@@ -2505,6 +2500,200 @@ fn compiles_emit_and_until() {
         vec![emit(), repeat(vec![step("outE", vec![])]), times(1)],
         vec![repeat(vec![step("id", vec![])]), emit(), times(1)],
         vec![step("order", vec![]), repeat(vec![out()]), emit(), times(2)],
+    ] {
+        assert!(on_vertices(steps.clone()).is_err(), "{steps:?}");
+    }
+}
+
+#[test]
+fn compiles_match() {
+    let nested = |steps| Value::Bytecode {
+        steps,
+        sources: vec![],
+    };
+    let label = |name: &str| step("as", vec![string(name)]);
+    let out = || step("out", vec![]);
+    let pattern = |start: &str, end: &str| nested(vec![label(start), out(), label(end)]);
+    let match_ = |patterns| step("match", patterns);
+    let select = |labels: &[&str]| step("select", labels.iter().map(|name| string(name)).collect());
+    let on_vertices =
+        |steps: Vec<Instruction>| compile(&request([vec![step("V", vec![])], steps].concat()));
+    let text = |steps| on_vertices(steps).unwrap().text;
+
+    // Patterns can come in any order, and a known variable at the end is a filter.
+    let query = on_vertices(vec![match_(vec![pattern("b", "c"), pattern("a", "b")])]).unwrap();
+    assert_eq!(query.kind, ResultKind::Select);
+    assert!(
+        query.text.contains("(v0)-[e2]->(v1) MATCH (v1)-[e4]->(v3)"),
+        "{}",
+        query.text
+    );
+    let query = text(vec![
+        match_(vec![pattern("a", "b"), pattern("b", "a")]),
+        select(&["a"]),
+    ]);
+    assert!(query.contains("WHERE id(v3) = id(v0)"), "{query}");
+    // Only the selected variables are part of the result.
+    assert_eq!(
+        text(vec![match_(vec![pattern("a", "b")]), select(&["a", "b"])]),
+        text(vec![label("a"), out(), label("b"), select(&["a", "b"])])
+    );
+
+    // A vertex and an edge are never equal.
+    for (name, result) in [("eq", "WHERE false"), ("neq", "WHERE true")] {
+        let args = vec![string("a")];
+        let compare = Value::Predicate {
+            text: false,
+            name: name.into(),
+            args,
+        };
+        let steps = vec![
+            label("a"),
+            step("outE", vec![]),
+            step("where", vec![compare]),
+        ];
+        assert!(text(steps).contains(result));
+    }
+    let not = |pattern| nested(vec![step("not", vec![pattern])]);
+    // The map is built only at the end, so that later steps can still use the variables.
+    let limit = || step("limit", vec![Value::Int(1)]);
+    let one = || match_(vec![pattern("a", "b")]);
+    for steps in [
+        vec![one(), limit(), select(&["b"])],
+        vec![
+            one(),
+            step("identity", vec![]),
+            limit(),
+            select(&["a", "b"]),
+        ],
+    ] {
+        assert!(on_vertices(steps.clone()).is_ok(), "{steps:?}");
+    }
+    assert_eq!(
+        on_vertices(vec![one(), limit()]).unwrap().kind,
+        ResultKind::Select
+    );
+    // A pattern waits for the variables that it compares with.
+    let is_b = Value::Predicate {
+        text: false,
+        name: "eq".into(),
+        args: vec![string("b")],
+    };
+    let is_b = || step("where", vec![is_b.clone()]);
+    let waits = nested(vec![label("a"), out(), is_b(), label("c")]);
+    let inner = nested(vec![out(), is_b()]);
+    let nested_waits = nested(vec![label("a"), step("where", vec![inner])]);
+    for first in [
+        waits.clone(),
+        not(waits.clone()),
+        nested_waits.clone(),
+        not(nested_waits),
+    ] {
+        let steps = vec![match_(vec![first, pattern("a", "b"), pattern("a", "c")])];
+        assert!(on_vertices(steps.clone()).is_ok(), "{steps:?}");
+    }
+    let itself = nested(vec![label("a"), out(), is_b(), label("b")]);
+    assert!(on_vertices(vec![match_(vec![itself])]).is_err());
+    // Comparisons count toward the limit of nested steps too.
+    let equal = Value::Predicate {
+        text: false,
+        name: "eq".into(),
+        args: vec![string("b")],
+    };
+    let equal = nested(vec![step("where", vec![string("a"), equal])]);
+    let many = |count| nested(vec![step("and", vec![equal.clone(); count])]);
+    assert!(on_vertices(vec![match_(vec![pattern("a", "b"), many(5)])]).is_ok());
+    let steps = vec![match_(vec![pattern("a", "b"), many(30), many(30)])];
+    assert!(on_vertices(steps).is_err());
+
+    let neq = Value::Predicate {
+        text: false,
+        name: "neq".into(),
+        args: vec![string("c")],
+    };
+    let compare = || nested(vec![step("where", vec![string("a"), neq.clone()])]);
+    let chain = || vec![pattern("a", "b"), pattern("b", "c")];
+    for steps in [
+        vec![match_(
+            [chain(), vec![compare(), not(pattern("a", "c"))]].concat(),
+        )],
+        vec![
+            match_(vec![nested(vec![step("and", chain())])]),
+            step("count", vec![]),
+        ],
+        vec![
+            label("a"),
+            out(),
+            label("b"),
+            match_(vec![pattern("a", "c"), pattern("b", "c")]),
+        ],
+        vec![
+            match_(chain()),
+            step("where", vec![string("a"), neq.clone()]),
+            select(&["b"]),
+            out(),
+        ],
+        vec![match_(chain()), step("limit", vec![Value::Int(1)])],
+        vec![match_(vec![nested(vec![label("a"), out()])])],
+    ] {
+        assert!(on_vertices(steps.clone()).is_ok(), "{steps:?}");
+    }
+    for steps in [
+        vec![match_(vec![])],
+        vec![match_(vec![string("a")])],
+        vec![match_(vec![nested(vec![out(), label("a")])])],
+        vec![match_(vec![nested(vec![label("a")])])],
+        vec![match_(vec![nested(vec![label("a"), label("b")])])],
+        vec![match_(vec![nested(vec![
+            step("as", vec![string("a"), string("b")]),
+            out(),
+        ])])],
+        vec![match_(vec![nested(vec![
+            label("a"),
+            out(),
+            step("as", vec![string("b"), string("c")]),
+        ])])],
+        vec![match_(vec![nested(vec![
+            label("a"),
+            out(),
+            label("b"),
+            out(),
+            label("c"),
+        ])])],
+        vec![match_(vec![nested(vec![
+            label("a"),
+            step("id", vec![]),
+            label("b"),
+        ])])],
+        vec![match_(vec![nested(vec![
+            label("a"),
+            step("simplePath", vec![]),
+        ])])],
+        // Not all follow from one variable.
+        vec![match_(vec![pattern("a", "c"), pattern("b", "c")])],
+        vec![match_(vec![
+            pattern("a", "b"),
+            pattern("c", "d"),
+            pattern("d", "c"),
+        ])],
+        vec![match_(vec![pattern("a", "b"), compare()])],
+        vec![match_(vec![pattern("a", "b"), not(pattern("a", "d"))])],
+        vec![match_(vec![not(pattern("a", "b"))])],
+        vec![match_(vec![compare()])],
+        vec![match_(vec![nested(vec![step("or", chain())])])],
+        // The result is a map.
+        vec![match_(chain()), out()],
+        vec![match_(chain()), step("drop", vec![])],
+        vec![
+            match_(chain()),
+            step("property", vec![string("a"), Value::Int(1)]),
+        ],
+        vec![match_(chain()), match_(chain())],
+        vec![match_(chain()), select(&["b"]), step("path", vec![])],
+        vec![match_(chain()), select(&["x"])],
+        vec![step("id", vec![]), match_(chain())],
+        vec![step("order", vec![]), match_(chain())],
+        vec![step("where", vec![nested(vec![match_(chain())])])],
     ] {
         assert!(on_vertices(steps.clone()).is_err(), "{steps:?}");
     }

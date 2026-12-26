@@ -12,9 +12,9 @@ standard Java and Python 3.8 drivers. Each traversal becomes one FalkorDB query.
 
 | Area | Status |
 | --- | --- |
-| Reads | Traversal, filters with comparisons and combined predicates, ordering, paging, labels, paths, `union()`, `choose()`, `coalesce()`, `optional()`, `fold()`, `sum()`, `min()`, `max()`, `mean()`, `project()`, `group()`, `groupCount()`, `unfold()`, and `repeat()` with `times()`, `until()`, and `emit()` work. `match()` does not |
+| Reads | Traversal, filters with comparisons and combined predicates, ordering, paging, labels, paths, `union()`, `choose()`, `coalesce()`, `optional()`, `fold()`, `sum()`, `min()`, `max()`, `mean()`, `project()`, `group()`, `groupCount()`, `unfold()`, `repeat()` with `times()`, `until()`, and `emit()`, and `match()` work |
 | Writes | Create, update, merge, and delete work when `allow-writes` is on, also for single properties. Transactions do not |
-| Compatibility | 322 of 2,095 TinkerPop 3.8.3 scenarios pass, 1,721 are rejected, 14 are skipped, and 38 differ |
+| Compatibility | 338 of 2,095 TinkerPop 3.8.3 scenarios pass, 1,705 are rejected, 14 are skipped, and 38 differ |
 | Correctness | 36 of the 38 differences come from FalkorDB storing every integer as 64 bits. The other two count so many walks that they reach the query timeout. Unsupported steps are meant to fail with an error, not return a wrong result |
 | Operations | Loopback by default, remote access with TLS, several graphs per server, Valkey Cluster, no metrics |
 | Releases | 0.1.0 is tagged but not published, so users must build from source. The full test suites run on x86-64 Linux with FalkorDB 6.4.0 on Valkey and Redis |
@@ -92,9 +92,9 @@ existing limits, and empty input matches Gremlin.
 
 ### 4. Repeat and match (0.4)
 
-- `repeat()` with `times()`, then `until()` and `emit()`, up to 10 loops.
-- `simplePath()` and `cyclicPath()`.
-- `match()`.
+- Done: `repeat()` with `times()`, `until()`, and `emit()`, up to 10 loops.
+- Done: `simplePath()` and `cyclicPath()`.
+- Done: `match()`, for patterns that follow from one variable.
 
 The design is agreed in #32. FalkorDB's variable-length paths leave out walks that use
 an edge twice, so the inner traversal is compiled once per loop, and a loop without a

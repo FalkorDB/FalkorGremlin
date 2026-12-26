@@ -59,6 +59,8 @@ TRAVERSALS = [
     g.V().has("a").properties("a", "x y").drop(),
     g.V().optional(__.out().optional(__.in_())).out_e().properties().value(),
     g.V().repeat(__.out()).times(2),
+    g.V().match(__.as_("b").out("x").as_("c`"), __.as_("a").in_().as_("b"), __.where("a", P.neq("c`"))).where("a", P.eq("b")).select("a", "c`"),
+    g.V().match(__.as_("a").both_e().as_("b"), __.and_(__.as_("b").in_v().as_("a"), __.not_(__.as_("a").out().as_("a")))),
     g.V().emit().repeat(__.out().simple_path()).times(3).path().by("a"),
     g.V().repeat(__.repeat(__.out_e().in_v()).emit(__.has("b\"", 1)).times(2)).until(__.or_(__.has("a`", 1), __.loops().is_(3))).cyclic_path().path(),
     g.V().until(__.has("a", 1).or_().loops().is_(2)).repeat(__.out()).emit().drop(),

@@ -937,8 +937,8 @@ map/Element.feature	g_V_propertiesXageX_element	unsupported	rejected: 498 Unsupp
 map/Element.feature	g_V_properties_element	unsupported	rejected: 498 Unsupported traversal step 'element'
 map/Element.feature	g_V_properties_properties_element_element	unsupported	dataset: crew graph: meta-properties are not representable in FalkorDB
 map/ElementMap.feature	g_EX11X_elementMap	pass	
-map/ElementMap.feature	g_V_elementMap	mismatch	known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [<{id=0, name=marko, label=person, age=29}>, <{id=2, name=josh, label=person, age=32...
-map/ElementMap.feature	g_V_elementMapXname_ageX	mismatch	known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [<{id=0, name=marko, label=person, age=29}>, <{id=2, name=josh, label=person, age=32...
+map/ElementMap.feature	g_V_elementMap	mismatch	known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [<{name=marko, id=0, label=person, age=29}>, <{name=josh, id=2, label=person, age=32...
+map/ElementMap.feature	g_V_elementMapXname_ageX	mismatch	known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [<{name=marko, id=0, label=person, age=29}>, <{name=josh, id=2, label=person, age=32...
 map/ElementMap.feature	g_V_elementMapXname_age_nullX	unsupported	rejected: 498 elementMap() property keys must be strings
 map/FlatMap.feature	g_V_asXaX_flatMapXselectXaXX	unsupported	rejected: 498 Unsupported traversal step 'flatMap'
 map/FlatMap.feature	g_V_flatMapXout_outX_path	unsupported	rejected: 498 Unsupported traversal step 'flatMap'
@@ -1006,41 +1006,41 @@ map/Map.feature	g_V_mapXconstantXnullXX	unsupported	rejected: 498 Unsupported tr
 map/Map.feature	g_V_mapXselectXaXX	unsupported	rejected: 498 Unsupported traversal step 'map'
 map/Map.feature	g_withPath_V_asXaX_out_mapXselectXaX_valuesXnameXX	unsupported	rejected: 498 Unsupported traversal source instruction 'withPath'
 map/Map.feature	g_withPath_V_asXaX_out_out_asXbX_mapXselectXaX_valuesXnameX_concatXselectXbX_valuesXnameXXX	unsupported	rejected: 498 Unsupported traversal source instruction 'withPath'
-map/Match.feature	g_V_asXaX_out_asXbX_matchXa_out_count_c__b_in_count_cX	unsupported	rejected: 498 Unsupported traversal step 'match'
-map/Match.feature	g_V_asXaX_out_asXbX_matchXa_out_count_c__orXa_knows_b__b_in_count_c__and__c_isXgtX2XXXX	unsupported	rejected: 498 Unsupported traversal step 'match'
-map/Match.feature	g_V_hasLabelXsongsX_matchXa_name_b__a_performances_cX_selectXb_cX_count	unsupported	rejected: 498 Unsupported traversal step 'match'
-map/Match.feature	g_V_matchXa_0sungBy_b__a_0sungBy_c__b_writtenBy_d__c_writtenBy_e__d_hasXname_George_HarisonX__e_hasXname_Bob_MarleyXX	unsupported	rejected: 498 Unsupported traversal step 'match'
-map/Match.feature	g_V_matchXa_0sungBy_b__a_0writtenBy_c__b_writtenBy_dX_whereXc_sungBy_dX_whereXd_hasXname_GarciaXX	unsupported	rejected: 498 Unsupported traversal step 'match'
-map/Match.feature	g_V_matchXa_0sungBy_b__a_0writtenBy_c__b_writtenBy_d__c_sungBy_d__d_hasXname_GarciaXX	unsupported	rejected: 498 Unsupported traversal step 'match'
-map/Match.feature	g_V_matchXa__a_both_b__b_both_cX_dedupXa_bX	unsupported	rejected: 498 Unsupported traversal step 'match'
-map/Match.feature	g_V_matchXa__a_out_b__notXa_created_bXX	unsupported	rejected: 498 Unsupported traversal step 'match'
-map/Match.feature	g_V_matchXa_both_b__b_both_cX_dedupXa_bX_byXlabelX	unsupported	rejected: 498 Unsupported traversal step 'match'
-map/Match.feature	g_V_matchXa_created_b__a_repeatXoutX_timesX2XX_selectXa_bX	unsupported	rejected: 498 Unsupported traversal step 'match'
-map/Match.feature	g_V_matchXa_created_b__b_0created_aX	unsupported	rejected: 498 Unsupported traversal step 'match'
-map/Match.feature	g_V_matchXa_created_b__b_0created_cX_whereXa_neq_cX_selectXa_cX	unsupported	rejected: 498 Unsupported traversal step 'match'
-map/Match.feature	g_V_matchXa_created_lop_b__b_0created_29_cX_whereXc_repeatXoutX_timesX2XX_selectXa_b_cX	unsupported	rejected: 498 Unsupported traversal step 'match'
-map/Match.feature	g_V_matchXa_created_lop_b__b_0created_29_c__c_whereXrepeatXoutX_timesX2XXX	unsupported	rejected: 498 Unsupported traversal step 'match'
-map/Match.feature	g_V_matchXa_followedBy_count_isXgtX10XX_b__a_0followedBy_count_isXgtX10XX_bX_count	unsupported	rejected: 498 Unsupported traversal step 'match'
-map/Match.feature	g_V_matchXa_hasXname_GarciaX__a_0writtenBy_b__a_0sungBy_bX	unsupported	rejected: 498 Unsupported traversal step 'match'
-map/Match.feature	g_V_matchXa_hasXname_GarciaX__a_0writtenBy_b__b_followedBy_c__c_writtenBy_d__whereXd_neqXaXXX	unsupported	rejected: 498 Unsupported traversal step 'match'
-map/Match.feature	g_V_matchXa_hasXsong_name_sunshineX__a_mapX0followedBy_weight_meanX_b__a_0followedBy_c__c_filterXweight_whereXgteXbXXX_outV_dX_selectXdX_byXnameX	unsupported	rejected: 498 Unsupported traversal step 'match'
-map/Match.feature	g_V_matchXa_knows_b__a_created_cX	unsupported	rejected: 498 Unsupported traversal step 'match'
-map/Match.feature	g_V_matchXa_knows_b__andXa_created_c__b_created_c__andXb_created_count_d__a_knows_count_dXXX	unsupported	rejected: 498 Unsupported traversal step 'match'
-map/Match.feature	g_V_matchXa_knows_b__b_created_cX	unsupported	rejected: 498 Unsupported traversal step 'match'
-map/Match.feature	g_V_matchXa_knows_b__b_created_c__a_created_cX_dedupXa_b_cX_selectXaX_byXnameX	unsupported	rejected: 498 Unsupported traversal step 'match'
-map/Match.feature	g_V_matchXa_knows_b__b_created_lop__b_matchXb_created_d__d_0created_cX_selectXcX_cX_selectXa_b_cX	unsupported	rejected: 498 Unsupported traversal step 'match'
-map/Match.feature	g_V_matchXa_knows_count_bX_selectXbX	unsupported	rejected: 498 Unsupported traversal step 'match'
-map/Match.feature	g_V_matchXa_outEXcreatedX_order_byXweight_descX_limitX1X_inV_b__b_hasXlang_javaXX_selectXa_bX_byXnameX	unsupported	rejected: 498 Unsupported traversal step 'match'
-map/Match.feature	g_V_matchXa_outXknowsX_name_bX_identity	unsupported	rejected: 498 Unsupported traversal step 'match'
-map/Match.feature	g_V_matchXa_out_bX	unsupported	rejected: 498 Unsupported traversal step 'match'
-map/Match.feature	g_V_matchXa_out_bX_selectXb_idX	unsupported	rejected: 498 Unsupported traversal step 'match'
-map/Match.feature	g_V_matchXa_whereXa_neqXcXX__a_created_b__orXa_knows_vadas__a_0knows_and_a_hasXlabel_personXX__b_0created_c__b_0created_count_isXgtX1XXX_selectXa_b_cX_byXidX	unsupported	rejected: 498 Unsupported traversal step 'match'
-map/Match.feature	g_V_matchXb_created_c__a_knows_bX	unsupported	rejected: 498 Unsupported traversal step 'match'
-map/Match.feature	g_V_matchXd_0knows_a__d_hasXname_vadasX__a_knows_b__b_created_cX	unsupported	rejected: 498 Unsupported traversal step 'match'
-map/Match.feature	g_V_matchXwhereXandXa_created_b__b_0created_count_isXeqX3XXXX__a_both_b__whereXb_inXX	unsupported	rejected: 498 Unsupported traversal step 'match'
+map/Match.feature	g_V_asXaX_out_asXbX_matchXa_out_count_c__b_in_count_cX	unsupported	rejected: 498 Unsupported step 'count' inside match()
+map/Match.feature	g_V_asXaX_out_asXbX_matchXa_out_count_c__orXa_knows_b__b_in_count_c__and__c_isXgtX2XXXX	unsupported	rejected: 498 Unsupported pattern 'or' in match()
+map/Match.feature	g_V_hasLabelXsongsX_matchXa_name_b__a_performances_cX_selectXb_cX_count	unsupported	rejected: 498 A pattern of match() requires an element traverser
+map/Match.feature	g_V_matchXa_0sungBy_b__a_0sungBy_c__b_writtenBy_d__c_writtenBy_e__d_hasXname_George_HarisonX__e_hasXname_Bob_MarleyXX	pass	
+map/Match.feature	g_V_matchXa_0sungBy_b__a_0writtenBy_c__b_writtenBy_dX_whereXc_sungBy_dX_whereXd_hasXname_GarciaXX	unsupported	rejected: 498 where() requires an element traverser
+map/Match.feature	g_V_matchXa_0sungBy_b__a_0writtenBy_c__b_writtenBy_d__c_sungBy_d__d_hasXname_GarciaXX	pass	
+map/Match.feature	g_V_matchXa__a_both_b__b_both_cX_dedupXa_bX	unsupported	rejected: 498 dedup() does not accept arguments
+map/Match.feature	g_V_matchXa__a_out_b__notXa_created_bXX	pass	
+map/Match.feature	g_V_matchXa_both_b__b_both_cX_dedupXa_bX_byXlabelX	unsupported	rejected: 498 dedup() does not accept arguments
+map/Match.feature	g_V_matchXa_created_b__a_repeatXoutX_timesX2XX_selectXa_bX	pass	
+map/Match.feature	g_V_matchXa_created_b__b_0created_aX	pass	
+map/Match.feature	g_V_matchXa_created_b__b_0created_cX_whereXa_neq_cX_selectXa_cX	pass	
+map/Match.feature	g_V_matchXa_created_lop_b__b_0created_29_cX_whereXc_repeatXoutX_timesX2XX_selectXa_b_cX	unsupported	rejected: 498 where() requires an element traverser
+map/Match.feature	g_V_matchXa_created_lop_b__b_0created_29_c__c_whereXrepeatXoutX_timesX2XXX	pass	
+map/Match.feature	g_V_matchXa_followedBy_count_isXgtX10XX_b__a_0followedBy_count_isXgtX10XX_bX_count	unsupported	rejected: 498 Unsupported step 'count' inside match()
+map/Match.feature	g_V_matchXa_hasXname_GarciaX__a_0writtenBy_b__a_0sungBy_bX	pass	
+map/Match.feature	g_V_matchXa_hasXname_GarciaX__a_0writtenBy_b__b_followedBy_c__c_writtenBy_d__whereXd_neqXaXXX	pass	
+map/Match.feature	g_V_matchXa_hasXsong_name_sunshineX__a_mapX0followedBy_weight_meanX_b__a_0followedBy_c__c_filterXweight_whereXgteXbXXX_outV_dX_selectXdX_byXnameX	unsupported	rejected: 498 Unsupported step 'map' inside match()
+map/Match.feature	g_V_matchXa_knows_b__a_created_cX	pass	
+map/Match.feature	g_V_matchXa_knows_b__andXa_created_c__b_created_c__andXb_created_count_d__a_knows_count_dXXX	unsupported	rejected: 498 Unsupported step 'count' inside match()
+map/Match.feature	g_V_matchXa_knows_b__b_created_cX	pass	
+map/Match.feature	g_V_matchXa_knows_b__b_created_c__a_created_cX_dedupXa_b_cX_selectXaX_byXnameX	unsupported	rejected: 498 dedup() does not accept arguments
+map/Match.feature	g_V_matchXa_knows_b__b_created_lop__b_matchXb_created_d__d_0created_cX_selectXcX_cX_selectXa_b_cX	unsupported	rejected: 498 Unsupported step 'match' inside match()
+map/Match.feature	g_V_matchXa_knows_count_bX_selectXbX	unsupported	rejected: 498 Unsupported step 'count' inside match()
+map/Match.feature	g_V_matchXa_outEXcreatedX_order_byXweight_descX_limitX1X_inV_b__b_hasXlang_javaXX_selectXa_bX_byXnameX	unsupported	rejected: 498 Unsupported step 'order' inside match()
+map/Match.feature	g_V_matchXa_outXknowsX_name_bX_identity	unsupported	rejected: 498 A pattern of match() requires an element traverser
+map/Match.feature	g_V_matchXa_out_bX	pass	
+map/Match.feature	g_V_matchXa_out_bX_selectXb_idX	pass	
+map/Match.feature	g_V_matchXa_whereXa_neqXcXX__a_created_b__orXa_knows_vadas__a_0knows_and_a_hasXlabel_personXX__b_0created_c__b_0created_count_isXgtX1XXX_selectXa_b_cX_byXidX	unsupported	rejected: 498 Unsupported pattern 'or' in match()
+map/Match.feature	g_V_matchXb_created_c__a_knows_bX	pass	
+map/Match.feature	g_V_matchXd_0knows_a__d_hasXname_vadasX__a_knows_b__b_created_cX	pass	
+map/Match.feature	g_V_matchXwhereXandXa_created_b__b_0created_count_isXeqX3XXXX__a_both_b__whereXb_inXX	unsupported	rejected: 498 Every pattern of match() must start with as() and one label
 map/Match.feature	g_V_notXmatchXa_age_b__a_name_cX_whereXb_eqXcXX_selectXaXX_name	unsupported	rejected: 498 Unsupported step 'match' inside not()
-map/Match.feature	g_V_out_out_matchXa_0created_b__b_0knows_cX_selectXcX_outXcreatedX_name	unsupported	rejected: 498 Unsupported traversal step 'match'
-map/Match.feature	g_V_valueMap_matchXa_selectXnameX_bX	unsupported	rejected: 498 Unsupported traversal step 'match'
+map/Match.feature	g_V_out_out_matchXa_0created_b__b_0knows_cX_selectXcX_outXcreatedX_name	pass	
+map/Match.feature	g_V_valueMap_matchXa_selectXnameX_bX	unsupported	rejected: 498 match() requires an element traverser
 map/Math.feature	g_VX1X_outE_asXexpectedWeightX_mathXexpectedWeightPlusOneXbyXweightX	unsupported	rejected: 498 Unsupported traversal step 'math'
 map/Math.feature	g_V_asXaX_outXcreatedX_asXbX_mathXb_plus_aX_byXinXcreatedX_countX_byXageX	unsupported	rejected: 498 Unsupported traversal step 'math'
 map/Math.feature	g_V_asXaX_outXknowsX_asXbX_mathXa_plus_bX_byXageX	unsupported	rejected: 498 Unsupported traversal step 'math'
@@ -1759,13 +1759,13 @@ sideEffect/Fail.feature	g_V_fail	unsupported	rejected: 498 Unsupported traversal
 sideEffect/Fail.feature	g_V_failXmsgX	unsupported	rejected: 498 Unsupported traversal step 'fail'
 sideEffect/Fail.feature	g_V_unionXout_failX	unsupported	rejected: 498 Unsupported step 'fail' inside union()
 sideEffect/Group.feature	g_V_groupXaX_byXnameX_by_selectXaX_countXlocalX	unsupported	rejected: 498 group() with a side-effect key is unsupported
-sideEffect/Group.feature	g_V_group_byXageX	mismatch	result: AssertionError Expected: iterable with items [<{32=[v[2]], 35=[v[3]], 27=[v[1]], 29=[v[0]]}>] in any order but: not matched: <{29=[v[0]], 27=[v[1]], 35=[v[3]], 32=[v[2]]}>
+sideEffect/Group.feature	g_V_group_byXageX	mismatch	result: AssertionError Expected: iterable with items [<{32=[v[2]], 35=[v[3]], 27=[v[1]], 29=[v[0]]}>] in any order but: not matched: <{35=[v[3]], 27=[v[1]], 29=[v[0]], 32=[v[2]]}>
 sideEffect/Group.feature	g_V_group_byXbothE_countX_byXgroup_byXlabelXX	skipped	upstream: AssumptionViolatedException This test is not supported by Gherkin because: The result is [1:[software:[v[5]],person:[v[2],v[6]]],3:[software:[v[3]],person:[v[1],v[4]]]] which is not suppo...
 sideEffect/Group.feature	g_V_group_byXlabelX_byXbothE_groupXaX_byXlabelX_byXweight_sumX_weight_sumX	unsupported	rejected: 498 A traversal for the values of group() must end in count() or fold()
 sideEffect/Group.feature	g_V_group_byXlabelX_byXlabel_countX	pass	
 sideEffect/Group.feature	g_V_group_byXnameX	pass	
 sideEffect/Group.feature	g_V_group_byXnameX_by	pass	
-sideEffect/Group.feature	g_V_group_byXnameX_byXageX	mismatch	result: AssertionError Expected: iterable with items [<{josh=[32], ripple=[], lop=[], peter=[35], vadas=[27], marko=[29]}>] in any order but: not matched: <{lop=[], marko=[29], vadas=[27], josh=[32...
+sideEffect/Group.feature	g_V_group_byXnameX_byXageX	mismatch	result: AssertionError Expected: iterable with items [<{josh=[32], ripple=[], lop=[], peter=[35], vadas=[27], marko=[29]}>] in any order but: not matched: <{ripple=[], josh=[32], marko=[29], peter=...
 sideEffect/Group.feature	g_V_group_byXoutE_countX_byXnameX	pass	
 sideEffect/Group.feature	g_V_group_byXvaluesXnameXX_byXboth_countX	pass	
 sideEffect/Group.feature	g_V_group_byXvaluesXnameXX_byXout_fold_countXlocalX_isXgtX0XXX	unsupported	rejected: 498 A traversal for the values of group() must end in count() or fold()
@@ -1793,7 +1793,7 @@ sideEffect/Group.feature	g_withStrategiesXProductiveByStrategyX_V_group_byXageX	
 sideEffect/GroupCount.feature	g_V_both_groupCountXaX_byXlabelX_asXbX_barrier_whereXselectXaX_selectXsoftwareX_isXgtX2XXX_selectXbX_name	unsupported	rejected: 498 groupCount() with a side-effect key is unsupported
 sideEffect/GroupCount.feature	g_V_both_localXgroupCountXaXX_out_capXaX_selectXkeysX_unfold_both_localXgroupCountXaXX_capXaX	unsupported	rejected: 498 Unsupported traversal step 'local'
 sideEffect/GroupCount.feature	g_V_groupCountXaX_selectXaX_countXlocalX	unsupported	rejected: 498 groupCount() with a side-effect key is unsupported
-sideEffect/GroupCount.feature	g_V_groupCount_byXageX	mismatch	result: AssertionError Expected: iterable with items [<{32=1, 27=1, 35=1, 29=1}>] in any order but: not matched: <{29=1, 32=1, 35=1, 27=1}>
+sideEffect/GroupCount.feature	g_V_groupCount_byXageX	mismatch	result: AssertionError Expected: iterable with items [<{32=1, 27=1, 35=1, 29=1}>] in any order but: not matched: <{29=1, 27=1, 32=1, 35=1}>
 sideEffect/GroupCount.feature	g_V_groupCount_byXbothE_countX	pass	
 sideEffect/GroupCount.feature	g_V_hasXnoX_groupCount	pass	
 sideEffect/GroupCount.feature	g_V_hasXnoX_groupCountXaX_capXaX	unsupported	rejected: 498 groupCount() with a side-effect key is unsupported

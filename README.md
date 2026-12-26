@@ -247,6 +247,7 @@ FalkorDB query. Read traversals always use `GRAPH.RO_QUERY`.
 | `repeat(traversal).times(n)`, `times(n).repeat(traversal)` | Runs the steps of the traversal `n` times, from 1 to 10. See [loops](#loops) |
 | `until(or(condition, loops().is(n)))` | Before or after `repeat()`, instead of `times()`: a traverser leaves the loop when the condition has a result, or after `n` loops |
 | `emit()`, `emit(condition)` | After `repeat()`, returns the traversers of every loop. Before it, also those that enter the loop |
+| `match(patterns...)` | Finds all ways to assign vertices and edges to the variables of the patterns, as one map each. See [patterns](#patterns) |
 | `simplePath()`, `cyclicPath()` | Keeps traversers that visited no vertex or edge twice, or only those that did |
 | `coalesce(traversals...)` | For each traverser, the results of the first traversal that has any |
 | `optional(traversal)` | The results of the traversal, or the element itself if there are none |
@@ -348,6 +349,30 @@ that move on, as in `repeat(out().simplePath())`, or after `repeat()`.
 - `emit()` without `times()` or `until()`, `times(0)`, and named loops are rejected with an error, as are
   `dedup()`, `order()`, `limit()`, and writes inside `repeat()`.
 - `simplePath()` and `cyclicPath()` need a known path, like `path()`.
+
+#### Patterns
+
+Each pattern of `match()` is `as(start)`, steps, and usually `as(end)`. For example, this finds
+friends of friends who do not know each other:
+
+```groovy
+g.V().match(
+    __.as("a").out("KNOWS").as("b"),
+    __.as("b").out("KNOWS").as("c"),
+    __.not(__.as("a").out("KNOWS").as("c")),
+    __.where("a", P.neq("c"))).
+  select("a", "c").by("name")
+```
+
+- The patterns can come in any order, but all must follow from one variable, or from labels of `as()`
+  before `match()`. Traversers start at the variable that no pattern ends in or, if there is none, at
+  the start of the first pattern.
+- The other forms are `and(patterns...)`, `not(pattern)`, `where(pattern)`, and
+  `where(variable, P.eq(variable))` or `P.neq`. `or()` is rejected.
+- Variables are vertices or edges, so a pattern cannot end in a value such as one from `values()` or
+  `count()`. Patterns can use the steps of other nested traversals, and count toward their 64 steps.
+- `match()` works only outside nested traversals. `path()`, `simplePath()`, and `cyclicPath()` cannot
+  follow it.
 
 #### Lists and maps
 
