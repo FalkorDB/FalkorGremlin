@@ -55,6 +55,7 @@ public final class DriverCheck {
             checkProject();
             checkGroups();
             checkCollections();
+            checkCoalesce();
             checkRequestOptions();
             checkProjections();
             checkOrderAndRange();
@@ -337,6 +338,52 @@ public final class DriverCheck {
         rejected("order local of a map", g -> g.V().groupCount().by("name").order(local));
         rejected("unfold valueMap", g -> g.V().valueMap().unfold());
         rejected("fold unfold path", g -> g.V().fold().unfold().path());
+    }
+
+    private static void checkCoalesce() {
+        same("coalesce", g -> g.V().coalesce(__.out("LIKES"), __.out("KNOWS")));
+        same("coalesce one", g -> g.V().coalesce(__.out("LIKES")));
+        same("coalesce edges", g -> g.V().coalesce(__.outE("LIKES"), __.outE()).otherV());
+        same("coalesce values", g -> g.V().coalesce(__.values("age"), __.values("active"), __.values("name")));
+        same("coalesce constant", g -> g.V().coalesce(__.values("age"), __.constant("none")));
+        same("coalesce filter", g -> g.V().coalesce(__.has("age"), __.out("LIKES")));
+        same("coalesce no results", g -> g.V().coalesce(__.out("NONE"), __.out("NOTHING")));
+        same("coalesce nothing", g -> g.V().hasLabel("Nobody").coalesce(__.out(), __.identity()));
+        same("coalesce nested", g -> g.V().coalesce(__.coalesce(__.values("age"), __.values("nothing")), __.values("name")));
+        same("coalesce edge input", g -> g.E().coalesce(__.values("since"), __.constant(0)));
+        same("coalesce where", g -> g.V().where(__.coalesce(__.out("LIKES"), __.out("NONE"))).values("name"));
+        same("coalesce label", g -> g.V().as("a").coalesce(__.out("LIKES"), __.identity()).as("b").select("a", "b").by("name"));
+        same("project coalesce", g -> g.V().project("age").by(__.coalesce(__.values("age"), __.constant(0))));
+        same("groupCount coalesce", g -> g.V().groupCount().by(__.coalesce(__.values("age"), __.constant("none"))));
+        same("coalesce groupCount", g -> g.V().coalesce(__.out("LIKES"), __.out()).groupCount().by("name"));
+        same("optional", g -> g.V().optional(__.out("LIKES")));
+        same("optional nested", g -> g.V().optional(__.out("LIKES").optional(__.out("KNOWS"))).values("name"));
+        same("optional deep", g -> g.V().optional(__.out().optional(__.out().optional(__.out().optional(__.out().optional(__.out()))))));
+        same("optional edges", g -> g.V().outE().optional(__.inV().outE("LIKES")));
+        same("coalesce otherV lost", g -> g.V().coalesce(__.outE("LIKES"), __.inE()).inV());
+        same("coalesce lists", g -> g.V().coalesce(__.values("nothing"), __.values()));
+        same("coalesce parallel edges", g -> g.V().coalesce(__.out("KNOWS"), __.identity()).count());
+        same("optional missing", g -> g.V().optional(__.out("NONE")).out());
+        same("optional nothing", g -> g.V().hasLabel("Nobody").optional(__.out()));
+        for (Object value : new Object[] {1, 2L, 1.5, "x", true}) {
+            same("constant " + value, g -> g.V().out().constant(value));
+        }
+        same("constant missing", g -> g.V().values("age").constant("x"));
+        same("constant nothing", g -> g.V().hasLabel("Nobody").constant("x"));
+        same("constant dedup", g -> g.V().constant("x").dedup());
+        same("constant count", g -> g.V().out().constant("x").count());
+        same("constant sum", g -> g.V().out().constant(2).sum());
+        same("constant is", g -> g.V().constant(2).is(P.gt(2)));
+        same("constant twice", g -> g.V().constant("x").constant("y"));
+        same("constant limit", g -> g.V().limit(2).constant("x"));
+        same("constant map", g -> g.V().valueMap("name").constant("x"));
+        same("constant choose", g -> g.V().choose(__.has("age"), __.constant("yes"), __.constant("no")));
+        same("constant union", g -> g.V().union(__.constant(1), __.values("name")));
+        same("constant unfold", g -> g.V().groupCount().by("name").unfold().constant(1).sum());
+        rejected("constant null", g -> g.V().constant(null));
+        rejected("coalesce mixed", g -> g.V().coalesce(__.values("age"), __.out()));
+        rejected("coalesce after values", g -> g.V().values("age").coalesce(__.identity(), __.constant(0)));
+        rejected("optional value", g -> g.V().optional(__.values("age")));
     }
 
     private static void checkReductions() {

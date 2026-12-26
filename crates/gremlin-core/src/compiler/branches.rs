@@ -114,10 +114,7 @@ impl Compiler {
 
     pub(super) fn choose(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
         self.require_element("choose()")?;
-        let identity = Value::Bytecode {
-            steps: Vec::new(),
-            sources: Vec::new(),
-        };
+        let identity = identity();
         let (condition, matched, otherwise) = match instruction.args.as_slice() {
             [condition @ Value::Bytecode { .. }, matched] => (condition, matched, &identity),
             [condition @ Value::Bytecode { .. }, matched, otherwise] => {
@@ -140,6 +137,95 @@ impl Compiler {
         )
     }
 
+    /// Replaces each traverser with the results of the first traversal that has any.
+    ///
+    /// Each traversal is compiled once, because compiling it for the test and again for the results
+    /// would double nested ones at every level. Its results are collected, and a later traversal runs
+    /// only if the earlier lists are empty, so at most one list has elements.
+    pub(super) fn coalesce(&mut self, traversals: &[Value], step: &str) -> Result<(), QueryError> {
+        self.require_element(step)?;
+        self.require_unsequenced(step)?;
+        if traversals.is_empty() {
+            return Err(QueryError(format!(
+                "{step} requires at least one traversal"
+            )));
+        }
+        self.close_clause();
+        let value = self.fresh('u');
+        let mut kind = None;
+        let mut has_other = true;
+        let mut lists: Vec<String> = Vec::with_capacity(traversals.len());
+        for traversal in traversals {
+            let guard = (!lists.is_empty()).then(|| {
+                let empty = lists.iter().map(|list| format!("size({list}) = 0"));
+                empty.collect::<Vec<_>>().join(" AND ")
+            });
+            let branch = self.branch(traversal, step, guard)?;
+            same_kind(&mut kind, branch.kind, step)?;
+            let rows = branch.branch_rows(&value);
+            let columns = match (branch.kind, &branch.edge) {
+                (Element::Value, _) => value.clone(),
+                (Element::Edge, Some(edge)) => {
+                    has_other &= edge.other.is_some();
+                    format!(
+                        "{}, {}, {}, {}",
+                        branch.current,
+                        edge.out_vertex,
+                        edge.in_vertex,
+                        edge.other.as_deref().unwrap_or("null")
+                    )
+                }
+                _ => branch.current.clone(),
+            };
+            self.join(branch);
+            let list = self.fresh('w');
+            self.clauses.push_str(&format!(
+                "CALL {{ {rows}RETURN collect([{columns}]) AS {list} }} WITH {}, {list} ",
+                self.bound.join(", ")
+            ));
+            self.bound.push(list.clone());
+            lists.push(list);
+        }
+        let kind = kind.expect("at least one traversal");
+        let columns = self.adopt(&value, kind, has_other);
+        let assignments = columns
+            .iter()
+            .enumerate()
+            .map(|(index, column)| format!("row[{index}] AS {column}"))
+            .collect::<Vec<_>>();
+        // The lists are not needed any more.
+        self.bound.retain(|name| !lists.contains(name));
+        self.clauses.push_str(&format!(
+            "UNWIND {} AS row WITH {}, {} ",
+            lists.join(" + "),
+            self.bound.join(", "),
+            assignments.join(", ")
+        ));
+        self.bound.extend(columns);
+        Ok(())
+    }
+
+    /// Replaces each traverser with the same value.
+    pub(super) fn constant(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+        self.value()?;
+        let [value] = instruction.args.as_slice() else {
+            return Err(QueryError("constant() requires one value".into()));
+        };
+        let value = scalar(value).ok_or_else(|| {
+            QueryError("constant() requires a string, boolean, or finite number".into())
+        })?;
+        let value = self.parameter(value);
+        if self.in_tail() {
+            self.tail.push_str(&format!(" WITH {value} AS result"));
+        } else {
+            self.projection = Some(Projection::Expression(value));
+        }
+        self.kind = Element::Value;
+        self.result_kind = ResultKind::Property;
+        self.order_keys.clear();
+        Ok(())
+    }
+
     /// Replaces each traverser with the results of every branch.
     pub(super) fn combine(
         &mut self,
@@ -153,11 +239,7 @@ impl Compiler {
         let mut bodies = Vec::with_capacity(branches.len());
         for (traversal, guard) in branches {
             let branch = self.branch(traversal, step, guard.clone())?;
-            if *kind.get_or_insert(branch.kind) != branch.kind {
-                return Err(QueryError(format!(
-                    "{step} branches must all return vertices, all return edges, or all return values"
-                )));
-            }
+            same_kind(&mut kind, branch.kind, step)?;
             let rows = branch.branch_rows(&value);
             let columns = match (branch.kind, &branch.edge) {
                 (Element::Value, _) => value.clone(),
@@ -185,38 +267,61 @@ impl Compiler {
                 _ => body,
             })
             .collect::<Vec<_>>();
-        let mut columns = vec![value.clone()];
-        self.edge = None;
-        match kind {
-            Element::Vertex => self.result_kind = ResultKind::Vertex,
-            Element::Edge => {
-                columns.extend([out_vertex.clone(), in_vertex.clone()]);
-                if has_other {
-                    columns.push(other_vertex.clone());
-                }
-                self.result_kind = ResultKind::Edge;
-                self.edge = Some(EdgeContext {
-                    out_vertex,
-                    in_vertex,
-                    other: has_other.then_some(other_vertex),
-                });
-            }
-            Element::Value => {
-                self.result_kind = ResultKind::Property;
-                self.projection = Some(Projection::Expression(value.clone()));
-            }
-        }
+        let columns = self.adopt(&value, kind, has_other);
         self.clauses.push_str(&format!(
             "CALL {{ {} }} WITH {}, {} ",
             bodies.join(" UNION ALL "),
             self.bound.join(", "),
             columns.join(", ")
         ));
-        self.bound.append(&mut columns);
-        self.current = value;
+        self.bound.extend(columns);
+        Ok(())
+    }
+
+    /// Continues with the results of branches, and returns the names of their columns.
+    fn adopt(&mut self, value: &str, kind: Element, has_other: bool) -> Vec<String> {
+        let mut columns = vec![value.to_owned()];
+        self.edge = None;
+        match kind {
+            Element::Vertex => self.result_kind = ResultKind::Vertex,
+            Element::Edge => {
+                let name = |suffix| format!("{value}_{suffix}");
+                let other = has_other.then(|| name("other"));
+                columns.extend([name("out"), name("in")]);
+                columns.extend(other.clone());
+                self.result_kind = ResultKind::Edge;
+                self.edge = Some(EdgeContext {
+                    out_vertex: name("out"),
+                    in_vertex: name("in"),
+                    other,
+                });
+            }
+            Element::Value => {
+                self.result_kind = ResultKind::Property;
+                self.projection = Some(Projection::Expression(value.to_owned()));
+            }
+        }
+        self.current = value.to_owned();
         self.kind = kind;
         self.path_lost = true;
         self.visit();
-        Ok(())
+        columns
+    }
+}
+
+fn same_kind(kind: &mut Option<Element>, branch: Element, step: &str) -> Result<(), QueryError> {
+    if *kind.get_or_insert(branch) != branch {
+        return Err(QueryError(format!(
+            "{step} branches must all return vertices, all return edges, or all return values"
+        )));
+    }
+    Ok(())
+}
+
+/// A traversal without steps, which returns its traverser.
+pub(super) fn identity() -> Value {
+    Value::Bytecode {
+        steps: Vec::new(),
+        sources: Vec::new(),
     }
 }
