@@ -328,7 +328,8 @@ paths. Steps that would need state across rows in the module are rejected.
 
 `repeat(traversal).times(n)` adds the steps of the traversal `n` times to the query, so results are
 the same as if they were written out. Walks can use a vertex or edge more than once;
-`simplePath()` inside or after `repeat()` leaves these out.
+`simplePath()` leaves these out. It checks the path up to its own position, so put it after the steps
+that move on, as in `repeat(out().simplePath())`, or after `repeat()`.
 
 - The traversal can use the steps of other nested traversals, and `as()`, `simplePath()`, and
   `cyclicPath()`. The last three are not available if `repeat()` is itself inside another nested
