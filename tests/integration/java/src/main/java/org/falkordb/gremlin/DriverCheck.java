@@ -533,6 +533,9 @@ public final class DriverCheck {
         same("emit edges then out", g -> g.V().repeat(__.outE().inV()).emit().times(2).outE().inV().path().by("name").by(T.label));
         same("emit edge traversers", g -> g.E().emit().repeat(__.inV().outE()).times(2).path());
         same("emit edge traversers otherV", g -> g.V().outE().repeat(__.otherV().bothE()).emit().times(2).otherV().path());
+        same("times emit to edges", g -> g.V().times(1).repeat((org.apache.tinkerpop.gremlin.process.traversal.Traversal) __.outE()).emit());
+        same("emit condition once", g -> g.V().repeat(__.out()).emit(__.has("name", "Bob")).times(1).path());
+        same("until condition once", g -> g.V().repeat(__.out()).until(__.or(__.has("name", "Bob"), __.loops().is(1))).path());
         same("emit back", g -> g.V().repeat(__.outE().outV()).emit().times(2).simplePath().path());
         same("emit back cyclicPath", g -> g.V().emit().repeat(__.outE().outV()).times(2).cyclicPath().path());
         same("emit missing key", g -> g.V().emit().repeat(__.out()).times(2).path().by("age"));
