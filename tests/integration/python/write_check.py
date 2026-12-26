@@ -244,6 +244,20 @@ with Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="sec
                     raise AssertionError("a truncated result must be rejected")
         finally:
             redis.execute_command("GRAPH.CONFIG", "SET", "RESULTSET_SIZE", size)
+        # Steps inside FalkorDB compare whole lists, even those that are too long to return.
+        redis.execute_command(
+            "GRAPH.QUERY", "social",
+            "CREATE (t:Cap) WITH t UNWIND [10002, 10003] AS n CREATE (s:Many) WITH s, t, n UNWIND range(1, n) AS i CREATE (s)-[:CAP]->(t)",
+        )
+        lists = g.V().has_label("Many").project("all").by(__.out().fold())
+        assert lists.clone().dedup().count().next() == 2
+        try:
+            lists.clone().limit(1).to_list()
+        except GremlinServerError as error:
+            assert error.status_code == 500 and "result limit" in str(error), error
+        else:
+            raise AssertionError("a list with more than max-results elements must be rejected")
+        g.V().has_label("Many").drop().iterate()
         g.V().has_label("Cap").drop().iterate()
 
     for user in ("reader", "wrongwriter"):

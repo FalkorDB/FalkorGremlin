@@ -1712,9 +1712,23 @@ fn compiles_project_with_nested_traversals() {
     }
 
     let fold = nested(vec![step("out", vec![]), step("fold", vec![])]);
-    let query = compile(&request(vec![step("V", vec![]), project(&["a"]), by(fold)])).unwrap();
-    assert!(query.text.contains("LIMIT $p0 RETURN collect(object)"));
-    assert!(query.text.starts_with("CYPHER p0=10001 "));
+    let lists = vec![
+        step("V", vec![]),
+        project(&["a"]),
+        by(fold),
+        step("dedup", vec![]),
+    ];
+    let query = compile(&request(lists.clone())).unwrap();
+    // The lists are cut only after dedup() has compared them.
+    let (compared, returned) = query.text.split_once("DISTINCT result").unwrap();
+    assert!(!compared.contains("LIMIT") && returned.contains("[3, entry[1][1][0..$p1]]"));
+    assert!(
+        query.text.starts_with("CYPHER p0=\"a\" p1=10001 "),
+        "{}",
+        query.text
+    );
+    let count = compile(&request([lists, vec![step("count", vec![])]].concat())).unwrap();
+    assert!(!count.text.contains("[0..$p"));
 
     for steps in [
         vec![project(&[])],
