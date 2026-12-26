@@ -356,9 +356,10 @@ pub(super) fn reduce_clause(reduce: Reduce) -> String {
         Reduce::Min => format!(" RETURN {types}, min(result), toJSON(min(result))"),
         Reduce::Max => format!(" RETURN {types}, max(result), toJSON(max(result))"),
         Reduce::Sum | Reduce::Mean => format!(
-            " WITH result, CASE WHEN typeOf(result) IN ['Integer', 'Float'] THEN result END AS number, \
+            " WITH result, CASE typeOf(result) WHEN 'Float' THEN result END AS double, \
              CASE typeOf(result) WHEN 'Integer' THEN result END AS whole \
-             RETURN {types}, toJSON(sum(number)), toJSON(sum(whole / 4294967296)), toJSON(sum(whole % 4294967296)), toJSON(sum(abs(whole / 4294967296) + abs(whole % 4294967296)))"
+             RETURN {types}, toJSON(sum(double)), toJSON(sum(whole / 17592186044416)), \
+             toJSON(sum(whole / 4194304 % 4194304)), toJSON(sum(whole % 4194304))"
         ),
     }
 }

@@ -72,6 +72,12 @@ with Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="sec
                 + "] AS half CREATE (:Sum {value: half[0] + half[1]})",
             )
             numbers = g.V().has_label("Sum").values("value")
+            try:
+                numbers.clone().sum_().iterate()
+            except GremlinServerError as error:
+                assert total is None and "too large" in str(error), error
+            else:
+                assert total is not None, "iterate() must report the error too"
             assert sorted(numbers.clone().to_list()) == sorted(values)
             assert numbers.clone().max_().next() == max(values) and numbers.clone().min_().next() == min(values)
             for step in ("sum_", "mean"):
@@ -82,6 +88,17 @@ with Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="sec
                 else:
                     assert total is not None and result == (total if step == "sum_" else total / len(values)), result
             g.V().has_label("Sum").drop().iterate()
+        # Integers have an exact sum before a double is added.
+        redis.execute_command("GRAPH.QUERY", "social", "UNWIND [9007199254740993, 1, 0.0] AS x CREATE (:Sum {value: x})")
+        assert g.V().has_label("Sum").values("value").sum_().next() == 9007199254740994.0
+        g.V().has_label("Sum").drop().iterate()
+        # Partial sums of the digits must also stay exact for many large values.
+        redis.execute_command(
+            "GRAPH.QUERY", "social",
+            f"UNWIND range(1, 100000) AS i CREATE (:Sum {{value: CASE i % 2 WHEN 0 THEN {high} ELSE {low + 1} - 1 END}})",
+        )
+        assert g.V().has_label("Sum").values("value").sum_().next() == -50000
+        g.V().has_label("Sum").drop().iterate()
         # Only Cypher creates a vertex without labels. It has none that could match or exclude it.
         redis.execute_command("GRAPH.QUERY", "social", "CREATE ({bare: 1})")
         for predicate, expected in [
