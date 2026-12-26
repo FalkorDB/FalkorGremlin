@@ -54,6 +54,27 @@ try:
     ]:
         assert sorted(g.V().has_label(predicate).values("name").to_list()) == expected, predicate
         assert sorted(g.V().has(T.label, predicate).values("name").to_list()) == expected, predicate
+    # However a predicate is built, it and its negation split the vertices, also when the negation
+    # has been moved to its parts, as the Java driver does.
+    parts = [P.gt("F"), P.lt("P"), P.neq("Tag"), P.neq("Person"), P.eq("Employee"), TextP.not_containing("oy")]
+    # lte() is not the opposite of gt() here, because each can match a different label.
+    opposites = [
+        P.not_(P.gt("F")), P.not_(P.lt("P")), P.eq("Tag"), P.eq("Person"), P.neq("Employee"), TextP.containing("oy"),
+    ]
+    everyone = ["Alice", "Bob", "Carol"]
+    people = lambda key, p: (g.V().has_label(p) if key is None else g.V().has(key, p)).values("name").to_list()
+    for a, not_a in zip(parts, opposites):
+        for b, not_b in zip(parts, opposites):
+            c, not_c = parts[1], opposites[1]
+            for whole, moved in [
+                (a.and_(b).and_(c), not_a.or_(not_b).or_(not_c)),
+                (a.and_(b.or_(c)), not_a.or_(not_b.and_(not_c))),
+                (a.or_(b.and_(c)), not_a.and_(not_b.or_(not_c))),
+            ]:
+                for key in (None, T.label):
+                    matched = people(key, whole)
+                    assert sorted(matched + people(key, moved)) == everyone, (whole, moved)
+                    assert sorted(matched + people(key, P.not_(whole))) == everyone, whole
     # Python sends these by name, while Java sends and() and or().
     for predicate, expected in [
         (P.gt(36), 1), (P.gte(37), 1), (P.lt(37), 0), (P.lte(37.0), 1),
