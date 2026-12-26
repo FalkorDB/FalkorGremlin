@@ -114,10 +114,7 @@ impl Compiler {
 
     pub(super) fn choose(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
         self.require_element("choose()")?;
-        let identity = Value::Bytecode {
-            steps: Vec::new(),
-            sources: Vec::new(),
-        };
+        let identity = identity();
         let (condition, matched, otherwise) = match instruction.args.as_slice() {
             [condition @ Value::Bytecode { .. }, matched] => (condition, matched, &identity),
             [condition @ Value::Bytecode { .. }, matched, otherwise] => {
@@ -138,6 +135,49 @@ impl Compiler {
             ],
             "choose()",
         )
+    }
+
+    /// Replaces each traverser with the results of the first traversal that has any.
+    pub(super) fn coalesce(&mut self, traversals: &[Value], step: &str) -> Result<(), QueryError> {
+        self.require_element(step)?;
+        self.require_unsequenced(step)?;
+        let Some((last, others)) = traversals.split_last() else {
+            return Err(QueryError(format!(
+                "{step} requires at least one traversal"
+            )));
+        };
+        let mut earlier = Vec::new();
+        let mut branches = Vec::with_capacity(traversals.len());
+        for traversal in others {
+            let matches = self.condition(traversal, step)?;
+            earlier.push(format!("{matches} > 0"));
+            branches.push((traversal, Some(earlier.join(" AND "))));
+            *earlier.last_mut().expect("just added") = format!("{matches} = 0");
+        }
+        let guard = (!earlier.is_empty()).then(|| earlier.join(" AND "));
+        branches.push((last, guard));
+        self.close_clause();
+        self.combine(&branches, step)
+    }
+
+    /// Replaces each traverser with the same value.
+    pub(super) fn constant(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+        self.value()?;
+        let [value] = instruction.args.as_slice() else {
+            return Err(QueryError("constant() requires one value".into()));
+        };
+        let value = scalar(value)
+            .ok_or_else(|| QueryError("constant() requires a non-null scalar value".into()))?;
+        let value = self.parameter(value);
+        if self.in_tail() {
+            self.tail.push_str(&format!(" WITH {value} AS result"));
+        } else {
+            self.projection = Some(Projection::Expression(value));
+        }
+        self.kind = Element::Value;
+        self.result_kind = ResultKind::Property;
+        self.order_keys.clear();
+        Ok(())
     }
 
     /// Replaces each traverser with the results of every branch.
@@ -218,5 +258,13 @@ impl Compiler {
         self.path_lost = true;
         self.visit();
         Ok(())
+    }
+}
+
+/// A traversal without steps, which returns its traverser.
+pub(super) fn identity() -> Value {
+    Value::Bytecode {
+        steps: Vec::new(),
+        sources: Vec::new(),
     }
 }

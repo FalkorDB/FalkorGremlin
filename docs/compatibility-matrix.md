@@ -29,18 +29,18 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 
 | Scenarios | pass | unsupported | mismatch | skipped | error |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2095 | 273 | 1779 | 29 | 14 | 0 |
+| 2095 | 282 | 1767 | 32 | 14 | 0 |
 
 ## By feature
 
 | Feature | Scenarios | pass | unsupported | mismatch | skipped | error |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | `branch/Branch.feature` | 4 | 0 | 4 | 0 | 0 | 0 |
-| `branch/Choose.feature` | 39 | 2 | 36 | 1 | 0 | 0 |
+| `branch/Choose.feature` | 39 | 2 | 35 | 2 | 0 | 0 |
 | `branch/Local.feature` | 16 | 0 | 16 | 0 | 0 | 0 |
-| `branch/Optional.feature` | 5 | 0 | 5 | 0 | 0 | 0 |
+| `branch/Optional.feature` | 5 | 2 | 3 | 0 | 0 | 0 |
 | `branch/Repeat.feature` | 63 | 0 | 63 | 0 | 0 | 0 |
-| `branch/Union.feature` | 19 | 3 | 16 | 0 | 0 | 0 |
+| `branch/Union.feature` | 19 | 3 | 15 | 1 | 0 | 0 |
 | `data/BigDecimal.feature` | 9 | 0 | 9 | 0 | 0 | 0 |
 | `data/BigInt.feature` | 9 | 0 | 9 | 0 | 0 | 0 |
 | `data/Byte.feature` | 8 | 0 | 8 | 0 | 0 | 0 |
@@ -63,7 +63,7 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `filter/Dedup.feature` | 28 | 5 | 23 | 0 | 0 | 0 |
 | `filter/Discard.feature` | 9 | 4 | 5 | 0 | 0 | 0 |
 | `filter/Drop.feature` | 5 | 2 | 3 | 0 | 0 | 0 |
-| `filter/Filter.feature` | 9 | 5 | 4 | 0 | 0 | 0 |
+| `filter/Filter.feature` | 9 | 7 | 2 | 0 | 0 | 0 |
 | `filter/Has.feature` | 51 | 38 | 10 | 3 | 0 | 0 |
 | `filter/HasId.feature` | 21 | 14 | 7 | 0 | 0 | 0 |
 | `filter/HasKey.feature` | 10 | 0 | 10 | 0 | 0 | 0 |
@@ -88,12 +88,12 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `map/AsNumber.feature` | 27 | 1 | 26 | 0 | 0 | 0 |
 | `map/AsString.feature` | 14 | 0 | 14 | 0 | 0 | 0 |
 | `map/Call.feature` | 20 | 0 | 20 | 0 | 0 | 0 |
-| `map/Coalesce.feature` | 6 | 0 | 6 | 0 | 0 | 0 |
+| `map/Coalesce.feature` | 6 | 4 | 2 | 0 | 0 | 0 |
 | `map/Combine.feature` | 18 | 0 | 18 | 0 | 0 | 0 |
 | `map/Concat.feature` | 15 | 0 | 15 | 0 | 0 | 0 |
 | `map/Conjoin.feature` | 13 | 0 | 13 | 0 | 0 | 0 |
 | `map/ConnectedComponent.feature` | 4 | 0 | 4 | 0 | 0 | 0 |
-| `map/Constant.feature` | 3 | 0 | 3 | 0 | 0 | 0 |
+| `map/Constant.feature` | 3 | 1 | 1 | 1 | 0 | 0 |
 | `map/Count.feature` | 15 | 8 | 7 | 0 | 0 | 0 |
 | `map/DateAdd.feature` | 6 | 0 | 6 | 0 | 0 | 0 |
 | `map/DateDiff.feature` | 5 | 0 | 5 | 0 | 0 | 0 |
@@ -240,15 +240,17 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | 8 | rejected: 498 Unsupported traversal step 'pageRank' |
 | 7 | dataset: initializer graph: property value type UUID is not representable in FalkorDB |
 
-## Passing scenarios (273)
+## Passing scenarios (282)
 
 <details>
-<summary>Show 273 scenarios</summary>
+<summary>Show 282 scenarios</summary>
 
 | Feature | Scenario | Reason |
 | --- | --- | --- |
 | `branch/Choose.feature` | `g_V_hasLabelXpersonX_asXp1X_chooseXoutEXknowsX__outXknowsXX_asXp2X_selectXp1_p2X_byXnameX` |  |
 | `branch/Choose.feature` | `g_V_hasLabelXpersonX_chooseX_valuesXnameX_option1X_isXmarkoX_valuesXageXX_option2Xnone_valuesXnameXX` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `branch/Optional.feature` | `g_VX2X_optionalXinXknowsXX` |  |
+| `branch/Optional.feature` | `g_VX2X_optionalXoutXknowsXX` |  |
 | `branch/Union.feature` | `g_V_chooseXlabel_is_person__unionX__out_lang__out_nameX__in_labelX` |  |
 | `branch/Union.feature` | `g_V_chooseXlabel_is_person__unionX__out_lang__out_nameX__in_labelX_groupCount` |  |
 | `branch/Union.feature` | `g_V_unionXout__inX_name` |  |
@@ -265,9 +267,11 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `filter/Discard.feature` | `g_V_hasLabelXpersonX_discard` |  |
 | `filter/Drop.feature` | `g_V_drop` |  |
 | `filter/Drop.feature` | `g_V_outE_drop` |  |
+| `filter/Filter.feature` | `g_E_filterXconstantX0XX` |  |
 | `filter/Filter.feature` | `g_VX1X_filterXhasXage_gtX30XXX` |  |
 | `filter/Filter.feature` | `g_VX1X_out_filterXhasXage_gtX30XXX` |  |
 | `filter/Filter.feature` | `g_VX2X_filterXhasXage_gtX30XXX` |  |
+| `filter/Filter.feature` | `g_V_filterXconstantX0XX` |  |
 | `filter/Filter.feature` | `g_V_filterXhasXlang_javaXX` |  |
 | `filter/Filter.feature` | `g_V_filterXhasXname_startingWithXm_or_pXX` |  |
 | `filter/Has.feature` | `g_EX11X_outV_outE_hasXid_10AsStringX` |  |
@@ -372,6 +376,11 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `map/AddVertex.feature` | `g_addV_propertyXset_emptyX` |  |
 | `map/AddVertex.feature` | `g_addV_propertyXset_nullX` |  |
 | `map/AsNumber.feature` | `g_injectX32768X_asNumberXGType_VertexX` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `map/Coalesce.feature` | `g_VX1X_coalesceXoutXcreatedX_outXknowsXX_valuesXnameX` |  |
+| `map/Coalesce.feature` | `g_VX1X_coalesceXoutXknowsX_outXcreatedXX_valuesXnameX` |  |
+| `map/Coalesce.feature` | `g_V_coalesceXoutXfooX_outXbarXX` |  |
+| `map/Coalesce.feature` | `g_V_coalesceXoutXlikesX_outXknowsX_inXcreatedXX_groupCount_byXnameX` |  |
+| `map/Constant.feature` | `g_V_chooseXhasLabelXpersonX_valuesXnameX_constantXinhumanXX` |  |
 | `map/Count.feature` | `g_V_both_both_count` |  |
 | `map/Count.feature` | `g_V_count` |  |
 | `map/Count.feature` | `g_V_fold_countXlocalX` |  |
@@ -523,14 +532,16 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 
 </details>
 
-## Semantic mismatches (29)
+## Semantic mismatches (32)
 
 <details>
-<summary>Show 29 scenarios</summary>
+<summary>Show 32 scenarios</summary>
 
 | Feature | Scenario | Reason |
 | --- | --- | --- |
 | `branch/Choose.feature` | `g_V_chooseXhasXname_vadasX__valuesXnameX__valuesXageXX` | result: AssertionError Expected: iterable with items [&lt;29&gt;, "vadas", &lt;32&gt;, &lt;35&gt;] in any order but: not matched: &lt;29L&gt; |
+| `branch/Choose.feature` | `g_V_hasLabelXpersonX_chooseXvaluesXageX_isXgtX30XX__valuesXageX__constantX30XX` | result: AssertionError Expected: iterable with items [&lt;30&gt;, &lt;30&gt;, &lt;32&gt;, &lt;35&gt;] in any order but: not matched: &lt;30L&gt; |
+| `branch/Union.feature` | `g_V_unionXconstantX1X_constantX2X_constantX3XX` | result: AssertionError Expected: iterable with items [&lt;1&gt;, &lt;2&gt;, &lt;3&gt;] in any order but: not matched: &lt;1L&gt; |
 | `filter/Has.feature` | `g_V_hasXperson_name_markoX_age` | result: AssertionError Expected: iterable with items [&lt;29&gt;] in any order but: not matched: &lt;29L&gt; |
 | `filter/Has.feature` | `g_V_hasXperson_name_markovarX_age` | result: AssertionError Expected: iterable with items [&lt;29&gt;] in any order but: not matched: &lt;29L&gt; |
 | `filter/Has.feature` | `g_V_hasXpersonvar_name_markoX_age` | result: AssertionError Expected: iterable with items [&lt;29&gt;] in any order but: not matched: &lt;29L&gt; |
@@ -540,6 +551,7 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `filter/Is.feature` | `g_V_valuesXageX_isXgte_29vaarX_isXlt_34varX` | result: AssertionError Expected: iterable with items [&lt;29&gt;, &lt;32&gt;] in any order but: not matched: &lt;29L&gt; |
 | `filter/Is.feature` | `g_V_valuesXageX_isXlte_30X` | result: AssertionError Expected: iterable with items [&lt;27&gt;, &lt;29&gt;] in any order but: not matched: &lt;29L&gt; |
 | `filter/Is.feature` | `g_V_valuesXageX_isXlte_30varX` | result: AssertionError Expected: iterable with items [&lt;27&gt;, &lt;29&gt;] in any order but: not matched: &lt;29L&gt; |
+| `map/Constant.feature` | `g_V_constantX123X` | result: AssertionError Expected: iterable with items [&lt;123&gt;, &lt;123&gt;, &lt;123&gt;, &lt;123&gt;, &lt;123&gt;, &lt;123&gt;] in any order but: not matched: &lt;123L&gt; |
 | `map/ElementMap.feature` | `g_V_elementMap` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;{name=marko, label=person, age=29, id=0}&gt;, &lt;{name=josh, label=person, age=32, id=2... |
 | `map/ElementMap.feature` | `g_V_elementMapXname_ageX` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;{name=marko, label=person, age=29, id=0}&gt;, &lt;{name=josh, label=person, age=32, id=2... |
 | `map/Max.feature` | `g_V_age_max` | result: AssertionError Expected: iterable with items [&lt;35&gt;] in any order but: not matched: &lt;35L&gt; |
@@ -556,9 +568,9 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `map/ValueMap.feature` | `g_V_valueMap` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;{name=[marko], age=[29]}&gt;, &lt;{name=[josh], age=[32]}&gt;, &lt;{name=[peter], age=[35]}&gt;, ... |
 | `map/ValueMap.feature` | `g_V_valueMapXname_ageX` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;{name=[marko], age=[29]}&gt;, &lt;{name=[josh], age=[32]}&gt;, &lt;{name=[peter], age=[35]}&gt;, ... |
 | `semantics/Orderability.feature` | `g_V_values_order` | result: AssertionError Expected: iterable containing [&lt;27&gt;, &lt;29&gt;, &lt;32&gt;, &lt;35&gt;, "java", "java", "josh", "lop", "marko", "peter", "ripple", "vadas"] but: item 0: was &lt;27L&gt; |
-| `sideEffect/Group.feature` | `g_V_group_byXageX` | result: AssertionError Expected: iterable with items [&lt;{32=[v[2]], 35=[v[3]], 27=[v[1]], 29=[v[0]]}&gt;] in any order but: not matched: &lt;{35=[v[3]], 29=[v[0]], 27=[v[1]], 32=[v[2]]}&gt; |
-| `sideEffect/Group.feature` | `g_V_group_byXnameX_byXageX` | result: AssertionError Expected: iterable with items [&lt;{josh=[32], ripple=[], lop=[], peter=[35], vadas=[27], marko=[29]}&gt;] in any order but: not matched: &lt;{vadas=[27], marko=[29], josh=[32], peter... |
-| `sideEffect/GroupCount.feature` | `g_V_groupCount_byXageX` | result: AssertionError Expected: iterable with items [&lt;{32=1, 27=1, 35=1, 29=1}&gt;] in any order but: not matched: &lt;{29=1, 35=1, 32=1, 27=1}&gt; |
+| `sideEffect/Group.feature` | `g_V_group_byXageX` | result: AssertionError Expected: iterable with items [&lt;{32=[v[2]], 35=[v[3]], 27=[v[1]], 29=[v[0]]}&gt;] in any order but: not matched: &lt;{27=[v[1]], 29=[v[0]], 35=[v[3]], 32=[v[2]]}&gt; |
+| `sideEffect/Group.feature` | `g_V_group_byXnameX_byXageX` | result: AssertionError Expected: iterable with items [&lt;{josh=[32], ripple=[], lop=[], peter=[35], vadas=[27], marko=[29]}&gt;] in any order but: not matched: &lt;{marko=[29], vadas=[27], peter=[35], ripp... |
+| `sideEffect/GroupCount.feature` | `g_V_groupCount_byXageX` | result: AssertionError Expected: iterable with items [&lt;{32=1, 27=1, 35=1, 29=1}&gt;] in any order but: not matched: &lt;{32=1, 29=1, 35=1, 27=1}&gt; |
 
 </details>
 

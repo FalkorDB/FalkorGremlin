@@ -244,6 +244,9 @@ FalkorDB query. Read traversals always use `GRAPH.RO_QUERY`.
 | `where(P)`, `where(label, P)` | `P.eq(label)` or `P.neq(label)`, comparing elements by identity |
 | `union(traversals...)` | Results of every branch for each traverser |
 | `choose(condition, then)`, `choose(condition, then, else)` | The condition is a traversal; without `else`, other traversers pass through |
+| `coalesce(traversals...)` | For each traverser, the results of the first traversal that has any |
+| `optional(traversal)` | The results of the traversal, or the element itself if there are none |
+| `constant(value)` | Replaces each traverser with a string, boolean, or finite number |
 | `id()` | Vertex or edge traversers; returns numeric IDs |
 | `label()` | Vertex or edge traversers; for multi-label vertices returns the first FalkorDB label |
 | `values(keys...)` | The values of these properties, or of all properties without keys; supports strings, signed integers, booleans, finite doubles, and lists of supported values. Absent/null properties are omitted |
@@ -305,14 +308,14 @@ paths. Steps that would need state across rows in the module are rejected.
 - Nested traversals may contain `identity()`, `has()`, `hasNot()`, `hasLabel()`, `hasId()`,
   `out()`/`in()`/`both()` and their edge forms, `inV()`/`outV()`/`bothV()`/`otherV()`,
   `id()`, `label()`, `values()`, `is()`, `where()`, `filter()`, `and()`, `or()`,
-  `not()`, `union()`, and `choose()`,
+  `not()`, `union()`, `choose()`, `coalesce()`, `optional()`, and `constant()`,
   up to 64 nested steps per request, where each nested traversal also counts as
   one step.
-- The branches of one `union()` or `choose()` must all return vertices, all
-  return edges, or all return values.
+- The branches of one `union()`, `choose()`, or `coalesce()` must all return vertices, all
+  return edges, or all return values. So must the traversal in `optional()` and the element itself.
 - Rejected with an error: other steps inside a nested traversal, `as()` inside a
   nested traversal, `select()` with `Pop` or an undefined label, `path()` after
-  a value projection, `union()`, or `choose()`, `choose()` with `option()` or a
+  a value projection, `union()`, `choose()`, `coalesce()`, or `optional()`, `choose()` with `option()` or a
   predicate, and nested traversals after `order()` or a range step.
 - `repeat()` and other loops are unsupported.
 

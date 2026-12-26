@@ -1958,3 +1958,60 @@ fn compiles_steps_on_collections() {
         );
     }
 }
+
+#[test]
+fn compiles_coalesce_optional_and_constant() {
+    let nested = |steps| Value::Bytecode {
+        steps,
+        sources: vec![],
+    };
+    let out = || nested(vec![step("out", vec![])]);
+    let name = || nested(vec![step("values", vec![string("name")])]);
+    let constant = || step("constant", vec![string("none")]);
+    let on_vertices =
+        |steps: Vec<Instruction>| compile(&request([vec![step("V", vec![])], steps].concat()));
+
+    // Each traversal runs only if the earlier ones have no results.
+    let query = on_vertices(vec![step(
+        "coalesce",
+        vec![
+            name(),
+            nested(vec![step("id", vec![])]),
+            nested(vec![constant()]),
+        ],
+    )])
+    .unwrap();
+    assert_eq!(query.kind, ResultKind::Property);
+    for guard in [
+        "WHERE w2 > 0",
+        "WHERE w2 = 0 AND w4 > 0",
+        "WHERE w2 = 0 AND w4 = 0",
+    ] {
+        assert!(query.text.contains(guard), "{guard}: {}", query.text);
+    }
+    let optional = on_vertices(vec![step("optional", vec![out()])]).unwrap();
+    let coalesce = on_vertices(vec![step("coalesce", vec![out(), nested(vec![])])]).unwrap();
+    assert_eq!(optional, coalesce);
+    assert_eq!(optional.kind, ResultKind::Vertex);
+
+    let query = on_vertices(vec![step("values", vec![string("name")]), constant()]).unwrap();
+    assert!(query
+        .text
+        .contains("WHERE result IS NOT NULL WITH $p0 AS result"));
+
+    for steps in [
+        vec![step("coalesce", vec![])],
+        vec![step("coalesce", vec![out(), name()])],
+        vec![step("coalesce", vec![string("name")])],
+        vec![step("optional", vec![])],
+        vec![step("optional", vec![name()])],
+        vec![step("optional", vec![out(), out()])],
+        vec![step("order", vec![]), step("optional", vec![out()])],
+        vec![step("optional", vec![out()]), step("path", vec![])],
+        vec![step("constant", vec![])],
+        vec![step("constant", vec![Value::Null])],
+        vec![constant(), step("drop", vec![])],
+    ] {
+        assert!(on_vertices(steps.clone()).is_err(), "{steps:?}");
+    }
+}

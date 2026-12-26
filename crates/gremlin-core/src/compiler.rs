@@ -13,6 +13,7 @@ mod writes;
 use crate::options::{graph_name, request_options};
 use crate::protocol::{Column, Instruction, Merge, Order, Request, Scope, Value};
 use crate::{Direction, Token};
+use branches::identity;
 use collections::Shape;
 use results::reduce_clause;
 use std::fmt;
@@ -156,10 +157,10 @@ const MAX_TOP_ROWS: i64 = 1000;
 /// Total steps in all nested traversals of a request, which bounds the generated query.
 const MAX_NESTED_STEPS: usize = 64;
 /// Steps that keep their meaning when compiled into a per-traverser subquery.
-const NESTED_STEPS: [&str; 26] = [
+const NESTED_STEPS: [&str; 29] = [
     "identity", "hasLabel", "has", "hasId", "out", "in", "both", "outE", "inE", "bothE", "inV",
     "outV", "otherV", "id", "label", "values", "where", "not", "union", "choose", "hasNot", "is",
-    "and", "or", "filter", "bothV",
+    "and", "or", "filter", "bothV", "coalesce", "optional", "constant",
 ];
 
 struct Compiler {
@@ -630,6 +631,12 @@ impl Compiler {
             "or" => self.or(instruction)?,
             "union" => self.union(instruction)?,
             "choose" => self.choose(instruction)?,
+            "coalesce" => self.coalesce(&instruction.args, "coalesce()")?,
+            "optional" => match instruction.args.as_slice() {
+                [traversal] => self.coalesce(&[traversal.clone(), identity()], "optional()")?,
+                _ => return Err(QueryError("optional() requires one traversal".into())),
+            },
+            "constant" => self.constant(instruction)?,
             "limit" | "range" | "skip" => {
                 let (skip, limit) = self.window_bounds(instruction)?;
                 self.window(skip, limit)?;

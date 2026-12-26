@@ -268,7 +268,7 @@ impl Compiler {
         }
         if self.path_lost {
             return Err(QueryError(
-                "path() cannot follow union(), choose(), or fold()".into(),
+                "path() cannot follow union(), choose(), coalesce(), optional(), or fold()".into(),
             ));
         }
         let mut pairs = Vec::with_capacity(self.history.len());

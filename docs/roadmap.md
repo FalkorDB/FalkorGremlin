@@ -12,7 +12,7 @@ standard Java and Python 3.8 drivers. Each traversal becomes one FalkorDB query.
 
 | Area | Status |
 | --- | --- |
-| Reads | Traversal, filters with comparisons and combined predicates, ordering, paging, labels, paths, `union()`, `choose()`, `fold()`, `sum()`, `min()`, `max()`, `mean()`, `project()`, `group()`, `groupCount()`, and `unfold()` work. `repeat()` does not |
+| Reads | Traversal, filters with comparisons and combined predicates, ordering, paging, labels, paths, `union()`, `choose()`, `coalesce()`, `optional()`, `fold()`, `sum()`, `min()`, `max()`, `mean()`, `project()`, `group()`, `groupCount()`, and `unfold()` work. `repeat()` does not |
 | Writes | Create, update, merge, and delete work when `allow-writes` is on. Transactions and property deletion do not |
 | Compatibility | 238 of 2,095 TinkerPop 3.8.3 scenarios pass, 1,817 are rejected, 14 are skipped, and 26 differ |
 | Correctness | The 26 differences all come from FalkorDB storing every integer as 64 bits. Unsupported steps are meant to fail with an error, not return a wrong result |
@@ -80,7 +80,8 @@ missing properties and mixed types.
 - Done: `group()` and `groupCount()`.
 - Done: `unfold()`, `select(keys)`, `select(values)`, and `Scope.local` for `count()`, `order()`,
   `limit()`, `range()`, and `skip()`.
-- `coalesce()`, `optional()`, `constant()`, `tail()`, and `local()`.
+- Done: `coalesce()`, `optional()`, and `constant()`.
+- `tail()` and `local()`.
 - `properties()` and property deletion.
 
 The design is agreed in #31. The work is split into #58 to #64, in that order.
