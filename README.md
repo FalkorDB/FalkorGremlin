@@ -244,6 +244,8 @@ FalkorDB query. Read traversals always use `GRAPH.RO_QUERY`.
 | `where(P)`, `where(label, P)` | `P.eq(label)` or `P.neq(label)`, comparing elements by identity |
 | `union(traversals...)` | Results of every branch for each traverser |
 | `choose(condition, then)`, `choose(condition, then, else)` | The condition is a traversal; without `else`, other traversers pass through |
+| `repeat(traversal).times(n)`, `times(n).repeat(traversal)` | Runs the steps of the traversal `n` times, from 1 to 10. See [loops](#loops) |
+| `simplePath()`, `cyclicPath()` | Keeps traversers that visited no vertex or edge twice, or only those that did |
 | `coalesce(traversals...)` | For each traverser, the results of the first traversal that has any |
 | `optional(traversal)` | The results of the traversal, or the element itself if there are none |
 | `constant(value)` | Replaces each traverser with a string, boolean, or finite number |
@@ -319,7 +321,24 @@ paths. Steps that would need state across rows in the module are rejected.
   nested traversal, `select()` with `Pop` or an undefined label, `path()` after
   a value projection, `union()`, `choose()`, `coalesce()`, or `optional()`, `choose()` with `option()` or a
   predicate, and nested traversals after `order()` or a range step.
-- `repeat()` and other loops are unsupported.
+
+#### Loops
+
+`repeat(traversal).times(n)` adds the steps of the traversal `n` times to the query, so results are
+the same as if they were written out. Walks can use a vertex or edge more than once;
+`simplePath()` leaves these out. It checks the path up to its own position, so put it after the steps
+that move on, as in `repeat(out().simplePath())`, or after `repeat()`.
+
+- The traversal can use the steps of other nested traversals, and `as()`, `simplePath()`, and
+  `cyclicPath()`. The last three are not available if `repeat()` is itself inside another nested
+  traversal, such as one in `where()`.
+- Nested `repeat()` steps can run at most 10 loops in total, so `times(2)` inside `times(5)` is the
+  limit. The steps of every loop count toward the 64 nested steps.
+- The number of walks can grow quickly with every loop. `query-timeout-ms` stops queries that take
+  too long.
+- `emit()`, `until()`, `loops()`, `times(0)`, and named loops are rejected with an error, as are
+  `dedup()`, `order()`, `limit()`, and writes inside `repeat()`.
+- `simplePath()` and `cyclicPath()` need a known path, like `path()`.
 
 #### Lists and maps
 

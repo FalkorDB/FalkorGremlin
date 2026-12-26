@@ -60,6 +60,7 @@ public final class DriverCheck {
             checkCoalesce();
             checkProperties();
             checkTail();
+            checkRepeat();
             checkRequestOptions();
             checkProjections();
             checkOrderAndRange();
@@ -454,6 +455,52 @@ public final class DriverCheck {
         same("tail fold unfold", g -> g.V().order().by("name").fold().unfold().tail(2));
         rejected("tail after groupCount", g -> g.V().order().by("name").groupCount().by("name").unfold().tail(1));
         rejected("tail without order", g -> g.V().tail(1));
+    }
+
+    private static void checkRepeat() {
+        for (int n = 1; n <= 6; n++) {
+            final int times = n;
+            same("repeat out " + n, g -> g.V().repeat(__.out()).times(times).values("name"));
+            same("repeat both " + n, g -> g.V().repeat(__.both("KNOWS")).times(Math.min(times, 4)).count());
+            same("repeat simplePath " + n, g -> g.V().repeat(__.both().simplePath()).times(times).path());
+            same("repeat then simplePath " + n, g -> g.V().repeat(__.out()).times(times).simplePath().path());
+            same("repeat then cyclicPath " + n, g -> g.V().repeat(__.out()).times(times).cyclicPath().path().by("name"));
+            same("repeat cyclicPath " + n, g -> g.V().repeat(__.out().cyclicPath()).times(times).count());
+        }
+        same("repeat ten times", g -> g.V().has("name", "Alice").repeat(__.out("LIKES")).times(10).path());
+        same("times before repeat", g -> g.V().times(2).repeat(__.out()).path());
+        same("repeat edges", g -> g.V().repeat(__.outE().inV()).times(3).path());
+        same("repeat edges simplePath", g -> g.V().repeat(__.bothE().otherV().simplePath()).times(2).path());
+        same("repeat in", g -> g.V().repeat(__.in("KNOWS")).times(2));
+        same("repeat has", g -> g.V().repeat(__.out().has("name", P.neq("Bob"))).times(2).values("name"));
+        same("repeat nested", g -> g.V().repeat(__.repeat(__.out()).times(2)).times(2).path());
+        same("repeat twice", g -> g.V().repeat(__.out()).times(2).repeat(__.in()).times(2).count());
+        same("repeat union", g -> g.V().repeat(__.union(__.out("KNOWS"), __.out("LIKES"))).times(3).values("name"));
+        same("repeat optional", g -> g.V().repeat(__.optional(__.out("LIKES"))).times(3));
+        same("repeat label", g -> g.V().repeat(__.out().as("a")).times(2).select("a"));
+        same("repeat labels", g -> g.V().as("a").repeat(__.out()).times(2).as("b").select("a", "b").by("name"));
+        same("repeat where", g -> g.V().where(__.repeat(__.out("KNOWS")).times(3)));
+        same("repeat in union", g -> g.V().union(__.repeat(__.out()).times(2), __.in()));
+        same("repeat in by", g -> g.V().project("n").by(__.repeat(__.out()).times(3).count()));
+        same("repeat nothing", g -> g.V().hasLabel("Nobody").repeat(__.out()).times(2));
+        same("repeat no results", g -> g.V().repeat(__.out("NONE")).times(2));
+        same("repeat identity", g -> g.V().repeat(__.identity()).times(3));
+        same("repeat dedup", g -> g.V().repeat(__.out()).times(3).dedup());
+        same("repeat groupCount", g -> g.V().repeat(__.out()).times(3).groupCount().by("name"));
+        same("simplePath start", g -> g.V().simplePath());
+        same("cyclicPath start", g -> g.V().cyclicPath());
+        same("cyclicPath self-loop", g -> g.V().out("LIKES").cyclicPath().path());
+        same("simplePath edges", g -> g.V().outE().inV().outE().inV().simplePath().path());
+        same("simplePath parallel edges", g -> g.V().outE("KNOWS").inV().inE("KNOWS").outV().simplePath().path());
+        same("simplePath select", g -> g.V().as("a").out().select("a").simplePath());
+        same("cyclicPath select", g -> g.V().as("a").out().select("a").cyclicPath());
+        same("simplePath twice", g -> g.V().out().simplePath().out().simplePath().path());
+        same("simplePath then cyclicPath", g -> g.V().out().simplePath().out().cyclicPath().path());
+        same("cyclicPath then simplePath", g -> g.V().out().cyclicPath().out().simplePath());
+        rejected("repeat without times", g -> g.V().repeat(__.out()));
+        rejected("repeat emit", g -> g.V().repeat(__.out()).emit().times(2));
+        rejected("repeat too often", g -> g.V().repeat(__.out()).times(11));
+        rejected("repeat zero times", g -> g.V().repeat(__.out()).times(0));
     }
 
     private static void checkReductions() {

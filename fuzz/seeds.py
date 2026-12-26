@@ -59,6 +59,8 @@ TRAVERSALS = [
     g.V().has("a").properties("a", "x y").drop(),
     g.V().optional(__.out().optional(__.in_())).out_e().properties().value(),
     g.V().repeat(__.out()).times(2),
+    g.V().as_("a").repeat(__.both_e().other_v().simple_path().as_("b")).times(3).path(),
+    g.V().out().cyclic_path().where(__.repeat(__.repeat(__.in_()).times(2)).times(2)),
     g.add_v("Person").property("name", "Ada").property(Cardinality.single, "age", 1),
     g.V(1).add_e("KNOWS").to(__.V(2)).property("since", 2.5),
     g.E(1).property("since", 1),
