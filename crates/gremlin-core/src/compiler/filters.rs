@@ -1,0 +1,241 @@
+//! Filter steps: `has()`, `hasLabel()`, `hasId()`, `where()`, and `not()`.
+
+use super::*;
+
+impl Compiler {
+    pub(super) fn has_label(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+        let variable = self.require_vertex("hasLabel")?.to_owned();
+        if instruction.args.is_empty() {
+            return Err(QueryError("hasLabel() requires at least one label".into()));
+        }
+        let mut labels = Vec::with_capacity(instruction.args.len());
+        for label in &instruction.args {
+            let Value::String(label) = label else {
+                return Err(QueryError("hasLabel() arguments must be strings".into()));
+            };
+            labels.push(self.parameter(Scalar::String(label.clone())));
+        }
+        let terms = labels
+            .iter()
+            .map(|label| format!("{label} IN labels({variable})"))
+            .collect::<Vec<_>>();
+        self.predicates.push(format!("({})", terms.join(" OR ")));
+        Ok(())
+    }
+
+    pub(super) fn has(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+        let variable = self.require_element("has()")?;
+        if instruction.args.len() != 2 {
+            return Err(QueryError(
+                "has() supports exactly a property key and a scalar value or predicate".into(),
+            ));
+        }
+        let Value::String(key) = &instruction.args[0] else {
+            return Err(QueryError("has() property keys must be strings".into()));
+        };
+        let key = cypher_identifier(key)?;
+        let expression = format!("{variable}.{key}");
+        let predicate = match &instruction.args[1] {
+            Value::Predicate { text, name, args } => {
+                self.predicate(&expression, *text, name, args, scalar, "has()")?
+            }
+            value => {
+                let value = scalar(value).ok_or_else(|| {
+                    QueryError(
+                        "has() supports scalar equality values or eq/neq/within/without/TextP predicates only".into(),
+                    )
+                })?;
+                format!("{expression} = {}", self.parameter(value))
+            }
+        };
+        self.predicates.push(predicate);
+        Ok(())
+    }
+
+    pub(super) fn has_id(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+        let variable = self.require_element("hasId()")?;
+        let expression = format!("id({variable})");
+        let predicate = match instruction.args.as_slice() {
+            [] => return Err(QueryError("hasId() requires at least one id".into())),
+            [Value::Predicate { text, name, args }] => {
+                if *text {
+                    return Err(QueryError(
+                        "hasId() supports only eq/neq/within/without predicates".into(),
+                    ));
+                }
+                self.predicate(&expression, false, name, args, integer_id, "hasId()")?
+            }
+            args => self.membership(&expression, args, false, integer_id, "hasId()")?,
+        };
+        self.predicates.push(predicate);
+        Ok(())
+    }
+
+    /// Compiles a supported `P`/`TextP` predicate over `expression` with parameterized values.
+    pub(super) fn predicate(
+        &mut self,
+        expression: &str,
+        text: bool,
+        name: &str,
+        args: &[Value],
+        convert: fn(&Value) -> Option<Scalar>,
+        step: &str,
+    ) -> Result<String, QueryError> {
+        match (text, name) {
+            (false, "eq" | "neq") => {
+                let [value] = args else {
+                    return Err(QueryError(format!("{name}() requires one value")));
+                };
+                let value = convert(value).ok_or_else(|| {
+                    QueryError(format!("{step} {name}() requires a supported non-null value"))
+                })?;
+                let operator = if name == "eq" { "=" } else { "<>" };
+                Ok(format!("{expression} {operator} {}", self.parameter(value)))
+            }
+            (false, "within" | "without") => {
+                self.membership(expression, args, name == "without", convert, step)
+            }
+            (true, "startingWith" | "endingWith" | "containing") => {
+                let [Value::String(value)] = args else {
+                    return Err(QueryError(format!(
+                        "TextP.{name}() requires one string value"
+                    )));
+                };
+                let value = self.parameter(Scalar::String(value.clone()));
+                let operator = match name {
+                    "startingWith" => "STARTS WITH",
+                    "endingWith" => "ENDS WITH",
+                    _ => "CONTAINS",
+                };
+                Ok(format!("{expression} {operator} {value}"))
+            }
+            (true, name) => Err(QueryError(format!(
+                "Unsupported text predicate '{name}'; only startingWith, endingWith, and containing are supported"
+            ))),
+            (false, name) => Err(QueryError(format!(
+                "Unsupported predicate '{name}'; only eq, neq, within, and without are supported"
+            ))),
+        }
+    }
+
+    pub(super) fn membership(
+        &mut self,
+        expression: &str,
+        args: &[Value],
+        negate: bool,
+        convert: fn(&Value) -> Option<Scalar>,
+        step: &str,
+    ) -> Result<String, QueryError> {
+        // Drivers encode within(a, b) either as separate values or as one collection.
+        let values = match args {
+            [Value::List(values)] => values.as_slice(),
+            args => args,
+        };
+        if values.len() > MAX_ARGUMENTS {
+            return Err(QueryError(format!(
+                "{step} accepts at most {MAX_ARGUMENTS} values"
+            )));
+        }
+        let mut parameters = Vec::with_capacity(values.len());
+        for value in values {
+            let value = convert(value)
+                .ok_or_else(|| QueryError(format!("{step} requires supported non-null values")))?;
+            parameters.push(self.parameter(value));
+        }
+        // A single-value equality lets FalkorDB seek IDs instead of scanning.
+        Ok(match (parameters.as_slice(), negate) {
+            ([value], false) => format!("{expression} = {value}"),
+            ([value], true) => format!("{expression} <> {value}"),
+            // `null IN []` is false, so an empty negation must still require the property.
+            ([], true) => format!("{expression} IS NOT NULL"),
+            (_, false) => format!("{expression} IN [{}]", parameters.join(", ")),
+            (_, true) => format!("NOT {expression} IN [{}]", parameters.join(", ")),
+        })
+    }
+
+    pub(super) fn where_step(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+        let current = self.require_element("where()")?;
+        let (left, predicate) = match instruction.args.as_slice() {
+            [traversal @ Value::Bytecode { .. }] => {
+                let matches = self.condition(traversal, "where()")?;
+                self.predicates.push(format!("{matches} > 0"));
+                return Ok(());
+            }
+            [predicate] => (
+                Binding {
+                    variable: current,
+                    kind: self.kind,
+                    edge: None,
+                },
+                predicate,
+            ),
+            [Value::String(label), predicate] => (self.labeled(label, "where()")?, predicate),
+            _ => {
+                return Err(QueryError(
+                    "where() supports a traversal, or eq/neq with an as() label".into(),
+                ))
+            }
+        };
+        let (operator, right) = match predicate {
+            Value::Predicate {
+                text: false,
+                name,
+                args,
+            } => match (name.as_str(), args.as_slice()) {
+                ("eq", [Value::String(label)]) => ("=", self.labeled(label, "where()")?),
+                ("neq", [Value::String(label)]) => ("<>", self.labeled(label, "where()")?),
+                _ => {
+                    return Err(QueryError(
+                        "where() supports only P.eq(label) and P.neq(label)".into(),
+                    ))
+                }
+            },
+            _ => {
+                return Err(QueryError(
+                    "where() supports a traversal, or eq/neq with an as() label".into(),
+                ))
+            }
+        };
+        if left.kind != right.kind {
+            return Err(QueryError(
+                "where() cannot compare a vertex with an edge".into(),
+            ));
+        }
+        self.predicates.push(format!(
+            "id({}) {operator} id({})",
+            left.variable, right.variable
+        ));
+        Ok(())
+    }
+
+    pub(super) fn not(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+        self.require_element("not()")?;
+        let [traversal] = instruction.args.as_slice() else {
+            return Err(QueryError("not() requires one traversal".into()));
+        };
+        let matches = self.condition(traversal, "not()")?;
+        self.predicates.push(format!("{matches} = 0"));
+        Ok(())
+    }
+
+    /// Binds 1 for each traverser with a nested result and 0 for the others, stopping at the first.
+    pub(super) fn condition(
+        &mut self,
+        traversal: &Value,
+        step: &str,
+    ) -> Result<String, QueryError> {
+        self.require_unsequenced(step)?;
+        self.close_clause();
+        let mut branch = self.branch(traversal, step, None)?;
+        let value = branch.fresh('u');
+        let body = branch.branch_rows(&value);
+        self.join(branch);
+        let matches = self.fresh('w');
+        self.clauses.push_str(&format!(
+            "CALL {{ {body}WITH 1 AS {value} {WINDOW_BARRIER} WITH {value} LIMIT 1 RETURN count(*) AS {matches} }} WITH {}, {matches} ",
+            self.bound.join(", ")
+        ));
+        self.bound.push(matches.clone());
+        Ok(matches)
+    }
+}

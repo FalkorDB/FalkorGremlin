@@ -1,0 +1,295 @@
+//! Steps that work on the whole result: `dedup()`, `order()`, paging, and `count()`.
+
+use super::*;
+
+impl Compiler {
+    pub(super) fn dedup(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+        self.value()?;
+        if !instruction.args.is_empty() {
+            return Err(QueryError("dedup() does not accept arguments".into()));
+        }
+        self.dedup = true;
+        self.dedup_dropped_keys = !self.order_keys.is_empty();
+        let columns = self.result_columns();
+        if self.kind == Element::Value {
+            // DISTINCT treats 1 and 1.0 as equal, but Gremlin does not.
+            self.tail
+                .push_str(" WITH DISTINCT result, typeOf(result) AS result_type WITH result");
+        } else {
+            self.tail.push_str(&format!(" WITH DISTINCT {columns}"));
+        }
+        Ok(())
+    }
+
+    pub(super) fn result_columns(&self) -> &'static str {
+        if self.result_kind == ResultKind::Edge {
+            "result, in_vertex, out_vertex"
+        } else {
+            "result"
+        }
+    }
+
+    /// Whether the next clause applies to the projected `result` instead of the bound variables.
+    pub(super) fn in_tail(&self) -> bool {
+        self.projection.is_some() || self.dedup
+    }
+
+    /// Applies ordering or pagination to the current traversers.
+    ///
+    /// Later filters, projections, and DISTINCT rely on FalkorDB streaming rows in order. Cypher
+    /// does not guarantee that, so the integration suite checks it against the pinned image.
+    pub(super) fn sequence(&mut self, suffix: &str) {
+        self.sequenced = true;
+        if self.in_tail() {
+            let columns = self.result_columns();
+            self.tail.push_str(&format!(" WITH {columns}{suffix}"));
+        } else {
+            self.flush_predicates();
+            self.project_edges = false;
+            let bound = self.bound.join(", ");
+            // The second WITH keeps later filters from binding to this clause.
+            self.clauses
+                .push_str(&format!("WITH {bound}{suffix} WITH {bound} "));
+        }
+    }
+
+    pub(super) fn window_clause(&mut self, window: Window) -> String {
+        let mut clause = String::new();
+        if window.skip > 0 {
+            clause.push_str(&format!(
+                " SKIP {}",
+                self.parameter(Scalar::Long(window.skip))
+            ));
+        }
+        if let Some(limit) = window.limit {
+            clause.push_str(&format!(" LIMIT {}", self.parameter(Scalar::Long(limit))));
+        }
+        clause
+    }
+
+    pub(super) fn flush_window(&mut self) {
+        if let Some(window) = self.window.take() {
+            let clause = self.window_clause(window);
+            if self.in_tail() {
+                self.tail.push_str(&format!(" {WINDOW_BARRIER}"));
+            } else {
+                self.flush_predicates();
+                let bound = self.bound.join(", ");
+                self.clauses
+                    .push_str(&format!("WITH {bound} {WINDOW_BARRIER} "));
+            }
+            self.sequence(&clause);
+        }
+    }
+
+    pub(super) fn order(
+        &mut self,
+        instruction: &Instruction,
+        modulators: &[&Instruction],
+    ) -> Result<(), QueryError> {
+        self.value()?;
+        if !instruction.args.is_empty() {
+            return Err(QueryError("order() does not accept arguments".into()));
+        }
+        if matches!(
+            self.result_kind,
+            ResultKind::ValueMap { .. }
+                | ResultKind::ElementMap { .. }
+                | ResultKind::Select
+                | ResultKind::Path
+        ) {
+            return Err(QueryError(
+                "order() cannot follow valueMap(), elementMap(), path(), or select() with several labels".into(),
+            ));
+        }
+        if self.dedup_dropped_keys && self.kind != Element::Value {
+            return Err(QueryError(
+                "order() cannot follow an earlier order() and dedup()".into(),
+            ));
+        }
+        let variable = if self.in_tail() {
+            "result".to_owned()
+        } else {
+            self.current.clone()
+        };
+        let mut keys = Vec::new();
+        let mut required = Vec::new();
+        if modulators.is_empty() {
+            self.order_key(&variable, &[], &mut keys, &mut required)?;
+        }
+        for modulator in modulators {
+            self.order_key(&variable, &modulator.args, &mut keys, &mut required)?;
+        }
+        if self.kind == Element::Value {
+            // Element sort keys are out of scope after a projection, and equal values are ties.
+            self.order_keys.clear();
+        }
+        // order() is stable, so earlier keys, including their id tie-breakers, break ties.
+        keys.append(&mut self.order_keys);
+        if self.kind != Element::Value {
+            // FalkorDB's sort is not stable; the id makes pagination deterministic.
+            let id = format!("id({variable})");
+            if !keys.contains(&id) {
+                keys.push(id);
+            }
+        }
+        self.order_keys.clone_from(&keys);
+        // Gremlin drops traversers for which a by() modulator produces nothing.
+        if !required.is_empty() {
+            if self.in_tail() {
+                let columns = self.result_columns();
+                self.tail
+                    .push_str(&format!(" WITH {columns} WHERE {}", required.join(" AND ")));
+            } else {
+                self.predicates.append(&mut required);
+            }
+        }
+        self.sequence(&format!(" ORDER BY {}", keys.join(", ")));
+        Ok(())
+    }
+
+    /// Adds the sort keys for one `by()` modulator, or for the traverser itself without arguments.
+    pub(super) fn order_key(
+        &self,
+        variable: &str,
+        args: &[Value],
+        keys: &mut Vec<String>,
+        required: &mut Vec<String>,
+    ) -> Result<(), QueryError> {
+        let (projection, direction) = match args {
+            [Value::Order(order)] => (None, *order),
+            [] => (None, Order::Asc),
+            [projection] => (Some(projection), Order::Asc),
+            [projection, Value::Order(order)] => (Some(projection), *order),
+            _ => {
+                return Err(QueryError(
+                    "order().by() supports a property key, T.id, or T.label with Order.asc or Order.desc".into(),
+                ))
+            }
+        };
+        let direction = match direction {
+            Order::Asc => "",
+            Order::Desc => " DESC",
+        };
+        let is_value = self.kind == Element::Value;
+        let expression = match projection {
+            None if is_value => variable.to_owned(),
+            Some(_) if is_value => {
+                return Err(QueryError(
+                    "order().by() projections require an element traverser".into(),
+                ))
+            }
+            None | Some(Value::Token(Token::Id)) => {
+                keys.push(format!("id({variable}){direction}"));
+                return Ok(());
+            }
+            Some(Value::Token(Token::Label)) => {
+                let label = if self.kind == Element::Edge {
+                    format!("type({variable})")
+                } else {
+                    format!("coalesce(head(labels({variable})), '')")
+                };
+                keys.push(format!("{label}{direction}"));
+                return Ok(());
+            }
+            Some(Value::String(key)) => {
+                let expression = format!("{variable}.{}", cypher_identifier(key)?);
+                required.push(format!("{expression} IS NOT NULL"));
+                expression
+            }
+            Some(_) => {
+                return Err(QueryError(
+                    "order().by() supports a property key, T.id, or T.label with Order.asc or Order.desc".into(),
+                ))
+            }
+        };
+        // FalkorDB sorts strings before booleans before numbers; Gremlin sorts booleans, then
+        // numbers, then strings, so mixed-type values need an explicit rank.
+        keys.push(format!(
+            "CASE typeOf({expression}) WHEN 'Boolean' THEN 0 WHEN 'Integer' THEN 1 WHEN 'Float' THEN 1 WHEN 'String' THEN 2 ELSE 3 END{direction}"
+        ));
+        keys.push(format!("{expression}{direction}"));
+        Ok(())
+    }
+
+    pub(super) fn limit(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+        let [limit] = instruction.args.as_slice() else {
+            return Err(QueryError(
+                "limit() requires one non-negative integer".into(),
+            ));
+        };
+        let limit = window_bound(limit)
+            .ok_or_else(|| QueryError("limit() requires one non-negative integer".into()))?;
+        if !self.is_write && limit > self.max_results as i64 {
+            return Err(QueryError(format!(
+                "limit({limit}) exceeds the configured maximum of {} results",
+                self.max_results
+            )));
+        }
+        self.window(0, Some(limit))
+    }
+
+    pub(super) fn skip(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+        let [skip] = instruction.args.as_slice() else {
+            return Err(QueryError(
+                "skip() requires one non-negative integer".into(),
+            ));
+        };
+        let skip = window_bound(skip)
+            .ok_or_else(|| QueryError("skip() requires one non-negative integer".into()))?;
+        self.window(skip, None)
+    }
+
+    pub(super) fn range(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+        let invalid = || {
+            QueryError(
+                "range() requires integers low and high with 0 <= low <= high, or high -1 for no upper bound".into(),
+            )
+        };
+        let [low, high] = instruction.args.as_slice() else {
+            return Err(invalid());
+        };
+        let low = window_bound(low).ok_or_else(invalid)?;
+        if matches!(high, Value::Int(-1) | Value::Long(-1)) {
+            return self.window(low, None);
+        }
+        let high = window_bound(high).ok_or_else(invalid)?;
+        let limit = high.checked_sub(low).filter(|limit| *limit >= 0);
+        let limit = limit.ok_or_else(invalid)?;
+        if !self.is_write && limit > self.max_results as i64 {
+            return Err(QueryError(format!(
+                "range({low}, {high}) exceeds the configured maximum of {} results",
+                self.max_results
+            )));
+        }
+        self.window(low, Some(limit))
+    }
+
+    /// Narrows the pending window; consecutive range steps apply to each other's output.
+    pub(super) fn window(&mut self, skip: i64, limit: Option<i64>) -> Result<(), QueryError> {
+        self.value()?;
+        let current = self.window.unwrap_or(Window {
+            skip: 0,
+            limit: None,
+        });
+        let available = current.limit.map(|limit| (limit - skip).max(0));
+        self.window = Some(Window {
+            skip: current.skip.saturating_add(skip),
+            limit: match (available, limit) {
+                (Some(available), Some(limit)) => Some(available.min(limit)),
+                (available, limit) => available.or(limit),
+            },
+        });
+        Ok(())
+    }
+
+    pub(super) fn count(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+        self.value()?;
+        if !instruction.args.is_empty() {
+            return Err(QueryError("count() does not accept arguments".into()));
+        }
+        self.count = true;
+        self.terminal = true;
+        Ok(())
+    }
+}

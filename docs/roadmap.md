@@ -68,7 +68,7 @@ host over TLS, and run the README examples.
   and `filter()`.
 - Remaining forms of existing steps: `values()` without keys, `hasLabel()` with
   predicates, `T` tokens as `has()` keys, and `bothV()`.
-- Split `compiler.rs`, now about 3,500 lines, before adding more steps to it.
+- Done: split `compiler.rs` into modules before adding more steps to it.
 
 **Done when** each form matches TinkerGraph in differential tests, including
 missing properties and mixed types.
