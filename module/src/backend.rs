@@ -1,5 +1,7 @@
 use crate::valkey::{BackendConnection, CommandError};
-use gremlin_core::{CompiledQuery, Direction, GraphValue, Reduce, ResultKind, Token, Vertex};
+use gremlin_core::{
+    CompiledQuery, Direction, GraphValue, Output, Reduce, ResultKind, Token, Vertex,
+};
 use redis::Value as RedisValue;
 use serde_json::Value as JsonValue;
 use std::io;
@@ -106,13 +108,14 @@ fn parse_query_response(
         let [RedisValue::Array(columns)] = rows.as_slice() else {
             return Err("FalkorDB returned an invalid number of rows".into());
         };
-        return Ok(reduced(reduce, columns)?.into_iter().collect());
+        let value = reduced(reduce, columns)?.filter(|_| compiled.output == Output::Rows);
+        return Ok(value.into_iter().collect());
     }
     let values = parse_rows(rows, compiled)?;
-    Ok(if compiled.fold {
-        vec![GraphValue::List(values)]
-    } else {
-        values
+    Ok(match compiled.output {
+        Output::Rows => values,
+        Output::List => vec![GraphValue::List(values)],
+        Output::Nothing => Vec::new(),
     })
 }
 
@@ -156,7 +159,7 @@ fn reduced(reduce: Reduce, columns: &[RedisValue]) -> Result<Option<GraphValue>,
                 value => value,
             }))
         }
-        (Reduce::Sum | Reduce::Mean, [sum, high, low, size]) => {
+        (Reduce::Sum | Reduce::Mean, [doubles, digits @ ..]) if digits.len() == 3 => {
             if !numbers {
                 return Err("sum() and mean() require numbers".into());
             }
@@ -168,15 +171,18 @@ fn reduced(reduce: Reduce, columns: &[RedisValue]) -> Result<Option<GraphValue>,
                     .filter(|number| number.is_finite())
                     .ok_or_else(too_large)
             };
+            // Doubles add 2^31 digits below 2^22 exactly.
+            if count >= 1 << 31 {
+                return Err("sum() and mean() have too many values".into());
+            }
+            let mut whole = 0_i128;
+            for digit in digits {
+                whole = (whole << 22) + number(digit)? as i128;
+            }
             let sum = if floats {
-                GraphValue::Double(number(sum)?)
+                GraphValue::Double(whole as f64 + number(doubles)?)
             } else {
-                // Up to 2^53, doubles add integers exactly.
-                if number(size)? >= 9_007_199_254_740_992.0 {
-                    return Err(too_large());
-                }
-                let sum = ((number(high)? as i128) << 32) + number(low)? as i128;
-                GraphValue::Long(i64::try_from(sum).map_err(|_| too_large())?)
+                GraphValue::Long(i64::try_from(whole).map_err(|_| too_large())?)
             };
             Ok(Some(match (reduce, sum) {
                 (Reduce::Mean, GraphValue::Long(sum)) => {
@@ -705,7 +711,7 @@ mod tests {
                 is_write,
                 drops_all: false,
                 has_end_marker: false,
-                fold: false,
+                output: Output::Rows,
             };
             let error = query(&mut connection, "test", &compiled, 1000)
                 .await
@@ -733,7 +739,7 @@ mod tests {
             is_write: true,
             drops_all: false,
             has_end_marker: false,
-            fold: false,
+            output: Output::Rows,
         };
         let statistics = || RedisValue::Array(vec![text("Nodes deleted: 1")]);
         let rows = RedisValue::Array(vec![RedisValue::Int(1); 3]);
@@ -757,7 +763,7 @@ mod tests {
             is_write: true,
             drops_all: false,
             has_end_marker: false,
-            fold: false,
+            output: Output::Rows,
         };
         let row = || RedisValue::Array(vec![tagged(3, RedisValue::Int(1))]);
         let reply = || {
@@ -783,7 +789,7 @@ mod tests {
             is_write: false,
             drops_all: false,
             has_end_marker: true,
-            fold: false,
+            output: Output::Rows,
         };
         let row = || RedisValue::Array(vec![tagged(3, RedisValue::Int(1))]);
         let marker = || RedisValue::Array(vec![tagged(1, RedisValue::Nil)]);
@@ -1011,30 +1017,30 @@ mod tests {
         let integers = ["Integer"];
         assert_eq!(sum(Reduce::Sum, &[], 0, ["0"; 4]), Ok(None));
         assert_eq!(
-            sum(Reduce::Sum, &integers, 2, ["1", "-1.0", "-1.0", "2.0"]),
-            Ok(Some(GraphValue::Long(-4_294_967_297)))
+            sum(Reduce::Sum, &integers, 2, ["0", "-1.0", "2.0", "-3.0"]),
+            Ok(Some(GraphValue::Long(-(1 << 44) + (2 << 22) - 3)))
         );
         assert_eq!(
-            sum(Reduce::Mean, &integers, 2, ["3", "0.0", "3.0", "3.0"]),
+            sum(Reduce::Mean, &integers, 2, ["0", "0.0", "0.0", "3.0"]),
             Ok(Some(GraphValue::Double(1.5)))
         );
+        // The integers are 2^53 + 1 and 1, which have an exact sum.
         assert_eq!(
             sum(
                 Reduce::Sum,
                 &["Float", "Integer"],
-                2,
-                ["2.5", "0.0", "1.0", "1.0"]
+                3,
+                ["0.0", "512.0", "0.0", "2.0"]
             ),
-            Ok(Some(GraphValue::Double(2.5)))
+            Ok(Some(GraphValue::Double(9_007_199_254_740_994.0)))
         );
-        // Outside 64 bits, no longer exact, and infinite.
-        for (names, parts) in [
-            (["Integer"], ["0", "2147483648.0", "0.0", "2147483648.0"]),
-            (["Integer"], ["0", "0.0", "0.0", "9007199254740992.0"]),
-            (["Float"], ["inf", "0.0", "0.0", "0.0"]),
+        for (names, count, parts) in [
+            (["Integer"], 2, ["0", "524288.0", "0.0", "0.0"]),
+            (["Integer"], 1 << 31, ["0", "0.0", "0.0", "0.0"]),
+            (["Float"], 2, ["inf", "0.0", "0.0", "0.0"]),
         ] {
-            let error = sum(Reduce::Sum, &names, 2, parts).unwrap_err();
-            assert!(error.contains("too large"), "{error}");
+            let error = sum(Reduce::Sum, &names, count, parts).unwrap_err();
+            assert!(error.contains("too "), "{error}");
         }
         assert!(sum(Reduce::Sum, &["String"], 1, ["0"; 4])
             .unwrap_err()

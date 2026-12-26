@@ -48,12 +48,22 @@ pub enum ResultKind {
     /// `path()` as `[[labels, object], ...]` with tagged objects.
     Path,
     /// `sum()`, `min()`, `max()`, or `mean()`. One row with the value types, the number of values, and
-    /// then for `min()` and `max()` the value and its JSON. The others return JSON numbers: the sum,
-    /// and for the integers the sums of `n / 2^32`, of `n % 2^32`, and of the absolute values of
-    /// both. FalkorDB adds integers as doubles, so only the parts have exact sums.
+    /// then for `min()` and `max()` the value and its JSON. The others return JSON numbers: the sum
+    /// of the doubles, and the sums of the high, middle, and low digits of the integers in base
+    /// `2^22`. FalkorDB adds integers as doubles, so only sums of small numbers are exact.
     Reduce(Reduce),
     /// The traversal yields no results, whatever rows the query returns.
     Empty,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Output {
+    /// One result for each row.
+    Rows,
+    /// `fold()`: all rows together are one list.
+    List,
+    /// `discard()`: nothing, once the rows have been checked.
+    Nothing,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -85,8 +95,7 @@ pub struct CompiledQuery {
     pub drops_all: bool,
     /// The last row is all nulls. Without it, FalkorDB truncated the result.
     pub has_end_marker: bool,
-    /// `fold()`: all rows together are one list.
-    pub fold: bool,
+    pub output: Output,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -622,7 +631,11 @@ impl Compiler {
             is_write,
             drops_all: false,
             has_end_marker: false,
-            fold: self.fold,
+            output: if self.fold {
+                Output::List
+            } else {
+                Output::Rows
+            },
         }
     }
 }
@@ -677,7 +690,11 @@ pub fn compile_with_result_limit(
         .iter()
         .any(|step| matches!(step.operator.as_str(), "drop" | "property"));
     // Evaluate without transferring discarded rows: reads return a count, writes nothing.
-    compiler.count = discard;
+    // Reductions still run, because they fail for some values.
+    let reduces = steps
+        .last()
+        .is_some_and(|step| matches!(step.operator.as_str(), "sum" | "min" | "max" | "mean"));
+    compiler.count = discard && !reduces;
     let mut compiled = if steps
         .iter()
         .any(|step| matches!(step.operator.as_str(), "mergeV" | "mergeE"))
@@ -693,8 +710,10 @@ pub fn compile_with_result_limit(
         compiler.compile(steps)?
     };
     if discard {
-        compiled.kind = ResultKind::Empty;
-        compiled.fold = false;
+        if !reduces {
+            compiled.kind = ResultKind::Empty;
+        }
+        compiled.output = Output::Nothing;
     }
     compiled.drops_all = drops_all(steps);
     Ok(compiled)

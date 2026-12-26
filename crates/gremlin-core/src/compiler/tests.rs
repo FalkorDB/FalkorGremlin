@@ -1641,14 +1641,14 @@ fn compiles_fold_and_reductions() {
         vec![step("V", vec![]), step("values", vec![name]), last]
     };
     let fold = compile(&request(vec![step("V", vec![]), step("fold", vec![])])).unwrap();
-    assert!(fold.fold && fold.has_end_marker);
+    assert!(fold.output == Output::List && fold.has_end_marker);
     assert_eq!(fold.kind, ResultKind::Vertex);
     // The limit applies to the elements of the list.
     assert!(fold.text.contains("LIMIT $p0") && fold.text.starts_with("CYPHER p0=10001 "));
 
     for (name, reduce, column) in [
-        ("sum", Reduce::Sum, "sum(whole % 4294967296)"),
-        ("mean", Reduce::Mean, "sum(whole / 4294967296)"),
+        ("sum", Reduce::Sum, "sum(whole % 4194304)"),
+        ("mean", Reduce::Mean, "sum(whole / 17592186044416)"),
         ("min", Reduce::Min, "min(result), toJSON(min(result))"),
         ("max", Reduce::Max, "max(result), toJSON(max(result))"),
     ] {
@@ -1661,10 +1661,9 @@ fn compiles_fold_and_reductions() {
         );
 
         let discarded = [values(step(name, vec![])), vec![step("discard", vec![])]].concat();
-        assert_eq!(
-            compile(&request(discarded)).unwrap().kind,
-            ResultKind::Empty
-        );
+        let discarded = compile(&request(discarded)).unwrap();
+        assert_eq!(discarded.kind, ResultKind::Reduce(reduce));
+        assert_eq!(discarded.output, Output::Nothing);
         let with_scope = values(step(name, vec![Value::Long(1)]));
         assert!(compile(&request(with_scope)).is_err());
         assert!(compile(&request(vec![step("V", vec![]), step(name, vec![])])).is_err());
@@ -1676,5 +1675,9 @@ fn compiles_fold_and_reductions() {
         step("fold", vec![]),
         step("discard", vec![]),
     ];
-    assert!(!compile(&request(discarded)).unwrap().fold);
+    let discarded = compile(&request(discarded)).unwrap();
+    assert_eq!(
+        (discarded.kind, discarded.output),
+        (ResultKind::Empty, Output::Nothing)
+    );
 }

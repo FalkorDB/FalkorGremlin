@@ -133,7 +133,7 @@ Lambdas, Gremlin scripts on the 3.8 endpoint, and GraphSON 1 and 2.
 | Allow connections from other hosts? | Yes, opt-in and with TLS |
 | Guard `g.V().drop()`? | Yes, behind a separate module option |
 | Is a human review required for merging? | No. AI review and passing CI are enough |
-| Do elements of a list inside a result count toward `max-results`? | Yes (2026-12-26) |
+| Do elements of lists that `fold()` makes inside a result count toward `max-results`? | Yes (2026-12-26) |
 | How many loops may `repeat()` run? | 10, and `until()` needs a limit (2026-12-26) |
 
 ## Measuring progress
