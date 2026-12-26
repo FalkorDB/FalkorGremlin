@@ -8,13 +8,13 @@ parameterized Cypher. It is read-only by default.
 ## Quick start
 
 The image `ghcr.io/falkordb/falkorgremlin` is FalkorDB 6.4.0 with the module added, for
-x86-64 and arm64. Start it on Linux, add some data, and run an example from
+x86-64 and arm64. Its tags are versions, such as `0.2.0`, and `latest`. Start it on Linux, add some data, and run an example from
 [Driver connection](#driver-connection):
 
 ```sh
 docker run -d --name falkorgremlin --network host -e BROWSER=0 \
   -e VALKEY_ARGS="--bind 127.0.0.1 --requirepass secret" \
-  -e GREMLIN_GRAPH=social ghcr.io/falkordb/falkorgremlin:0.2.0
+  -e GREMLIN_GRAPH=social ghcr.io/falkordb/falkorgremlin:latest
 until docker exec falkorgremlin redis-cli -a secret PING 2>/dev/null | grep -q PONG; do sleep 1; done
 docker exec falkorgremlin redis-cli -a secret GRAPH.QUERY social \
   "CREATE (:Person {name: 'Alice'})-[:KNOWS]->(:Person {name: 'Bob'})"
@@ -170,7 +170,7 @@ docker run -p 8182:8182 \
   -v /path/to/certificates:/tls:ro \
   -e VALKEY_ARGS="--requirepass <password>" -e GREMLIN_GRAPH=social \
   -e GREMLIN_ARGS="bind 0.0.0.0 tls-cert-file /tls/server.pem tls-key-file /tls/server.key" \
-  ghcr.io/falkordb/falkorgremlin:0.2.0
+  ghcr.io/falkordb/falkorgremlin:latest
 ```
 
 - The key must be readable by the user that runs the server (user ID 999 in this image).
@@ -611,8 +611,7 @@ then publishes them: a GitHub release with checksums, and `ghcr.io/falkordb/falk
 The tag must be on `main`. To release a version:
 
 1. Set `version` in `Cargo.toml`, run `cargo check`, and date its section in
-   `CHANGELOG.md`. Update the image version in [Quick start](#quick-start) and
-   [Remote connections](#remote-connections), because the packages include this file.
+   `CHANGELOG.md`.
 2. Merge that change once CI passes, then push the tag, for example `v0.2.0`. **This publishes
    the version.** A tag such as `v0.3.0-rc.1` makes a prerelease.
 
