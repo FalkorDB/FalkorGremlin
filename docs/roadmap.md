@@ -12,9 +12,9 @@ standard Java and Python 3.8 drivers. Each traversal becomes one FalkorDB query.
 
 | Area | Status |
 | --- | --- |
-| Reads | Traversal, filters with comparisons and combined predicates, ordering, paging, labels, paths, `union()`, `choose()`, `coalesce()`, `optional()`, `fold()`, `sum()`, `min()`, `max()`, `mean()`, `project()`, `group()`, `groupCount()`, and `unfold()` work. `repeat()` does not |
+| Reads | Traversal, filters with comparisons and combined predicates, ordering, paging, labels, paths, `union()`, `choose()`, `coalesce()`, `optional()`, `fold()`, `sum()`, `min()`, `max()`, `mean()`, `project()`, `group()`, `groupCount()`, `unfold()`, and `repeat().times()` work. `emit()`, `until()`, and `match()` do not |
 | Writes | Create, update, merge, and delete work when `allow-writes` is on, also for single properties. Transactions do not |
-| Compatibility | 296 of 2,095 TinkerPop 3.8.3 scenarios pass, 1,751 are rejected, 14 are skipped, and 34 differ |
+| Compatibility | 316 of 2,095 TinkerPop 3.8.3 scenarios pass, 1,727 are rejected, 14 are skipped, and 38 differ |
 | Correctness | The 34 differences all come from FalkorDB storing every integer as 64 bits. Unsupported steps are meant to fail with an error, not return a wrong result |
 | Operations | Loopback by default, remote access with TLS, several graphs per server, Valkey Cluster, no metrics |
 | Releases | 0.1.0 is tagged but not published, so users must build from source. The full test suites run on x86-64 Linux with FalkorDB 6.4.0 on Valkey and Redis |

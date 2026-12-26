@@ -3,6 +3,7 @@
 mod branches;
 mod collections;
 mod filters;
+mod loops;
 mod projections;
 mod results;
 #[cfg(test)]
@@ -194,9 +195,15 @@ struct Compiler {
     /// Visited elements in path order, each with its `as()` labels.
     history: Vec<(Binding, Vec<String>)>,
     labels: Vec<(String, Binding)>,
+    /// This many elements at the start of the path are known to be different.
+    simple: usize,
     /// Branches visit different elements, so the path after them is not known statically.
     path_lost: bool,
     nested_steps: usize,
+    /// Inside a nested traversal, which does not know the path of its traverser.
+    nested: bool,
+    /// How often the enclosing `repeat()` steps run their traversal.
+    loops: i64,
     count: bool,
     /// After `fold()` or `group()`, all rows together are the only traverser.
     output: Output,
@@ -244,8 +251,11 @@ impl Compiler {
             sequenced: false,
             history: Vec::new(),
             labels: Vec::new(),
+            simple: 0,
             path_lost: false,
             nested_steps: 0,
+            nested: false,
+            loops: 1,
             count: false,
             output: Output::Rows,
             entry: (Shape::Object, Shape::Object),
@@ -454,6 +464,10 @@ impl Compiler {
                 self.flush_window();
             }
 
+            if matches!(operator, "repeat" | "times") {
+                self.repeat(instruction, remaining.next())?;
+                continue;
+            }
             let mut modulators = Vec::new();
             if matches!(
                 operator,
@@ -661,6 +675,8 @@ impl Compiler {
             },
             "unfold" => self.unfold(instruction)?,
             "path" => self.path(instruction, modulators)?,
+            "simplePath" => self.simple_path(instruction)?,
+            "cyclicPath" => self.cyclic_path(instruction)?,
             "project" => self.project_step(instruction, modulators)?,
             "where" => self.where_step(instruction)?,
             "not" => self.not(instruction)?,

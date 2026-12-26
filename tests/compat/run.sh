@@ -47,10 +47,11 @@ for port in "$GREMLIN_PORT" "$VALKEY_PORT"; do
     exit 1
   fi
 done
+# Some scenarios count millions of walks, which takes about as long as the default timeout.
 docker run --detach --rm --name "$CONTAINER" --network host \
   -e "VALKEY_ARGS=--bind 127.0.0.1 --port $VALKEY_PORT --requirepass secret" \
   -e "REDIS_ARGS=--bind 127.0.0.1 --port $VALKEY_PORT --requirepass secret" \
-  -e "FALKORDB_ARGS=--loadmodule /tmp/libfalkorgremlin_module.so graph social port $GREMLIN_PORT valkey-port $VALKEY_PORT allow-writes true allow-drop-all true" \
+  -e "FALKORDB_ARGS=--loadmodule /tmp/libfalkorgremlin_module.so graph social port $GREMLIN_PORT valkey-port $VALKEY_PORT allow-writes true allow-drop-all true query-timeout-ms 20000" \
   -v "$MODULE:/tmp/libfalkorgremlin_module.so:ro" \
   "$IMAGE" >/dev/null
 

@@ -2154,3 +2154,100 @@ fn compiles_tail_after_order() {
         assert!(on_vertices(steps.clone()).is_err(), "{steps:?}");
     }
 }
+
+#[test]
+fn compiles_repeat_and_path_filters() {
+    let nested = |steps| Value::Bytecode {
+        steps,
+        sources: vec![],
+    };
+    let out = || step("out", vec![]);
+    let times = |count| step("times", vec![Value::Int(count)]);
+    let repeat = |steps| step("repeat", vec![nested(steps)]);
+    let simple = || step("simplePath", vec![]);
+    let cyclic = || step("cyclicPath", vec![]);
+    let on_vertices =
+        |steps: Vec<Instruction>| compile(&request([vec![step("V", vec![])], steps].concat()));
+    let text = |steps| on_vertices(steps).unwrap().text;
+
+    // A loop is the same as writing its steps several times.
+    let labeled = || vec![out(), step("as", vec![string("a")])];
+    for (looped, written) in [
+        (
+            vec![repeat(vec![out()]), times(3)],
+            vec![out(), out(), out()],
+        ),
+        (
+            vec![times(2), repeat(vec![out()]), out()],
+            vec![out(), out(), out()],
+        ),
+        (
+            vec![repeat(vec![repeat(vec![out()]), times(2)]), times(2)],
+            vec![out(), out(), out(), out()],
+        ),
+        (
+            vec![repeat(labeled()), times(2), step("path", vec![])],
+            [labeled(), labeled(), vec![step("path", vec![])]].concat(),
+        ),
+        (vec![repeat(vec![]), times(2)], vec![]),
+    ] {
+        assert_eq!(text(looped), text(written));
+    }
+    let where_ = |steps| step("where", vec![nested(steps)]);
+    assert_eq!(
+        text(vec![where_(vec![repeat(vec![out()]), times(2)])])
+            .matches("MATCH")
+            .count(),
+        3
+    );
+
+    // Each loop compares only the elements that earlier ones have not compared.
+    let query = text(vec![repeat(vec![out(), simple()]), times(3)]);
+    assert_eq!(query.matches(" <> ").count(), 6);
+    let query = text(vec![out(), out(), cyclic()]);
+    assert!(
+        query.contains("(id(v0) = id(v1) OR id(v0) = id(v3) OR id(v1) = id(v3))"),
+        "{query}"
+    );
+    assert!(text(vec![cyclic()]).contains("WHERE false"));
+    assert!(!text(vec![simple()]).contains("WHERE"));
+
+    let union = || step("union", vec![nested(vec![out()])]);
+    for steps in [
+        vec![repeat(vec![out()])],
+        vec![times(2)],
+        vec![repeat(vec![out()]), times(0)],
+        vec![repeat(vec![out()]), times(11)],
+        vec![repeat(vec![out()]), step("emit", vec![]), times(2)],
+        vec![repeat(vec![repeat(vec![out()]), times(4)]), times(3)],
+        vec![
+            repeat(vec![where_(vec![repeat(vec![out()]), times(4)])]),
+            times(3),
+        ],
+        vec![
+            repeat(vec![out(), out(), out(), out(), out(), out()]),
+            times(10),
+        ],
+        vec![
+            step("repeat", vec![string("a"), nested(vec![out()])]),
+            times(2),
+        ],
+        vec![repeat(vec![step("order", vec![])]), times(1)],
+        vec![repeat(vec![step("limit", vec![Value::Int(1)])]), times(1)],
+        vec![repeat(vec![step("dedup", vec![])]), times(1)],
+        vec![repeat(vec![step("drop", vec![])]), times(1)],
+        vec![repeat(vec![step("id", vec![])]), times(2)],
+        vec![step("order", vec![]), repeat(vec![out()]), times(2)],
+        vec![union(), simple()],
+        vec![repeat(vec![union(), simple()]), times(1)],
+        vec![where_(vec![out(), simple()])],
+        vec![where_(vec![
+            repeat(vec![step("as", vec![string("a")])]),
+            times(1),
+        ])],
+        vec![step("id", vec![]), cyclic()],
+        vec![step("simplePath", vec![string("a")])],
+    ] {
+        assert!(on_vertices(steps.clone()).is_err(), "{steps:?}");
+    }
+}

@@ -44,17 +44,11 @@ impl Compiler {
             variable_index: self.variable_index,
             labels: self.labels.clone(),
             nested_steps: self.nested_steps,
+            nested: true,
+            loops: self.loops,
             ..Compiler::new()
         };
-        for instruction in steps {
-            if !NESTED_STEPS.contains(&instruction.operator.as_str()) {
-                return Err(QueryError(format!(
-                    "Unsupported step '{}' inside {step}",
-                    instruction.operator
-                )));
-            }
-            branch.apply(instruction, &[])?;
-        }
+        branch.nested_steps(steps, step)?;
         branch.flush_predicates();
         if branch.project_edges {
             branch.close_clause();

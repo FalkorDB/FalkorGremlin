@@ -1,4 +1,5 @@
 import os
+import time
 from contextlib import closing, contextmanager
 
 from gremlin_python.driver.driver_remote_connection import DriverRemoteConnection
@@ -270,6 +271,21 @@ with Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="sec
         assert g.V().properties("a`b").to_list() == []
         assert len(g.V().value_map("a`b").to_list()) == g.V().count().next()
 
+        # A traversal with far too many walks ends at the timeout, and the server goes on.
+        redis.execute_command(
+            "GRAPH.QUERY", "social",
+            "UNWIND range(1, 60) AS i CREATE (:Dense {i: i}) WITH count(i) AS n MATCH (a:Dense), (b:Dense) WHERE a.i <> b.i CREATE (a)-[:DENSE]->(b)",
+        )
+        start = time.monotonic()
+        try:
+            g.with_("evaluationTimeout", 1000).V().has_label("Dense").repeat(__.out()).times(8).count().next()
+        except GremlinServerError as error:
+            assert error.status_code == 500 and "tim" in str(error).lower(), error
+        else:
+            raise AssertionError("a runaway traversal must be stopped")
+        assert time.monotonic() - start < 4
+        assert g.V().has_label("Dense").repeat(__.out()).times(2).count().next() == 60 * 59 * 59
+        g.V().has_label("Dense").drop().iterate()
         # The implicit max-results cap must not lose rows either.
         redis.execute_command(
             "GRAPH.QUERY", "social",
