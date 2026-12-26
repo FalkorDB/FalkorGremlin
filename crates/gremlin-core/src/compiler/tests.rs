@@ -498,11 +498,6 @@ fn rejects_unsupported_labels_and_branches() {
         vec![label("a"), step("where", vec![compare("gt", "a")])],
         vec![label("a"), step("where", vec![compare("eq", "b")])],
         vec![
-            label("a"),
-            step("outE", vec![]),
-            step("where", vec![compare("eq", "a")]),
-        ],
-        vec![
             step("outE", vec![]),
             label("e"),
             step("inV", vec![]),
@@ -2509,6 +2504,51 @@ fn compiles_match() {
         text(vec![match_(vec![pattern("a", "b")]), select(&["a", "b"])]),
         text(vec![label("a"), out(), label("b"), select(&["a", "b"])])
     );
+
+    // A vertex and an edge are never equal.
+    for (name, result) in [("eq", "WHERE false"), ("neq", "WHERE true")] {
+        let args = vec![string("a")];
+        let compare = Value::Predicate {
+            text: false,
+            name: name.into(),
+            args,
+        };
+        let steps = vec![
+            label("a"),
+            step("outE", vec![]),
+            step("where", vec![compare]),
+        ];
+        assert!(text(steps).contains(result));
+    }
+    // The map is built only at the end, so that later steps can still use the variables.
+    let limit = || step("limit", vec![Value::Int(1)]);
+    let one = || match_(vec![pattern("a", "b")]);
+    for steps in [
+        vec![one(), limit(), select(&["b"])],
+        vec![
+            one(),
+            step("identity", vec![]),
+            limit(),
+            select(&["a", "b"]),
+        ],
+    ] {
+        assert!(on_vertices(steps.clone()).is_ok(), "{steps:?}");
+    }
+    assert_eq!(
+        on_vertices(vec![one(), limit()]).unwrap().kind,
+        ResultKind::Select
+    );
+    // Comparisons count toward the limit of nested steps too.
+    let equal = Value::Predicate {
+        text: false,
+        name: "eq".into(),
+        args: vec![string("b")],
+    };
+    let equal = nested(vec![step("where", vec![string("a"), equal])]);
+    let many = |count| nested(vec![step("and", vec![equal.clone(); count])]);
+    assert!(on_vertices(vec![match_(vec![pattern("a", "b"), many(5)])]).is_ok());
+    let steps = vec![match_(vec![pattern("a", "b"), many(30), many(30)])];
+    assert!(on_vertices(steps).is_err());
 
     let not = |pattern| nested(vec![step("not", vec![pattern])]);
     let neq = Value::Predicate {

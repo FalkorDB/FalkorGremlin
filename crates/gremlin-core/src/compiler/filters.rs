@@ -445,9 +445,9 @@ impl Compiler {
             }
         };
         if left.kind != right.kind {
-            return Err(QueryError(
-                "where() cannot compare a vertex with an edge".into(),
-            ));
+            // A vertex and an edge are never equal, even with the same ID.
+            self.predicates.push((operator == "<>").to_string());
+            return Ok(());
         }
         self.predicates.push(format!(
             "id({}) {operator} id({})",

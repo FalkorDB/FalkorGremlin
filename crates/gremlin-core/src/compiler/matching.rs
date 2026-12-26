@@ -49,7 +49,8 @@ impl Compiler {
                 .iter()
                 .any(|(existing, _)| existing == variable)
         };
-        if !known(self, root) {
+        // Like TinkerPop, starts from earlier labels if a pattern starts with one of them.
+        if !patterns.iter().any(|pattern| known(self, pattern.start)) {
             if roots.next().is_some() {
                 return Err(unsolvable());
             }
@@ -71,7 +72,10 @@ impl Compiler {
             });
             if let Some(index) = ready {
                 match conditions.remove(index) {
-                    Condition::Compare(step, _) => self.where_step(step)?,
+                    Condition::Compare(step, _) => {
+                        self.count_steps(std::slice::from_ref(step))?;
+                        self.where_step(step)?;
+                    }
                     Condition::Nested(step, pattern) => {
                         self.go_to(pattern.start)?;
                         let mut steps = pattern.steps.to_vec();
@@ -117,7 +121,12 @@ impl Compiler {
                 self.matched = None;
                 Ok(())
             }
-            ("where", [Value::String(_), _]) | ("count", []) => Ok(()),
+            ("limit" | "range" | "skip", [Value::Scope(Scope::Local), ..]) => {
+                self.materialize_match()
+            }
+            ("where", [Value::String(_), _])
+            | ("count" | "identity", [])
+            | ("limit" | "range" | "skip", _) => Ok(()),
             _ => self.materialize_match(),
         }
     }
@@ -129,6 +138,7 @@ impl Compiler {
         if self.terminal {
             return Ok(());
         }
+        self.flush_window();
         let mut pairs = Vec::with_capacity(variables.len());
         for variable in variables {
             let binding = self.labeled(&variable, "match()")?;
