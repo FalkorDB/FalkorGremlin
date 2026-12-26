@@ -321,6 +321,15 @@ public final class DriverCheck {
         same("project count", g -> g.V().project("a", "b").by("name").by("age").count(local));
         same("project skip missing", g -> g.V().project("a", "b").by("age").by("name").skip(local, 1));
         same("select range", g -> g.V().as("a").out().as("b").select("a", "b").by("name").range(local, 1, 2));
+        same("project values sum", g -> g.V().project("age").by("age").select(Column.values).unfold().sum());
+        same("project unfold unfold", g -> g.V().project("n", "v", "all").by("name").by().by(__.out("LIKES").fold())
+                .unfold().select(Column.values).unfold());
+        same("project unfold ages", g -> g.V().project("a", "b").by("age").by(__.out().count()).unfold().select(Column.values).sum());
+        same("select values unfold", g -> g.V().as("a").out().as("b").select("a", "b").by("name").select(Column.values).unfold().groupCount());
+        same("groupCount list keys count", g -> g.V().groupCount().by(__.out("LIKES").values("name").fold())
+                .unfold().select(Column.keys).count(local));
+        same("group folded values sum", g -> g.V().group().by(T.label).by(__.values("age").fold())
+                .unfold().select(Column.values).unfold().sum());
         rejected("count local of elements", g -> g.V().count(local));
         rejected("order local of a map", g -> g.V().groupCount().by("name").order(local));
         rejected("unfold valueMap", g -> g.V().valueMap().unfold());

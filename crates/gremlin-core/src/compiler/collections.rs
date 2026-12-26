@@ -25,6 +25,14 @@ impl Shape {
         }
     }
 
+    /// What is known about every one of several objects.
+    pub(super) fn common(shapes: &[Self]) -> Self {
+        match shapes {
+            [first, rest @ ..] if rest.iter().all(|shape| shape == first) => *first,
+            _ => Self::Object,
+        }
+    }
+
     fn is_list(self) -> bool {
         matches!(self, Self::ValueList | Self::ObjectList)
     }
@@ -133,7 +141,11 @@ impl Compiler {
                     &format!("[{tag}, [entry IN {ENTRIES} | {object}]]"),
                     ResultKind::Object,
                 );
-                self.object = [Shape::ValueList, Shape::ObjectList][index];
+                let shape = [self.entry.0, self.entry.1][index];
+                self.object = match shape {
+                    Shape::Value => Shape::ValueList,
+                    _ => Shape::ObjectList,
+                };
             }
             _ => {
                 return Err(QueryError(
@@ -159,7 +171,6 @@ impl Compiler {
             ResultKind::Select => {
                 self.unwind(ENTRIES);
                 self.rows("[[2, result[0]], result[1]]", ResultKind::Entry);
-                self.entry = (Shape::Value, Shape::Object);
             }
             ResultKind::Object if self.object.is_list() => {
                 let shape = match self.object {
@@ -169,6 +180,11 @@ impl Compiler {
                 self.unwind("result[1]");
                 self.object_rows("result", shape);
             }
+            // The rows can be elements, values, and lists.
+            ResultKind::Object => self.unwind(
+                "CASE WHEN result[0] IN [3, 4] THEN result[1] \
+                 WHEN typeOf(result[1]) = 'List' THEN [value IN result[1] | [2, value]] ELSE [result] END",
+            ),
             _ => {
                 return Err(QueryError(
                     "unfold() requires elements, values, a list from fold() or group(), or a map from group(), groupCount(), project(), or select() with several labels".into(),

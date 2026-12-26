@@ -831,7 +831,7 @@ mod tests {
             }
             let compiled = CompiledQuery {
                 text: String::new(),
-                kind: ResultKind::Group,
+                kind: ResultKind::Entry,
                 max_results: 4,
                 is_write: false,
                 drops_all: false,
