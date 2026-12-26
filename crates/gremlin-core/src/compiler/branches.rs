@@ -206,7 +206,7 @@ impl Compiler {
             return Err(QueryError("constant() requires one value".into()));
         };
         let value = scalar(value)
-            .ok_or_else(|| QueryError("constant() requires a non-null scalar value".into()))?;
+            .ok_or_else(|| QueryError("constant() requires a string, boolean, or finite number".into()))?;
         let value = self.parameter(value);
         if self.in_tail() {
             self.tail.push_str(&format!(" WITH {value} AS result"));
