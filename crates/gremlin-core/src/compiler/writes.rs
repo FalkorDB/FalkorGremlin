@@ -1,5 +1,6 @@
 //! Steps that change the graph.
 
+use super::loops::Loop;
 use super::*;
 
 impl Compiler {
@@ -356,32 +357,47 @@ pub(super) fn drops_all(steps: &[Instruction]) -> bool {
     last.operator == "drop"
         && matches!(source.operator.as_str(), "V" | "E")
         && source.args.is_empty()
-        && keeps_all(middle)
+        && keeps_all(middle, Keeps::Everything)
 }
 
-/// Whether the results include every element, whatever the graph contains.
-fn keeps_all(steps: &[Instruction]) -> bool {
-    let nested = |traversal: &Value| match traversal {
-        Value::Bytecode { steps, .. } => keeps_all(steps),
+#[derive(Clone, Copy, PartialEq)]
+enum Keeps {
+    /// Every element, or all of its properties.
+    Everything,
+    /// Every element, in a nested traversal.
+    Element,
+    /// Any result for every element, in a condition.
+    Result,
+}
+
+/// Whether this holds for every element, whatever the graph contains.
+fn keeps_all(steps: &[Instruction], keeps: Keeps) -> bool {
+    let nested = |traversal: &Value, keeps| match traversal {
+        Value::Bytecode { steps, .. } => keeps_all(steps, keeps),
         _ => false,
     };
-    // emit() before repeat() keeps every element, whatever the loops add.
-    let mut emitted = false;
-    steps.iter().all(
-        |step| match (step.operator.as_str(), step.args.as_slice()) {
+    let inner = match keeps {
+        Keeps::Everything => Keeps::Element,
+        keeps => keeps,
+    };
+    let element = |traversal: &Value| nested(traversal, inner);
+    let result = |traversal: &Value| nested(traversal, Keeps::Result);
+    let any = keeps == Keeps::Result;
+    let mut remaining = steps.iter().peekable();
+    while let Some(step) = remaining.next() {
+        let kept = match (step.operator.as_str(), step.args.as_slice()) {
+            (operator, _) if LOOP_STEPS.contains(&operator) => Loop::new(step, &mut remaining)
+                .is_ok_and(|repeat| repeat.keeps(result, |steps| keeps_all(steps, inner))),
             ("identity" | "as" | "dedup" | "order" | "fold" | "unfold" | "simplePath", _) => true,
-            // The last loop returns its results whatever the condition is.
-            ("emit", args) => {
-                emitted |= args.is_empty();
-                true
-            }
-            // Only repeat() itself moves on, so its modulators can come in any order.
-            ("times" | "until", _) => true,
-            ("repeat", args) => std::mem::take(&mut emitted) || args.iter().all(nested),
-            ("union", args) => args.iter().any(nested),
-            ("coalesce" | "optional" | "where" | "filter", [first, ..]) => nested(first),
+            ("id" | "label" | "constant" | "optional", _) if any => true,
+            ("union", args) => args.iter().any(element),
+            ("coalesce", args) if any => args.iter().any(result),
+            ("coalesce" | "optional", [first, ..]) => element(first),
+            ("where" | "filter", [condition]) => result(condition),
+            ("or", args) => args.iter().any(result),
+            ("and", args) => args.iter().all(result),
             // Without keys, this removes every property of every element.
-            ("properties", []) => true,
+            ("properties", []) => keeps == Keeps::Everything,
             // Ordering by a property key drops the elements that lack it.
             ("by", args) => !matches!(args.first(), Some(Value::String(_))),
             ("skip", [low] | [Value::Scope(_), low])
@@ -391,8 +407,12 @@ fn keeps_all(steps: &[Instruction]) -> bool {
                 | [Value::Scope(_), low, Value::Int(-1) | Value::Long(-1)],
             ) => window_bound(low) == Some(0),
             _ => false,
-        },
-    )
+        };
+        if !kept {
+            return false;
+        }
+    }
+    true
 }
 
 /// `V(id)` or `E(id)` followed directly by `property()`. Bare `V()` and `E()` also take this path,

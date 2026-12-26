@@ -84,7 +84,8 @@ impl Compiler {
         let predicates = self.predicates.clone();
         let bound = self.bound.clone();
         let (params, project_edges) = (self.params.len(), self.project_edges);
-        let nested_steps = self.nested_steps;
+        // The same steps may already count, so this has a limit of its own.
+        let nested_steps = std::mem::take(&mut self.nested_steps);
         self.condition(condition, "repeat()")?;
         self.clauses = clauses;
         self.predicates = predicates;
@@ -400,7 +401,7 @@ impl Compiler {
 type Repeated = (Option<String>, Option<(String, String)>);
 
 /// A `repeat()` step with its modulators.
-struct Loop<'a> {
+pub(super) struct Loop<'a> {
     steps: &'a [Instruction],
     times: i64,
     emit: Option<Emit>,
@@ -421,8 +422,23 @@ struct Until {
 }
 
 impl<'a> Loop<'a> {
+    /// Whether the results include every traverser that enters the loop. `result` tells whether a
+    /// condition always holds, and `body` whether steps keep every traverser.
+    pub(super) fn keeps(
+        &self,
+        result: impl Fn(&Value) -> bool,
+        body: impl Fn(&[Instruction]) -> bool,
+    ) -> bool {
+        let emitted = self
+            .emit
+            .as_ref()
+            .is_some_and(|emit| emit.first && emit.condition.as_ref().is_none_or(&result));
+        let ended = self.until.first && self.until.conditions.iter().any(&result);
+        emitted || ended || body(self.steps)
+    }
+
     /// Like TinkerPop, takes the modulators up to the first one that this `repeat()` already has.
-    fn new(
+    pub(super) fn new(
         first: &'a Instruction,
         remaining: &mut Peekable<Iter<'a, Instruction>>,
     ) -> Result<Self, QueryError> {
