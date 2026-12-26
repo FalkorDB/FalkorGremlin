@@ -56,12 +56,7 @@ impl Compiler {
         let predicate = match instruction.args.as_slice() {
             [] => return Err(QueryError("hasId() requires at least one id".into())),
             [Value::Predicate { text, name, args }] => {
-                if *text {
-                    return Err(QueryError(
-                        "hasId() does not support TextP predicates".into(),
-                    ));
-                }
-                self.predicate(&expression, false, name, args, integer_id, "hasId()")?
+                self.predicate(&expression, *text, name, args, integer_id, "hasId()")?
             }
             args => self.membership(&expression, args, false, integer_id, "hasId()")?,
         };
@@ -151,6 +146,11 @@ impl Compiler {
                 Ok(format!("NOT ({positive})"))
             }
             (true, "startingWith" | "endingWith" | "containing") => {
+                if step == "hasId()" {
+                    return Err(QueryError(
+                        "hasId() does not support TextP predicates".into(),
+                    ));
+                }
                 let [Value::String(value)] = args else {
                     return Err(QueryError(format!(
                         "TextP.{name}() requires one string value"

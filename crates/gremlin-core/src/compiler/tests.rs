@@ -1280,6 +1280,11 @@ fn rejects_unsupported_predicate_arguments() {
         vec![],
         vec![string("1")],
         vec![predicate(true, "containing", vec![string("1")])],
+        vec![predicate(
+            false,
+            "not",
+            vec![predicate(true, "notContaining", vec![string("1")])],
+        )],
         vec![predicate(false, "eq", vec![Value::Double(1.0)])],
     ] {
         assert!(compile(&request(vec![step("V", vec![]), step("hasId", args)])).is_err());
