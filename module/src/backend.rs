@@ -364,8 +364,12 @@ where
 fn parse_rows(rows: Vec<RedisValue>, compiled: &CompiledQuery) -> Result<Vec<GraphValue>, String> {
     let mut values = Vec::with_capacity(rows.len());
     let mut estimated_bytes = 0usize;
-    // Elements of lists that fold() has made inside of results.
-    let mut folded = 0usize;
+    // Elements of all lists that fold() has made, including the one around all results.
+    let mut folded = if compiled.output == Output::List {
+        rows.len()
+    } else {
+        0
+    };
     for row in rows {
         let RedisValue::Array(columns) = row else {
             return Err("FalkorDB returned a malformed row".into());
@@ -815,6 +819,11 @@ mod tests {
         assert!(parse_rows(vec![row(), row()], &compiled)
             .unwrap_err()
             .contains("3 result limit"));
+        // A final fold() adds a list of two rows to the four elements.
+        compiled.max_results = 5;
+        assert!(parse_rows(vec![row(), row()], &compiled).is_ok());
+        compiled.output = Output::List;
+        assert!(parse_rows(vec![row(), row()], &compiled).is_err());
     }
 
     #[test]

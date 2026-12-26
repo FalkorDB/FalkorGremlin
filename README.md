@@ -86,6 +86,9 @@ FalkorGremlin returns an error instead of a partial result. A write that returns
 elements cannot detect this and may return only some of them, although the write
 itself is complete.
 
+`max-results` limits what a traversal returns, not what FalkorDB reads or collects to get
+there. To bound the memory of each query, set FalkorDB's `QUERY_MEM_CAPACITY`.
+
 Requests are limited to 1 MiB; larger WebSocket messages are closed without a
 GraphBinary error because their request ID is not decoded. Authentication
 credentials are limited to 4 KiB, and backend RESP replies are capped at 16 MiB
