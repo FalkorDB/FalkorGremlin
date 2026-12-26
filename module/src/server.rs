@@ -5,7 +5,8 @@ use base64::Engine;
 use futures_util::{SinkExt, StreamExt};
 use gremlin_core::{
     compile_with_result_limit, decode_request, encode_authenticate, encode_batches, encode_error,
-    encode_success, graph_name, is_graph_name, request_id, request_options, Request, Value,
+    encode_success, graph_name, is_graph_name, request_id, request_options, GraphValue, Request,
+    Value,
 };
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
@@ -338,8 +339,8 @@ async fn serve_connection(
                     }
                 };
                 if let Some(connection) = backend.as_mut() {
-                    let responses = execute_request(connection, &config, request).await;
-                    if send_responses(&mut socket, responses).await.is_err() {
+                    let reply = execute_request(connection, &config, request).await;
+                    if send_reply(&mut socket, reply).await.is_err() {
                         return;
                     }
                 } else if request.op == "authentication" {
@@ -372,13 +373,13 @@ async fn serve_connection(
                     }
                     pending_bytes = 0;
                     for request in std::mem::take(&mut pending) {
-                        let responses = execute_request(
+                        let reply = execute_request(
                             backend.as_mut().expect("authenticated connection exists"),
                             &config,
                             request,
                         )
                         .await;
-                        if send_responses(&mut socket, responses).await.is_err() {
+                        if send_reply(&mut socket, reply).await.is_err() {
                             return;
                         }
                     }
@@ -556,12 +557,21 @@ async fn authenticate_connection(
         .unwrap_or_else(|_| Err("Valkey authentication failed".into()))
 }
 
+enum Reply {
+    Message(Vec<u8>),
+    Batches {
+        id: [u8; 16],
+        values: Vec<GraphValue>,
+        size: usize,
+    },
+}
+
 async fn execute_request(
     connection: &mut backend::BackendConnection,
     config: &Config,
     request: Request,
-) -> Vec<Vec<u8>> {
-    let reject = |status, message: &str| vec![encode_error(request.id, status, message)];
+) -> Reply {
+    let reject = |status, message: &str| Reply::Message(encode_error(request.id, status, message));
     let compiled = compile_with_result_limit(&request, config.max_results);
     let (compiled, options) = match (compiled, request_options(&request)) {
         (Ok(compiled), Ok(options)) => (compiled, options),
@@ -592,13 +602,17 @@ async fn execute_request(
     let query = backend::query(connection, graph, &compiled, timeout_ms);
     let result = timeout(Duration::from_millis(timeout_ms), query).await;
     match result {
-        Ok(Ok(values)) => {
-            let encoded = match options.batch_size {
-                Some(size) => encode_batches(request.id, &values, size),
-                None => encode_success(request.id, &values).map(|response| vec![response]),
-            };
-            encoded.unwrap_or_else(|error| reject(500, &backend::result_error(&compiled, error)))
-        }
+        Ok(Ok(values)) => match options.batch_size {
+            Some(size) => Reply::Batches {
+                id: request.id,
+                values,
+                size,
+            },
+            None => encode_success(request.id, &values).map_or_else(
+                |error| reject(500, &backend::result_error(&compiled, error)),
+                Reply::Message,
+            ),
+        },
         Ok(Err(error)) => reject(500, &error),
         Err(_) => {
             connection.reset();
@@ -618,18 +632,25 @@ async fn send_response(
     socket: &mut ClientSocket,
     bytes: Vec<u8>,
 ) -> Result<(), tokio_tungstenite::tungstenite::Error> {
-    send_responses(socket, vec![bytes]).await
+    send_reply(socket, Reply::Message(bytes)).await
 }
 
-/// Sends the messages of one reply. They share one deadline, so that a client cannot hold its place
-/// longer by asking for small batches.
-async fn send_responses(
+/// Sends all messages of a reply within one deadline, so that a client cannot hold its place longer
+/// by asking for small batches. Batches are encoded one at a time, because together they can need
+/// much more memory than their values.
+async fn send_reply(
     socket: &mut ClientSocket,
-    responses: Vec<Vec<u8>>,
+    reply: Reply,
 ) -> Result<(), tokio_tungstenite::tungstenite::Error> {
     let send = async {
-        for response in responses {
-            socket.feed(Message::Binary(response.into())).await?;
+        match reply {
+            Reply::Message(bytes) => socket.feed(Message::Binary(bytes.into())).await?,
+            Reply::Batches { id, values, size } => {
+                for batch in encode_batches(id, &values, size) {
+                    let batch = batch.map_err(std::io::Error::other)?;
+                    socket.feed(Message::Binary(batch.into())).await?;
+                }
+            }
         }
         socket.flush().await
     };

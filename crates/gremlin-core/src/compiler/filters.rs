@@ -40,9 +40,9 @@ impl Compiler {
         Ok(())
     }
 
-    /// A FalkorDB vertex can have several labels. One of them must satisfy all positive parts of a
-    /// predicate, and no label may satisfy a negated part. A predicate and its negation are exact
-    /// opposites, also when a driver has already moved the negation to the parts.
+    /// A FalkorDB vertex can have several labels. In an `and()`, the parts without negations must
+    /// hold for the same label, and every other part is tested by itself. That makes a predicate and
+    /// its negation exact opposites, also when a driver has already moved the negation to the parts.
     fn vertex_label_predicate(
         &mut self,
         variable: &str,
@@ -53,87 +53,67 @@ impl Compiler {
     ) -> Result<String, QueryError> {
         let labels = format!("labels({variable})");
         let test = LabelTest::new(text, name, args, false)?;
-        if test.negated().is_some() {
-            return self.label_test(&test, "label", &labels, step);
-        }
-        // An or() is compiled as the opposite of an and(), which makes the two exact opposites.
-        let (not, test) = match test {
-            LabelTest::Any(_) => ("NOT ", test.opposite()),
-            test => ("", test),
+        self.vertex_label_test(&test, &labels, step)
+    }
+
+    fn vertex_label_test(
+        &mut self,
+        test: &LabelTest,
+        labels: &str,
+        step: &str,
+    ) -> Result<String, QueryError> {
+        let (all, tests) = match test {
+            _ if test.negated().is_some() => return self.label_test(test, labels, step),
+            LabelTest::All(tests) => (true, tests),
+            LabelTest::Any(tests) => (false, tests),
+            LabelTest::One { .. } => unreachable!("a single test is positive or negated"),
         };
-        let matches = self.shared_label_test(&test, &labels, step)?;
-        // With the extra null, a predicate can also hold for a vertex without labels.
-        Ok(format!(
-            "{not}coalesce(any(label IN {labels} + [null] WHERE {matches}), false)"
-        ))
+        let mut parts = Vec::with_capacity(tests.len());
+        for negated in [false, true] {
+            let group = tests
+                .iter()
+                .filter(|test| test.negated() == Some(negated))
+                .cloned()
+                .collect::<Vec<_>>();
+            if !group.is_empty() {
+                parts.push(self.label_test(&LabelTest::group(all, group), labels, step)?);
+            }
+        }
+        for test in tests.iter().filter(|test| test.negated().is_none()) {
+            parts.push(self.vertex_label_test(test, labels, step)?);
+        }
+        let joint = if all { " AND " } else { " OR " };
+        Ok(format!("({})", parts.join(joint)))
     }
 
     /// Compiles a test whose parts are all positive, or all negated, over all labels.
     fn label_test(
         &mut self,
         test: &LabelTest,
-        label: &str,
         labels: &str,
         step: &str,
     ) -> Result<String, QueryError> {
         let (not, matches) = if test.negated() == Some(true) {
-            ("NOT ", self.one_label_test(&test.opposite(), label, step)?)
+            ("NOT ", self.one_label_test(&test.opposite(), step)?)
         } else {
-            ("", self.one_label_test(test, label, step)?)
+            ("", self.one_label_test(test, step)?)
         };
-        Ok(format!("{not}any({label} IN {labels} WHERE {matches})"))
+        Ok(format!("{not}any(label IN {labels} WHERE {matches})"))
     }
 
     /// Compiles a test without negated parts for one label.
-    fn one_label_test(
-        &mut self,
-        test: &LabelTest,
-        label: &str,
-        step: &str,
-    ) -> Result<String, QueryError> {
+    fn one_label_test(&mut self, test: &LabelTest, step: &str) -> Result<String, QueryError> {
         let (tests, joint) = match test {
             LabelTest::One {
                 text, name, args, ..
-            } => return self.predicate(label, *text, name, args, label_name, step),
+            } => return self.predicate("label", *text, name, args, label_name, step),
             LabelTest::All(tests) => (tests, " AND "),
             LabelTest::Any(tests) => (tests, " OR "),
         };
         let mut parts = Vec::with_capacity(tests.len());
         for test in tests {
-            parts.push(self.one_label_test(test, label, step)?);
+            parts.push(self.one_label_test(test, step)?);
         }
-        Ok(format!("({})", parts.join(joint)))
-    }
-
-    /// Compiles a test for the current `label`. Its negated parts look at all labels instead.
-    fn shared_label_test(
-        &mut self,
-        test: &LabelTest,
-        labels: &str,
-        step: &str,
-    ) -> Result<String, QueryError> {
-        match test.negated() {
-            Some(false) => return self.one_label_test(test, "label", step),
-            Some(true) => return self.label_test(test, "other", labels, step),
-            None => {}
-        }
-        let (all, tests) = match test {
-            LabelTest::All(tests) => (true, tests),
-            LabelTest::Any(tests) => (false, tests),
-            LabelTest::One { .. } => unreachable!("a single test is positive or negated"),
-        };
-        // Negated parts stay together: `not a or not b` means that no label satisfies both.
-        let (negated, others): (Vec<_>, Vec<_>) =
-            tests.iter().partition(|test| test.negated() == Some(true));
-        let mut parts = Vec::with_capacity(others.len() + 1);
-        for test in others {
-            parts.push(self.shared_label_test(test, labels, step)?);
-        }
-        if !negated.is_empty() {
-            let negated = LabelTest::group(all, negated.into_iter().cloned().collect());
-            parts.push(self.label_test(&negated, "other", labels, step)?);
-        }
-        let joint = if all { " AND " } else { " OR " };
         Ok(format!("({})", parts.join(joint)))
     }
 
@@ -626,7 +606,7 @@ impl<'a> LabelTest<'a> {
             Self::One { negated, .. } => Some(*negated),
             Self::All(tests) | Self::Any(tests) => {
                 let first = tests.first()?.negated()?;
-                tests
+                tests[1..]
                     .iter()
                     .all(|test| test.negated() == Some(first))
                     .then_some(first)
