@@ -1,5 +1,5 @@
 use crate::valkey::{BackendConnection, CommandError};
-use gremlin_core::{CompiledQuery, Direction, GraphValue, ResultKind, Token, Vertex};
+use gremlin_core::{CompiledQuery, Direction, GraphValue, Reduce, ResultKind, Token, Vertex};
 use redis::Value as RedisValue;
 use serde_json::Value as JsonValue;
 use std::io;
@@ -102,7 +102,92 @@ fn parse_query_response(
             compiled.max_results
         ));
     }
-    parse_rows(rows, compiled)
+    if let ResultKind::Reduce(reduce) = compiled.kind {
+        let [RedisValue::Array(columns)] = rows.as_slice() else {
+            return Err("FalkorDB returned an invalid number of rows".into());
+        };
+        return Ok(reduced(reduce, columns)?.into_iter().collect());
+    }
+    let values = parse_rows(rows, compiled)?;
+    Ok(if compiled.fold {
+        vec![GraphValue::List(values)]
+    } else {
+        values
+    })
+}
+
+/// Finishes `sum()`, `min()`, `max()`, or `mean()`. Without values, there is no result.
+fn reduced(reduce: Reduce, columns: &[RedisValue]) -> Result<Option<GraphValue>, String> {
+    let invalid = || "FalkorDB returned an invalid aggregate".to_owned();
+    let [types, count, rest @ ..] = columns else {
+        return Err(invalid());
+    };
+    let (6, RedisValue::Array(types)) = compact(types)? else {
+        return Err(invalid());
+    };
+    let types = types
+        .iter()
+        .map(compact_string)
+        .collect::<Result<Vec<_>, _>>()?;
+    let (3, RedisValue::Int(count)) = compact(count)? else {
+        return Err(invalid());
+    };
+    let count = *count;
+    if count == 0 {
+        return Ok(None);
+    }
+    let floats = types.iter().any(|name| name == "Float");
+    let numbers = types
+        .iter()
+        .all(|name| name == "Integer" || name == "Float");
+    match (reduce, rest) {
+        (Reduce::Min | Reduce::Max, [value, json]) => {
+            let one_type =
+                matches!(types.as_slice(), [name] if name == "String" || name == "Boolean");
+            if !numbers && !one_type {
+                return Err(
+                    "min() and max() require values that are all numbers, all strings, or all booleans"
+                        .into(),
+                );
+            }
+            Ok(Some(match exact_value(value, json)? {
+                // As in Gremlin, one double makes all numbers doubles.
+                GraphValue::Long(value) if floats => GraphValue::Double(value as f64),
+                value => value,
+            }))
+        }
+        (Reduce::Sum | Reduce::Mean, [sum, high, low, size]) => {
+            if !numbers {
+                return Err("sum() and mean() require numbers".into());
+            }
+            let too_large = || "The sum of the values is too large".to_owned();
+            let number = |value| {
+                compact_string(value)?
+                    .parse::<f64>()
+                    .ok()
+                    .filter(|number| number.is_finite())
+                    .ok_or_else(too_large)
+            };
+            let sum = if floats {
+                GraphValue::Double(number(sum)?)
+            } else {
+                // Up to 2^53, doubles add integers exactly.
+                if number(size)? >= 9_007_199_254_740_992.0 {
+                    return Err(too_large());
+                }
+                let sum = ((number(high)? as i128) << 32) + number(low)? as i128;
+                GraphValue::Long(i64::try_from(sum).map_err(|_| too_large())?)
+            };
+            Ok(Some(match (reduce, sum) {
+                (Reduce::Mean, GraphValue::Long(sum)) => {
+                    GraphValue::Double(sum as f64 / count as f64)
+                }
+                (Reduce::Mean, GraphValue::Double(sum)) => GraphValue::Double(sum / count as f64),
+                (_, sum) => sum,
+            }))
+        }
+        _ => Err(invalid()),
+    }
 }
 
 pub async fn write_command<W: AsyncWrite + Unpin>(
@@ -620,6 +705,7 @@ mod tests {
                 is_write,
                 drops_all: false,
                 has_end_marker: false,
+                fold: false,
             };
             let error = query(&mut connection, "test", &compiled, 1000)
                 .await
@@ -647,6 +733,7 @@ mod tests {
             is_write: true,
             drops_all: false,
             has_end_marker: false,
+            fold: false,
         };
         let statistics = || RedisValue::Array(vec![text("Nodes deleted: 1")]);
         let rows = RedisValue::Array(vec![RedisValue::Int(1); 3]);
@@ -670,6 +757,7 @@ mod tests {
             is_write: true,
             drops_all: false,
             has_end_marker: false,
+            fold: false,
         };
         let row = || RedisValue::Array(vec![tagged(3, RedisValue::Int(1))]);
         let reply = || {
@@ -695,6 +783,7 @@ mod tests {
             is_write: false,
             drops_all: false,
             has_end_marker: true,
+            fold: false,
         };
         let row = || RedisValue::Array(vec![tagged(3, RedisValue::Int(1))]);
         let marker = || RedisValue::Array(vec![tagged(1, RedisValue::Nil)]);
@@ -908,5 +997,70 @@ mod tests {
                 .unwrap_err()
                 .contains("nesting")
         );
+    }
+
+    #[test]
+    fn finishes_reductions() {
+        let types = |names: &[&str]| list(names.iter().map(|name| tagged(2, text(name))).collect());
+
+        let sum = |reduce, names: &[&str], count, parts: [&str; 4]| {
+            let mut columns = vec![types(names), tagged(3, RedisValue::Int(count))];
+            columns.extend(parts.iter().map(|part| tagged(2, text(part))));
+            reduced(reduce, &columns)
+        };
+        let integers = ["Integer"];
+        assert_eq!(sum(Reduce::Sum, &[], 0, ["0"; 4]), Ok(None));
+        assert_eq!(
+            sum(Reduce::Sum, &integers, 2, ["1", "-1.0", "-1.0", "2.0"]),
+            Ok(Some(GraphValue::Long(-4_294_967_297)))
+        );
+        assert_eq!(
+            sum(Reduce::Mean, &integers, 2, ["3", "0.0", "3.0", "3.0"]),
+            Ok(Some(GraphValue::Double(1.5)))
+        );
+        assert_eq!(
+            sum(
+                Reduce::Sum,
+                &["Float", "Integer"],
+                2,
+                ["2.5", "0.0", "1.0", "1.0"]
+            ),
+            Ok(Some(GraphValue::Double(2.5)))
+        );
+        // Outside 64 bits, no longer exact, and infinite.
+        for (names, parts) in [
+            (["Integer"], ["0", "2147483648.0", "0.0", "2147483648.0"]),
+            (["Integer"], ["0", "0.0", "0.0", "9007199254740992.0"]),
+            (["Float"], ["inf", "0.0", "0.0", "0.0"]),
+        ] {
+            let error = sum(Reduce::Sum, &names, 2, parts).unwrap_err();
+            assert!(error.contains("too large"), "{error}");
+        }
+        assert!(sum(Reduce::Sum, &["String"], 1, ["0"; 4])
+            .unwrap_err()
+            .contains("require numbers"));
+
+        let max = |names: &[&str], value, json| {
+            let columns = [
+                types(names),
+                tagged(3, RedisValue::Int(1)),
+                value,
+                tagged(2, text(json)),
+            ];
+            reduced(Reduce::Max, &columns)
+        };
+        let seven = || tagged(3, RedisValue::Int(7));
+        assert_eq!(max(&integers, seven(), "7"), Ok(Some(GraphValue::Long(7))));
+        assert_eq!(
+            max(&["Integer", "Float"], seven(), "7"),
+            Ok(Some(GraphValue::Double(7.0)))
+        );
+        for names in [
+            &["Integer", "String"][..],
+            &["Boolean", "Integer"],
+            &["List"],
+        ] {
+            assert!(max(names, seven(), "7").is_err());
+        }
     }
 }

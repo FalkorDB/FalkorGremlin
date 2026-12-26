@@ -60,6 +60,28 @@ with Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="sec
         unlabeled = [g.merge_v({"unlabeled": 1}).next() for _ in range(2)]
         assert unlabeled[0].id == unlabeled[1].id and unlabeled[0].label == "vertex"
         g.V(unlabeled[0].id).drop().iterate()
+        # FalkorDB adds integers as doubles, but sums must stay exact.
+        high, low = 2**63 - 1, -(2**63)
+        for values, total in [
+            ([2**53 + 1, 0], 2**53 + 1), ([high - 1, 1], high), ([low + 1, -1], low), ([high, low], -1),
+            ([high, high, low, low], -2), ([high, 1], None), ([low, -1], None),
+        ]:
+            redis.execute_command(
+                "GRAPH.QUERY", "social",
+                "UNWIND [" + ", ".join(f"[{value // 2}, {value - value // 2}]" for value in values)
+                + "] AS half CREATE (:Sum {value: half[0] + half[1]})",
+            )
+            numbers = g.V().has_label("Sum").values("value")
+            assert sorted(numbers.clone().to_list()) == sorted(values)
+            assert numbers.clone().max_().next() == max(values) and numbers.clone().min_().next() == min(values)
+            for step in ("sum_", "mean"):
+                try:
+                    result = getattr(numbers.clone(), step)().next()
+                except GremlinServerError as error:
+                    assert total is None and error.status_code == 500 and "too large" in str(error), error
+                else:
+                    assert total is not None and result == (total if step == "sum_" else total / len(values)), result
+            g.V().has_label("Sum").drop().iterate()
         # Only Cypher creates a vertex without labels. It has none that could match or exclude it.
         redis.execute_command("GRAPH.QUERY", "social", "CREATE ({bare: 1})")
         for predicate, expected in [

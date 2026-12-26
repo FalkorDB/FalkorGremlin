@@ -934,10 +934,10 @@ fn rejects_unbounded_and_unsupported_writes() {
 
 #[test]
 fn rejects_mutations_strategies_predicates_and_bad_steps() {
-    let unsupported = request(vec![step("V", vec![]), step("fold", vec![])]);
+    let unsupported = request(vec![step("V", vec![]), step("inject", vec![])]);
     assert_eq!(
         compile(&unsupported).unwrap_err().0,
-        "Unsupported traversal step 'fold'"
+        "Unsupported traversal step 'inject'"
     );
 
     let predicate = request(vec![
@@ -1632,4 +1632,49 @@ fn deeply_nested_label_predicates_compile_quickly() {
         step("hasLabel", vec![nested]),
     ]));
     assert!(query.is_ok(), "{query:?}");
+}
+
+#[test]
+fn compiles_fold_and_reductions() {
+    let values = |last: Instruction| {
+        let name = Value::String("age".into());
+        vec![step("V", vec![]), step("values", vec![name]), last]
+    };
+    let fold = compile(&request(vec![step("V", vec![]), step("fold", vec![])])).unwrap();
+    assert!(fold.fold && fold.has_end_marker);
+    assert_eq!(fold.kind, ResultKind::Vertex);
+    // The limit applies to the elements of the list.
+    assert!(fold.text.contains("LIMIT $p0") && fold.text.starts_with("CYPHER p0=10001 "));
+
+    for (name, reduce, column) in [
+        ("sum", Reduce::Sum, "sum(whole % 4294967296)"),
+        ("mean", Reduce::Mean, "sum(whole / 4294967296)"),
+        ("min", Reduce::Min, "min(result), toJSON(min(result))"),
+        ("max", Reduce::Max, "max(result), toJSON(max(result))"),
+    ] {
+        let query = compile(&request(values(step(name, vec![])))).unwrap();
+        assert_eq!(query.kind, ResultKind::Reduce(reduce));
+        assert!(
+            !query.has_end_marker && query.text.contains(column),
+            "{}",
+            query.text
+        );
+
+        let discarded = [values(step(name, vec![])), vec![step("discard", vec![])]].concat();
+        assert_eq!(
+            compile(&request(discarded)).unwrap().kind,
+            ResultKind::Empty
+        );
+        let with_scope = values(step(name, vec![Value::Long(1)]));
+        assert!(compile(&request(with_scope)).is_err());
+        assert!(compile(&request(vec![step("V", vec![]), step(name, vec![])])).is_err());
+        let followed = [values(step(name, vec![])), vec![step("count", vec![])]].concat();
+        assert!(compile(&request(followed)).is_err());
+    }
+    let discarded = vec![
+        step("V", vec![]),
+        step("fold", vec![]),
+        step("discard", vec![]),
+    ];
+    assert!(!compile(&request(discarded)).unwrap().fold);
 }

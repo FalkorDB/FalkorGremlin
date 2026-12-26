@@ -12,6 +12,7 @@ mod writes;
 use crate::options::{graph_name, request_options};
 use crate::protocol::{Instruction, Merge, Order, Request, Value};
 use crate::{Direction, Token};
+use results::reduce_clause;
 use std::fmt;
 use writes::{drops_all, reject_edge_cardinality, single_element_update};
 
@@ -46,8 +47,21 @@ pub enum ResultKind {
     Select,
     /// `path()` as `[[labels, object], ...]` with tagged objects.
     Path,
+    /// `sum()`, `min()`, `max()`, or `mean()`. One row with the value types, the number of values, and
+    /// then for `min()` and `max()` the value and its JSON. The others return JSON numbers: the sum,
+    /// and for the integers the sums of `n / 2^32`, of `n % 2^32`, and of the absolute values of
+    /// both. FalkorDB adds integers as doubles, so only the parts have exact sums.
+    Reduce(Reduce),
     /// The traversal yields no results, whatever rows the query returns.
     Empty,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reduce {
+    Sum,
+    Min,
+    Max,
+    Mean,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -71,6 +85,8 @@ pub struct CompiledQuery {
     pub drops_all: bool,
     /// The last row is all nulls. Without it, FalkorDB truncated the result.
     pub has_end_marker: bool,
+    /// `fold()`: all rows together are one list.
+    pub fold: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -155,6 +171,7 @@ struct Compiler {
     path_lost: bool,
     nested_steps: usize,
     count: bool,
+    fold: bool,
     drop: bool,
     /// Writes are exempt from the result limit, so their windows are too.
     is_write: bool,
@@ -193,6 +210,7 @@ impl Compiler {
             path_lost: false,
             nested_steps: 0,
             count: false,
+            fold: false,
             drop: false,
             is_write: false,
             updates: Vec::new(),
@@ -351,7 +369,7 @@ impl Compiler {
         while let Some(instruction) = remaining.next() {
             if self.terminal {
                 return Err(QueryError(format!(
-                    "Traversal step '{}' cannot follow count() or drop()",
+                    "Traversal step '{}' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()",
                     instruction.operator
                 )));
             }
@@ -364,10 +382,21 @@ impl Compiler {
             let window_step = matches!(operator, "limit" | "range" | "skip");
             if self.dedup
                 && !window_step
-                && !matches!(operator, "order" | "count" | "drop" | "property")
+                && !matches!(
+                    operator,
+                    "order"
+                        | "count"
+                        | "fold"
+                        | "sum"
+                        | "min"
+                        | "max"
+                        | "mean"
+                        | "drop"
+                        | "property"
+                )
             {
                 return Err(QueryError(
-                    "dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), drop(), or property()"
+                    "dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), fold(), sum(), min(), max(), mean(), drop(), or property()"
                         .into(),
                 ));
             }
@@ -444,6 +473,8 @@ impl Compiler {
             } else {
                 query.push_str(" RETURN count(result)");
             }
+        } else if let ResultKind::Reduce(reduce) = self.result_kind {
+            query.push_str(&reduce_clause(reduce));
         } else {
             let cap = self.max_results as i64 + 1;
             let window = self.window.unwrap_or(Window {
@@ -469,7 +500,7 @@ impl Compiler {
                 | ResultKind::ElementMap { .. }
                 | ResultKind::Select
                 | ResultKind::Path => &["result", "toJSON(result)"],
-                ResultKind::Scalar | ResultKind::Empty => &["result"],
+                ResultKind::Scalar | ResultKind::Empty | ResultKind::Reduce(_) => &["result"],
             };
             let aliased = |values: &[&str]| {
                 values
@@ -494,7 +525,7 @@ impl Compiler {
             self.result_kind
         };
         let mut compiled = self.finish(query, kind, false);
-        compiled.has_end_marker = !self.count;
+        compiled.has_end_marker = !self.count && !matches!(kind, ResultKind::Reduce(_));
         Ok(compiled)
     }
 
@@ -537,6 +568,11 @@ impl Compiler {
             "range" => self.range(instruction)?,
             "skip" => self.skip(instruction)?,
             "count" => self.count(instruction)?,
+            "fold" => self.fold(instruction)?,
+            "sum" => self.reduce(instruction, Reduce::Sum)?,
+            "min" => self.reduce(instruction, Reduce::Min)?,
+            "max" => self.reduce(instruction, Reduce::Max)?,
+            "mean" => self.reduce(instruction, Reduce::Mean)?,
             "drop" => self.drop(instruction)?,
             "property" => {
                 self.require_element("property()")?;
@@ -586,6 +622,7 @@ impl Compiler {
             is_write,
             drops_all: false,
             has_end_marker: false,
+            fold: self.fold,
         }
     }
 }
@@ -657,6 +694,7 @@ pub fn compile_with_result_limit(
     };
     if discard {
         compiled.kind = ResultKind::Empty;
+        compiled.fold = false;
     }
     compiled.drops_all = drops_all(steps);
     Ok(compiled)
