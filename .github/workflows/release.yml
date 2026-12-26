@@ -80,11 +80,16 @@ jobs:
           packaging/release-notes.sh "$GITHUB_REF_NAME" > notes.md
           (cd packages && sha256sum -- *.tar.gz > SHA256SUMS && cat SHA256SUMS)
           tags=(-t "$IMAGE:${GITHUB_REF_NAME#v}")
-          options=()
+          # A patch for an older version must not become the latest one.
+          released=$(gh release list --limit 200 --exclude-drafts --exclude-pre-releases --json tagName --jq '.[].tagName')
+          newest=$(printf '%s\n' "$released" "$GITHUB_REF_NAME" | sort -V | tail -1)
           if [[ $GITHUB_REF_NAME == *-* ]]; then
-            options+=(--prerelease)
-          else
+            options=(--prerelease)
+          elif [[ $newest == "$GITHUB_REF_NAME" ]]; then
+            options=(--latest)
             tags+=(-t "$IMAGE:latest")
+          else
+            options=(--latest=false)
           fi
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           # The images contain the module files that were tested. Nothing is compiled here.
