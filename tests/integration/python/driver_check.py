@@ -38,6 +38,13 @@ try:
         (P.eq("Employee"), ["Alice"]), (P.neq("Employee"), ["Bob", "Carol"]),
         (P.without(["Employee"]), ["Bob", "Carol"]), (P.neq("Person"), []),
         (P.not_(P.neq("Employee")), ["Alice"]), (TextP.not_starting_with("Emp"), ["Bob", "Carol"]),
+        # One label must satisfy a whole range, and its negation is still the opposite.
+        (P.gt("F").and_(P.lt("P")), []), (P.inside("F", "P"), []),
+        (P.not_(P.gt("F").and_(P.lt("P"))), ["Alice", "Bob", "Carol"]),
+        (P.not_(P.gt("F")).or_(P.not_(P.lt("P"))), ["Alice", "Bob", "Carol"]),
+        (P.gt("F").and_(P.neq("Employee")), ["Bob", "Carol"]),
+        (P.not_(P.gt("F").and_(P.neq("Employee"))), ["Alice"]),
+        (P.eq("Employee").or_(P.neq("Person")), ["Alice"]),
     ]:
         assert sorted(g.V().has_label(predicate).values("name").to_list()) == expected, predicate
         assert sorted(g.V().has(T.label, predicate).values("name").to_list()) == expected, predicate
