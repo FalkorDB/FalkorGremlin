@@ -68,6 +68,12 @@ with Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="sec
             raise AssertionError("mergeE() without T.label must be rejected")
         g.V().has_label("MergeTest").drop().iterate()
 
+        # Strings compare by code point. TinkerGraph's UTF-16 order would give the opposite result.
+        g.add_v("TextTest").property("name", "\U00010000").iterate()
+        assert g.V().has_label("TextTest").has("name", P.gt("\ue000")).count().next() == 1
+        assert g.V().has_label("TextTest").has("name", P.lt("\ue000")).count().next() == 0
+        g.V().has_label("TextTest").drop().iterate()
+
         g.add_v("IterateTest").iterate()
         assert g.V().has_label("IterateTest").count().next() == 1
         g.V().has_label("IterateTest").drop().iterate()
