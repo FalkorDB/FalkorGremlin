@@ -463,13 +463,15 @@ impl Compiler {
     /// Combines `[key, value]` rows. The type separates keys such as 1 and 1.0, which FalkorDB treats
     /// as equal.
     pub(super) fn group_clause(&mut self, grouping: Grouping) -> String {
-        let rows = match grouping {
+        let key_type = object_types("result[0]");
+        let value = match grouping {
             Grouping::Concatenate => {
                 " UNWIND CASE size(result[1][1]) WHEN 0 THEN [null] ELSE result[1][1] END AS value \
-                 WITH result[0] AS key, typeOf(result[0][1]) AS key_type, value"
+                 WITH result, value"
             }
-            _ => " WITH result[0] AS key, typeOf(result[0][1]) AS key_type, result[1] AS value",
+            _ => " WITH result, result[1] AS value",
         };
+        let rows = format!("{value} WITH result[0] AS key, {key_type} AS key_type, value");
         let object = match grouping {
             Grouping::Count => "[2, count(*)]".to_owned(),
             Grouping::Sum => "[2, toInteger(sum(value[1]))]".to_owned(),

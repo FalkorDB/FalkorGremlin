@@ -1786,7 +1786,9 @@ fn compiles_group_and_group_count() {
         let query = on_vertices(steps).unwrap();
         assert_eq!((query.kind, query.output), (ResultKind::Group, Output::Map));
         // The type keeps keys such as 1 and 1.0 apart.
-        assert!(query.text.contains("typeOf(result[0][1]) AS key_type"));
+        assert!(query
+            .text
+            .contains("ELSE typeOf(result[0][1]) END END AS key_type"));
         assert!(
             query.has_end_marker && query.text.contains(part),
             "{part}: {}",
