@@ -236,6 +236,8 @@ FalkorDB query. Read traversals always use `GRAPH.RO_QUERY`.
 | `otherV()` | Edges reached with `outE()`, `inE()`, or `bothE()`; not directly after `E()` |
 | `as(labels...)`, `select(labels...)` | Names vertex or edge traversers and returns to them. One label selects the element itself; several return a map |
 | `project(keys...)` | Element traversers; returns one map each. Each key takes a `by()`: nothing for the element, a property key, `T.id`, `T.label`, or a traversal. A traversal returns its first result, and may end in `count()` or `fold()`. Keys without a value are left out of the map. All lists from `fold()` together count toward `max-results` |
+| `group()` | Returns one map. The first `by()` makes the key: nothing for the element, a property key, `T.id`, `T.label`, or a traversal; elements without a key are left out. The second makes the values: the same choices, but a traversal must end in `count()` or `fold()`. After a step that returns values, only `by(count())` for the values is supported. No side-effect key; no step can follow. `max-results` limits the number of keys, and separately the number of values in all lists together |
+| `groupCount()` | Returns one map with the number of traversers for each key. Takes one `by()` for the key, as in `group()`; none after a step that returns values |
 | `path()` | Visited vertices and edges with their labels |
 | `where(traversal)`, `filter(traversal)`, `not(traversal)` | Keeps element traversers for which the nested traversal has, or has no, results |
 | `and(traversals...)`, `or(traversals...)` | Keeps element traversers for which every, or any, nested traversal has results. The infix form, such as `has('a').or().has('b')`, is rejected |

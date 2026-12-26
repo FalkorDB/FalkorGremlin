@@ -105,6 +105,14 @@ with Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="sec
         )
         assert g.V().has_label("Sum").values("value").sum_().next() == -50000
         g.V().has_label("Sum").drop().iterate()
+        # FalkorDB treats 1 and 1.0 as equal, but they are different keys in Gremlin. In Python they
+        # are one key again, so count the entries without a key that Python can compare.
+        redis.execute_command(
+            "GRAPH.QUERY", "social", "UNWIND [1, 1.0, 1, '1', true] AS x CREATE (:Sum {value: x, name: toString(x)})"
+        )
+        for counts in (g.V().has_label("Sum").group_count().by("value"), g.V().has_label("Sum").values("value").group_count()):
+            assert counts.next()["1"] == 1
+        g.V().has_label("Sum").drop().iterate()
         # Only Cypher creates a vertex without labels. It has none that could match or exclude it.
         redis.execute_command("GRAPH.QUERY", "social", "CREATE ({bare: 1})")
         for predicate, expected in [

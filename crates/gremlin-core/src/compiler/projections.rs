@@ -61,7 +61,7 @@ impl Compiler {
                 Ok(format!("[2, {expression}]"))
             }
             _ => Err(QueryError(
-                "by() after select() or path() supports a property key, T.id, or T.label".into(),
+                "This by() supports a property key, T.id, or T.label".into(),
             )),
         }
     }
@@ -192,7 +192,7 @@ impl Compiler {
 
     /// Runs a `by()` traversal for each traverser. Returns the tagged object of its first result, or
     /// null if there is none.
-    fn by_traversal(&mut self, steps: &[Instruction]) -> Result<String, QueryError> {
+    pub(super) fn by_traversal(&mut self, steps: &[Instruction]) -> Result<String, QueryError> {
         let (steps, reducer) = match steps.split_last() {
             Some((last, rest)) if matches!(last.operator.as_str(), "count" | "fold") => {
                 if !last.args.is_empty() {

@@ -115,6 +115,15 @@ fn parse_query_response(
     Ok(match compiled.output {
         Output::Rows => values,
         Output::List => vec![GraphValue::List(values)],
+        Output::Map => {
+            let entries = values.into_iter().map(|entry| match entry {
+                GraphValue::List(entry) => <[GraphValue; 2]>::try_from(entry)
+                    .map(|[key, value]| (key, value))
+                    .map_err(|_| "FalkorDB returned an invalid group".to_owned()),
+                _ => Err("FalkorDB returned an invalid group".to_owned()),
+            });
+            vec![GraphValue::Map(entries.collect::<Result<_, _>>()?)]
+        }
         Output::Nothing => Vec::new(),
     })
 }
@@ -415,6 +424,16 @@ fn parse_row(
             .map(|(label, object)| Ok((label, tagged_object(object, folded)?)))
             .collect::<Result<Vec<_>, String>>()
             .map(GraphValue::Map),
+        (ResultKind::Group, [value, json]) => {
+            let GraphValue::List(entry) = exact_value(value, json)? else {
+                return Err("FalkorDB returned an invalid group".into());
+            };
+            entry
+                .into_iter()
+                .map(|object| tagged_object(object, folded))
+                .collect::<Result<_, _>>()
+                .map(GraphValue::List)
+        }
         (ResultKind::Path, [value, json]) => pairs(exact_value(value, json)?)?
             .into_iter()
             .map(|(labels, object)| {

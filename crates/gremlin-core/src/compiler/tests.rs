@@ -1728,3 +1728,72 @@ fn compiles_project_with_nested_traversals() {
         assert!(compile(&request(steps.clone())).is_err(), "{steps:?}");
     }
 }
+
+#[test]
+fn compiles_group_and_group_count() {
+    let nested = |steps| Value::Bytecode {
+        steps,
+        sources: vec![],
+    };
+    let by = |value: Value| step("by", vec![value]);
+    let label = || by(Value::Token(Token::Label));
+    let on_vertices =
+        |steps: Vec<Instruction>| compile(&request([vec![step("V", vec![])], steps].concat()));
+    let count = || nested(vec![step("count", vec![])]);
+    let out = |last| nested(vec![step("out", vec![]), step(last, vec![])]);
+    for (steps, part) in [
+        (
+            vec![step("groupCount", vec![]), label()],
+            "[2, count(*)] AS object",
+        ),
+        (
+            vec![step("group", vec![]), label(), by(count())],
+            "[2, count(*)] AS object",
+        ),
+        (
+            vec![step("group", vec![]), label(), by(out("count"))],
+            "toInteger(sum(value[1]))",
+        ),
+        (
+            vec![step("group", vec![]), label(), by(out("fold"))],
+            "WHEN 0 THEN [null] ELSE result[1][1] END",
+        ),
+        (vec![step("group", vec![])], "collect(value)[0..$p0]"),
+        (
+            vec![step("group", vec![]), by(string("k"))],
+            "WHERE v0.`k` IS NOT NULL",
+        ),
+        (vec![step("group", vec![]), by(out("count"))], "IS NOT NULL"),
+        (
+            vec![step("id", vec![]), step("groupCount", vec![])],
+            "[[2, result], [2, result]]",
+        ),
+    ] {
+        let query = on_vertices(steps).unwrap();
+        assert_eq!((query.kind, query.output), (ResultKind::Group, Output::Map));
+        // The type keeps keys such as 1 and 1.0 apart.
+        assert!(query.text.contains("typeOf(result[0][1]) AS key_type"));
+        assert!(
+            query.has_end_marker && query.text.contains(part),
+            "{part}: {}",
+            query.text
+        );
+    }
+
+    for steps in [
+        vec![step("group", vec![string("x")])],
+        vec![step("group", vec![]), label(), label(), label()],
+        vec![step("groupCount", vec![]), label(), label()],
+        vec![
+            step("group", vec![]),
+            label(),
+            by(nested(vec![step("out", vec![])])),
+        ],
+        vec![step("id", vec![]), step("group", vec![]), label()],
+        vec![step("valueMap", vec![]), step("groupCount", vec![])],
+        vec![step("dedup", vec![]), step("group", vec![])],
+        vec![step("groupCount", vec![]), step("count", vec![])],
+    ] {
+        assert!(on_vertices(steps.clone()).is_err(), "{steps:?}");
+    }
+}

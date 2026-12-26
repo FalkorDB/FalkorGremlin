@@ -348,6 +348,140 @@ impl Compiler {
         self.terminal = true;
         Ok(())
     }
+
+    /// `group()` and `groupCount()`. Each traverser becomes a `[key, value]` pair of tagged objects,
+    /// which `group_clause` combines.
+    pub(super) fn group(
+        &mut self,
+        instruction: &Instruction,
+        modulators: &[&Instruction],
+    ) -> Result<(), QueryError> {
+        let step = instruction.operator.as_str();
+        self.value()?;
+        if !instruction.args.is_empty() {
+            return Err(QueryError(format!(
+                "{step}() with a side-effect key is unsupported"
+            )));
+        }
+        let counts = step == "groupCount";
+        if modulators.len() > if counts { 1 } else { 2 } {
+            return Err(QueryError(format!("{step}() has too many by() modulators")));
+        }
+        let mut modulators = modulators.iter().map(|by| by.args.as_slice());
+        let key = modulators.next().unwrap_or(&[]);
+        let value = modulators.next().unwrap_or(&[]);
+        let count = matches!(value, [Value::Bytecode { steps, sources }]
+            if sources.is_empty() && matches!(steps.as_slice(), [step] if step.operator == "count" && step.args.is_empty()));
+        self.terminal = true;
+        if self.kind == Element::Value {
+            if !matches!(self.result_kind, ResultKind::Scalar | ResultKind::Property)
+                || !key.is_empty()
+                || !(value.is_empty() || count)
+            {
+                return Err(QueryError(format!(
+                    "{step}() of values supports no by() except by(count()) for the values of a group"
+                )));
+            }
+            self.grouping = Some(if counts || count {
+                Grouping::Count
+            } else {
+                Grouping::Collect
+            });
+            self.tail
+                .push_str(" WITH [[2, result], [2, result]] AS result");
+            self.result_kind = ResultKind::Group;
+            return Ok(());
+        }
+
+        let binding = Binding {
+            variable: self.current.clone(),
+            kind: self.kind,
+            edge: self.edge.clone(),
+        };
+        let mut nested = false;
+        let key = match key {
+            [Value::Bytecode { steps, sources }] if sources.is_empty() => {
+                nested = true;
+                let key = self.by_traversal(steps)?;
+                self.predicates.push(format!("{key} IS NOT NULL"));
+                key
+            }
+            // Leaves out elements without the property.
+            key => self.modulated(&binding, key)?,
+        };
+        let (value, grouping) =
+            match value {
+                _ if counts || count => ("null".to_owned(), Grouping::Count),
+                [Value::Bytecode { steps, sources }] if sources.is_empty() => {
+                    match steps.split_last() {
+                        Some((last, [])) if last.operator == "fold" && last.args.is_empty() => {
+                            (self.modulated(&binding, &[])?, Grouping::Collect)
+                        }
+                        Some((last, _)) if matches!(last.operator.as_str(), "count" | "fold") => {
+                            nested = true;
+                            let grouping = if last.operator == "count" {
+                                Grouping::Sum
+                            } else {
+                                Grouping::Concatenate
+                            };
+                            (self.by_traversal(steps)?, grouping)
+                        }
+                        _ => return Err(QueryError(
+                            "A traversal for the values of group() must end in count() or fold()"
+                                .into(),
+                        )),
+                    }
+                }
+                [Value::String(key)] => {
+                    let expression = format!("{}.{}", binding.variable, cypher_identifier(key)?);
+                    let object =
+                        format!("CASE WHEN {expression} IS NOT NULL THEN [2, {expression}] END");
+                    (object, Grouping::Collect)
+                }
+                value => (self.modulated(&binding, value)?, Grouping::Collect),
+            };
+        if nested && !self.order_keys.is_empty() {
+            let sort = format!(" ORDER BY {}", self.order_keys.join(", "));
+            self.sequence(&sort);
+        }
+        self.composite(vec![key, value], ResultKind::Group);
+        self.grouping = Some(grouping);
+        Ok(())
+    }
+
+    /// Combines `[key, value]` rows. The type separates keys such as 1 and 1.0, which FalkorDB treats
+    /// as equal.
+    pub(super) fn group_clause(&mut self, grouping: Grouping) -> String {
+        let rows = match grouping {
+            Grouping::Concatenate => {
+                " UNWIND CASE size(result[1][1]) WHEN 0 THEN [null] ELSE result[1][1] END AS value \
+                 WITH result[0] AS key, typeOf(result[0][1]) AS key_type, value"
+            }
+            _ => " WITH result[0] AS key, typeOf(result[0][1]) AS key_type, result[1] AS value",
+        };
+        let object = match grouping {
+            Grouping::Count => "[2, count(*)]".to_owned(),
+            Grouping::Sum => "[2, toInteger(sum(value[1]))]".to_owned(),
+            // One more than allowed, so that the reader of the result notices.
+            Grouping::Collect | Grouping::Concatenate => {
+                let limit = self.parameter(Scalar::Long(self.max_results as i64 + 1));
+                format!("[3, collect(value)[0..{limit}]]")
+            }
+        };
+        format!("{rows} WITH key, key_type, {object} AS object WITH [key, object] AS result")
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Grouping {
+    /// The number of traversers.
+    Count,
+    /// The sum of the counts from a `by()` traversal.
+    Sum,
+    /// A list of the values that are not null.
+    Collect,
+    /// One list from the lists of a `by()` traversal.
+    Concatenate,
 }
 
 pub(super) fn reduce_clause(reduce: Reduce) -> String {
