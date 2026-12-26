@@ -122,7 +122,7 @@ fn structure(query: &str) -> String {
         structure.push(character);
         if !matches!(character, '"' | '\'' | '`') {
             assert!(
-                character.is_ascii_alphanumeric() || " $_.,:=<>+-*|()[]{}".contains(character),
+                character.is_ascii_alphanumeric() || " $_.,:=<>+-*/%|()[]{}".contains(character),
                 "unexpected {character:?} outside quotes in {query}"
             );
             continue;
@@ -138,5 +138,9 @@ fn structure(query: &str) -> String {
             }
         }
     }
+    assert!(
+        !structure.contains("//") && !structure.contains("/*"),
+        "a comment in {query}"
+    );
     structure
 }

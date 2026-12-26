@@ -9,7 +9,7 @@ from gremlin_python.driver.serializer import GraphBinarySerializersV1
 from gremlin_python.process.anonymous_traversal import traversal
 from gremlin_python.process.graph_traversal import __
 from gremlin_python.statics import bigint
-from gremlin_python.process.traversal import Cardinality, Direction, Merge, Order, P, Pop, T, TextP
+from gremlin_python.process.traversal import Cardinality, Column, Direction, Merge, Order, P, Pop, Scope, T, TextP
 
 g = traversal().with_remote(None)
 TRAVERSALS = [
@@ -46,6 +46,14 @@ TRAVERSALS = [
     g.V().union(__.out(), __.in_("A"), __.identity()).values("name"),
     g.V().choose(__.has_label("A"), __.out(), __.in_()).id_(),
     g.V().coalesce(__.values("a"), __.constant("b")),
+    g.V().values("age").sum_(),
+    g.V().values("age").mean(),
+    g.V().id_().max_(),
+    g.V().project("a", "b\"`").by("name").by(__.out().values("x`").fold()).dedup().fold(),
+    g.V().group().by("name").by(__.out("A").count()).unfold().select(Column.values).unfold().sum_(),
+    g.V().group_count().by(T.label).order(Scope.local).by(Column.values, Order.desc).by(Column.keys).limit(Scope.local, 3),
+    g.V().fold().count(Scope.local),
+    g.V().project("a").by(__.values("b").fold()).select(Column.values).unfold().range_(Scope.local, 1, 2),
     g.V().repeat(__.out()).times(2),
     g.add_v("Person").property("name", "Ada").property(Cardinality.single, "age", 1),
     g.V(1).add_e("KNOWS").to(__.V(2)).property("since", 2.5),
