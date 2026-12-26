@@ -187,7 +187,7 @@ FalkorDB query. Read traversals always use `GRAPH.RO_QUERY`.
 | `has(key)`, `hasNot(key)` | Element traversers that have, or do not have, the property |
 | `has(label, key, value)`, `has(label, key, predicate)` | Vertex traversers; `hasLabel(label)` and `has(key, ...)` in one step |
 | `is(value)`, `is(predicate)` | Filters the values from `id()`, `label()`, `values()`, or `select().by(key)` |
-| `hasId(ids...)`, `hasId(predicate)` | Vertex or edge traversers; integer IDs or `eq`/`neq`/`within`/`without` over integer IDs |
+| `hasId(ids...)`, `hasId(predicate)` | Vertex or edge traversers; integer IDs, or any predicate below except `TextP` over integer IDs |
 | `out(labels...)`, `in(labels...)`, `both(labels...)` | Vertex traversers; optional relationship labels |
 | `outE(labels...)`, `inE(labels...)`, `bothE(labels...)` | Vertex traversers; optional relationship labels; returns native edge references |
 | `inV()`, `outV()` | Edge traversers only |
@@ -218,7 +218,7 @@ Supported predicates:
 | --- | --- |
 | `P.eq(value)`, `P.neq(value)` | Equality or inequality with one scalar; elements without the property never match |
 | `P.within(values...)`, `P.without(values...)` | Membership in up to 128 scalars (as varargs or one collection); `within()` matches nothing, and `without()` matches every element that has the property |
-| `P.gt(value)`, `P.gte(value)`, `P.lt(value)`, `P.lte(value)` | Comparison with one number, string, or boolean; a value of another type never matches |
+| `P.gt(value)`, `P.gte(value)`, `P.lt(value)`, `P.lte(value)` | Comparison with one number, string, or boolean; a value of another type never matches. Strings compare by code point, as in `order()`, so results can differ from TinkerGraph for characters above U+FFFF |
 | `P.between(a, b)`, `P.inside(a, b)`, `P.outside(a, b)` | Ranges; only `between()` includes a bound, the first |
 | `p.and(q)`, `p.or(q)`, `P.not(p)` | Combinations; `P.not()` matches every element that has the property and does not match `p`, including values of another type |
 | `TextP.startingWith(s)`, `TextP.endingWith(s)`, `TextP.containing(s)` | Case-sensitive string matching with one string argument; also `notStartingWith(s)`, `notEndingWith(s)`, and `notContaining(s)` |
