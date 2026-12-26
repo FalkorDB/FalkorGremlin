@@ -827,6 +827,39 @@ fn detects_drops_of_every_element() {
     ]));
     assert!(from_all(vec![step("union", vec![out(), identity()])]));
     assert!(!from_all(vec![step("union", vec![out(), has()])]));
+    // Each modulator belongs to one repeat().
+    assert!(!from_all(vec![same(), emit(), times(), repeat(), times()]));
+    let limited = |condition| {
+        let limit = vec![step("loops", vec![]), step("is", vec![Value::Int(1)])];
+        step(
+            "until",
+            vec![nested(vec![step("or", vec![condition, nested(limit)])])],
+        )
+    };
+    let label = || nested(vec![step("label", vec![])]);
+    let properties = || nested(vec![step("properties", vec![])]);
+    let constant = || nested(vec![step("constant", vec![Value::Int(1)])]);
+    for condition in [identity(), label(), constant()] {
+        let emit = step("emit", vec![condition.clone()]);
+        assert!(from_all(vec![emit.clone(), repeat(), times()]));
+        assert!(!from_all(vec![repeat(), emit, times()]));
+        assert!(from_all(vec![limited(condition.clone()), repeat()]));
+        assert!(!from_all(vec![repeat(), limited(condition.clone())]));
+        assert!(from_all(vec![step("or", vec![has(), condition.clone()])]));
+        assert!(!from_all(vec![step("and", vec![has(), condition])]));
+    }
+    assert!(!from_all(vec![
+        step("emit", vec![has()]),
+        repeat(),
+        times()
+    ]));
+    assert!(!from_all(vec![limited(has()), repeat()]));
+    // An element can have no properties.
+    assert!(compile(&request(vec![
+        step("V", vec![]),
+        step("where", vec![properties()])
+    ]))
+    .is_err());
     for operator in ["coalesce", "optional", "where", "filter"] {
         assert!(from_all(vec![step(operator, vec![identity()])]));
         assert!(!from_all(vec![step(operator, vec![has()])]));
@@ -2361,7 +2394,8 @@ fn compiles_emit_and_until() {
     }
     // Checking a condition does not count its steps twice.
     let long = step("emit", vec![nested(vec![has(); 31])]);
-    assert!(on_vertices(vec![times(1), repeat(vec![out()]), long]).is_ok());
+    assert!(on_vertices(vec![times(1), repeat(vec![out()]), long.clone()]).is_ok());
+    assert!(on_vertices(vec![long, repeat(vec![out()]), times(1)]).is_ok());
     let unsupported = or(vec![vec![step("order", vec![])], limit(1)]);
     let steps = vec![emit(), repeat(vec![out()]), until(vec![unsupported])];
     assert!(on_vertices(steps).is_err());
