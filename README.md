@@ -184,6 +184,9 @@ FalkorDB query. Read traversals always use `GRAPH.RO_QUERY`.
 | `hasLabel(labels...)` | Vertex traversers; matches any supplied string label |
 | `has(key, value)` | Element traversers; scalar equality (`boolean`, finite number, or string) |
 | `has(key, predicate)` | Element traversers; one of the predicates below |
+| `has(key)`, `hasNot(key)` | Element traversers that have, or do not have, the property |
+| `has(label, key, value)`, `has(label, key, predicate)` | Vertex traversers; `hasLabel(label)` and `has(key, ...)` in one step |
+| `is(value)`, `is(predicate)` | Filters the values from `id()`, `label()`, `values()`, or `select().by(key)` |
 | `hasId(ids...)`, `hasId(predicate)` | Vertex or edge traversers; integer IDs or `eq`/`neq`/`within`/`without` over integer IDs |
 | `out(labels...)`, `in(labels...)`, `both(labels...)` | Vertex traversers; optional relationship labels |
 | `outE(labels...)`, `inE(labels...)`, `bothE(labels...)` | Vertex traversers; optional relationship labels; returns native edge references |
@@ -191,7 +194,8 @@ FalkorDB query. Read traversals always use `GRAPH.RO_QUERY`.
 | `otherV()` | Edges reached with `outE()`, `inE()`, or `bothE()`; not directly after `E()` |
 | `as(labels...)`, `select(labels...)` | Names vertex or edge traversers and returns to them. One label selects the element itself; several return a map |
 | `path()` | Visited vertices and edges with their labels |
-| `where(traversal)`, `not(traversal)` | Keeps traversers for which the nested traversal has, or has no, results |
+| `where(traversal)`, `filter(traversal)`, `not(traversal)` | Keeps element traversers for which the nested traversal has, or has no, results |
+| `and(traversals...)`, `or(traversals...)` | Keeps element traversers for which every, or any, nested traversal has results. The infix form, such as `has('a').or().has('b')`, is rejected |
 | `where(P)`, `where(label, P)` | `P.eq(label)` or `P.neq(label)`, comparing elements by identity |
 | `union(traversals...)` | Results of every branch for each traverser |
 | `choose(condition, then)`, `choose(condition, then, else)` | The condition is a traversal; without `else`, other traversers pass through |
@@ -249,9 +253,10 @@ paths. Steps that would need state across rows in the module are rejected.
 - `select()` and `path()` accept `by()` with a property key, `T.id`, or
   `T.label`, applied in rotation. As in Gremlin, a traverser is dropped when a
   `by()` key is missing. Reusing a label selects the latest element.
-- Nested traversals may contain `identity()`, `has()`, `hasLabel()`, `hasId()`,
+- Nested traversals may contain `identity()`, `has()`, `hasNot()`, `hasLabel()`, `hasId()`,
   `out()`/`in()`/`both()` and their edge forms, `inV()`/`outV()`/`otherV()`,
-  `id()`, `label()`, `values()`, `where()`, `not()`, `union()`, and `choose()`,
+  `id()`, `label()`, `values()`, `is()`, `where()`, `filter()`, `and()`, `or()`,
+  `not()`, `union()`, and `choose()`,
   up to 64 nested steps per request, where each nested traversal also counts as
   one step.
 - The branches of one `union()` or `choose()` must all return vertices, all
@@ -284,8 +289,7 @@ traversal, so `limit(2).has(...)` and `has(...).limit(2)` differ. Filters,
   `order()` after `valueMap()` or `elementMap()` are rejected with an error.
   Without `order()`, the elements that a range selects are unspecified.
 
-Other predicates (`P.typeOf()` and `TextP.regex()`), `has(label, key, value)`, `has(key)`,
-`hasNot()`, `is()`, `values()` without keys, `valueMap(true)` and `with()`
+Other predicates (`P.typeOf()` and `TextP.regex()`), `values()` without keys, `valueMap(true)` and `with()`
 modulators, `hasLabel()` with predicates, and `T` tokens as `has()` keys are
 unsupported. Traversal strategies/source instructions, scripts, lambdas,
 sessions, transactions, other processors, aliases besides `g`, and unlisted
