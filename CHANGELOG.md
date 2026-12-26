@@ -1,9 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-26)
 
-- Clients choose the graph with the name of the traversal source. The `graph` option is now
-  optional and limits the server to one graph.
+Adds aggregation, grouping, loops, pattern matching, a choice of graphs, and Valkey Cluster.
+
+Before you upgrade:
+
+- `allow-drop-all` is now needed for more traversals that can delete every element, such as
+  `g.V().union(identity(), out()).drop()`, even if they would delete only some elements of
+  your graph. The README has the rule.
+- The container image no longer serves the graph `g` by default. Set `GREMLIN_GRAPH` to limit
+  it to one graph. Modules loaded with the `graph` option work as before.
+
+Queries:
+
 - Adds the `P.gt`, `gte`, `lt`, `lte`, `between`, `inside`, and `outside` predicates,
   the combinations `and`, `or`, and `P.not`, and `TextP.notStartingWith`,
   `notEndingWith`, and `notContaining`.
@@ -11,11 +21,35 @@
   `filter()`.
 - Adds `values()` without keys, `hasLabel()` with predicates and on edges, `T.id` and
   `T.label` as `has()` keys, and `bothV()`.
+- Adds `fold()`, `sum()`, `min()`, `max()`, `mean()`, `group()`, `groupCount()`, and
+  `project()`, with traversals in `by()` for `group()`, `groupCount()`, and `project()`.
+- Adds `unfold()`, `select(Column.keys)`, `select(Column.values)`, and `Scope.local` for
+  `count()`, `order()`, `limit()`, `range()`, `skip()`, and `tail()`.
+- Adds `coalesce()`, `optional()`, `constant()`, `local()`, and, after `order()`, `tail()`.
+- Adds `repeat()` with `times()`, `emit()`, and `until()`, up to 10 loops, and `simplePath()`
+  and `cyclicPath()`.
+- Adds `match()`.
+- Adds `properties()`, `key()`, and `value()`, and `properties().drop()` to delete properties.
+- Makes `order()` with a limit of up to 1,000 rows faster on large graphs.
+
+Server:
+
+- Clients choose the graph with the name of the traversal source. The `graph` option is now
+  optional and limits the server to one graph.
+- Supports Valkey Cluster. Clients can connect to any node and use every graph in the
+  cluster. Connections to other nodes need TLS (`valkey-tls-ca-file`), unless
+  `cluster-plaintext` is on.
 - Accepts the request options `evaluationTimeout`, `batchSize`, `userAgent`, and
   `materializeProperties` with `tokens`.
 - Clients that have not logged in no longer use up `max-connections`, and failed logins
   are slowed down for each client address.
-- Makes `order()` with a limit of up to 1,000 rows faster on large graphs.
+
+Known limits:
+
+- No transactions, scripts, or sessions.
+- 355 of 2,095 upstream TinkerPop scenarios pass, and 1,688 use unsupported features and are
+  rejected with an error. 38 give different results: 36 because FalkorDB stores every integer
+  as 64 bits, and two because they reach the query timeout. See `docs/compatibility-matrix.md`.
 
 ## 0.1.0 (2026-12-26)
 
