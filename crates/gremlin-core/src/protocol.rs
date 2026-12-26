@@ -151,21 +151,20 @@ pub fn encode_success(id: [u8; 16], values: &[GraphValue]) -> Result<Vec<u8>, St
     encode_results(id, 200, values)
 }
 
-/// Encodes results as messages of up to `batch_size` values. All but the last have status `206`.
+/// Encodes results as messages of up to `batch_size` values, each when it is needed. All but the last
+/// have status `206`.
 pub fn encode_batches(
     id: [u8; 16],
     values: &[GraphValue],
     batch_size: usize,
-) -> Result<Vec<Vec<u8>>, String> {
-    if values.is_empty() {
-        return Ok(vec![encode_success(id, values)?]);
-    }
-    let batches = values.chunks(batch_size.max(1));
-    let last = batches.len() - 1;
-    batches
-        .enumerate()
-        .map(|(index, batch)| encode_results(id, if index == last { 200 } else { 206 }, batch))
-        .collect()
+) -> impl Iterator<Item = Result<Vec<u8>, String>> + '_ {
+    let size = batch_size.max(1);
+    let count = values.len().div_ceil(size).max(1);
+    (0..count).map(move |index| {
+        let start = index * size;
+        let batch = &values[start..values.len().min(start.saturating_add(size))];
+        encode_results(id, if index + 1 == count { 200 } else { 206 }, batch)
+    })
 }
 
 fn encode_results(id: [u8; 16], status: i32, values: &[GraphValue]) -> Result<Vec<u8>, String> {
@@ -627,8 +626,7 @@ mod tests {
         ];
         let statuses = |count: usize, size| {
             encode_batches([0; 16], &values[..count], size)
-                .unwrap()
-                .iter()
+                .map(Result::unwrap)
                 .map(|batch| i32::from_be_bytes(batch[18..22].try_into().unwrap()))
                 .collect::<Vec<_>>()
         };
@@ -638,8 +636,8 @@ mod tests {
         assert_eq!(statuses(3, 1), [206, 206, 200]);
         assert_eq!(statuses(3, usize::MAX), [200]);
         assert_eq!(
-            encode_batches([0; 16], &values, 3).unwrap(),
-            [encode_success([0; 16], &values).unwrap()]
+            encode_batches([0; 16], &values, 3).collect::<Vec<_>>(),
+            [encode_success([0; 16], &values)]
         );
     }
 
