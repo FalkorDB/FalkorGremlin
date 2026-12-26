@@ -411,7 +411,7 @@ impl Compiler {
                 && self.output != Output::Rows
                 && matches!(
                     operator,
-                    "unfold" | "select" | "count" | "order" | "limit" | "range" | "skip"
+                    "unfold" | "select" | "count" | "order" | "limit" | "range" | "skip" | "tail"
                 );
             if self.terminal && !collected {
                 return Err(QueryError(format!(
@@ -431,6 +431,7 @@ impl Compiler {
                 && !matches!(
                     operator,
                     "order"
+                        | "tail"
                         | "count"
                         | "fold"
                         | "sum"
@@ -442,7 +443,7 @@ impl Compiler {
                 )
             {
                 return Err(QueryError(
-                    "dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), fold(), sum(), min(), max(), mean(), drop(), or property()"
+                    "dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), tail(), count(), fold(), sum(), min(), max(), mean(), drop(), or property()"
                         .into(),
                 ));
             }
@@ -606,8 +607,10 @@ impl Compiler {
         instruction: &Instruction,
         modulators: &[&Instruction],
     ) -> Result<(), QueryError> {
-        if let ("count" | "order" | "limit" | "range" | "skip", [Value::Scope(scope), args @ ..]) =
-            (instruction.operator.as_str(), instruction.args.as_slice())
+        if let (
+            "count" | "order" | "limit" | "range" | "skip" | "tail",
+            [Value::Scope(scope), args @ ..],
+        ) = (instruction.operator.as_str(), instruction.args.as_slice())
         {
             let instruction = Instruction {
                 operator: instruction.operator.clone(),
@@ -665,6 +668,10 @@ impl Compiler {
             "limit" | "range" | "skip" => {
                 let (skip, limit) = self.window_bounds(instruction)?;
                 self.window(skip, limit)?;
+            }
+            "tail" => {
+                let limit = self.tail_limit(instruction)?;
+                self.keep_last(limit)?;
             }
             "count" => self.count(instruction)?,
             "fold" => self.fold(instruction)?,

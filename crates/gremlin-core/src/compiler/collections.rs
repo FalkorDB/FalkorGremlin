@@ -69,7 +69,7 @@ impl Compiler {
                 };
                 self.select_column(*column)
             }
-            ("count" | "order" | "limit" | "range" | "skip", [Value::Scope(Scope::Local), args @ ..]) => {
+            ("count" | "order" | "limit" | "range" | "skip" | "tail", [Value::Scope(Scope::Local), args @ ..]) => {
                 let instruction = Instruction {
                     operator: step.into(),
                     args: args.to_vec(),
@@ -110,6 +110,18 @@ impl Compiler {
             self.rows(&format!("size({elements})"), ResultKind::Property);
             return Ok(());
         }
+        if step == "tail" {
+            let limit = self.tail_limit(instruction)?;
+            // A negative zero would keep everything.
+            let part = if limit == 0 {
+                format!("{elements}[0..0]")
+            } else {
+                let limit = self.parameter(Scalar::Long(-limit));
+                format!("{elements}[{limit}..]")
+            };
+            self.local_part(&part, is_map);
+            return Ok(());
+        }
         let (skip, limit) = self.window_bounds(instruction)?;
         let end = match limit {
             Some(limit) => self.parameter(Scalar::Long(skip.saturating_add(limit))),
@@ -117,12 +129,16 @@ impl Compiler {
         };
         let skip = self.parameter(Scalar::Long(skip));
         let part = format!("{elements}[{skip}..{end}]");
+        self.local_part(&part, is_map);
+        Ok(())
+    }
+
+    fn local_part(&mut self, part: &str, is_map: bool) {
         if is_map {
-            self.rows(&part, ResultKind::Select);
+            self.rows(part, ResultKind::Select);
         } else {
             self.rows(&format!("[result[0], {part}]"), ResultKind::Object);
         }
-        Ok(())
     }
 
     pub(super) fn select_column(&mut self, column: Column) -> Result<(), QueryError> {

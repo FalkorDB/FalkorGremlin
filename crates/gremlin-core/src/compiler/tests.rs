@@ -2074,3 +2074,51 @@ fn compiles_properties() {
         assert!(on("V", steps.clone()).is_err(), "{steps:?}");
     }
 }
+
+#[test]
+fn compiles_tail_after_order() {
+    let tail = |args: Vec<Value>| step("tail", args);
+    let order = || step("order", vec![]);
+    let names = || step("values", vec![string("name")]);
+    let on_vertices =
+        |steps: Vec<Instruction>| compile(&request([vec![step("V", vec![])], steps].concat()));
+    let query = on_vertices(vec![
+        step("as", vec![string("a")]),
+        step("out", vec![]),
+        order(),
+        tail(vec![]),
+    ]);
+    let text = query.unwrap().text;
+    assert!(text.starts_with("CYPHER p0=-1 "), "{text}");
+    assert!(
+        text.contains("collect([v0, e1, v1]) AS rows UNWIND rows[$p0..] AS row WITH row[0] AS v0, row[1] AS e1, row[2] AS v1 WITH v0, e1, v1 ")
+            || text.contains("AS rows UNWIND rows[$p0..] AS row WITH row[0] AS v0"),
+        "{text}"
+    );
+    let text = on_vertices(vec![names(), order(), tail(vec![Value::Int(2)])])
+        .unwrap()
+        .text;
+    assert!(
+        text.contains("collect([result]) AS rows UNWIND rows[$p0..]"),
+        "{text}"
+    );
+    let none = on_vertices(vec![order(), tail(vec![Value::Int(0)])])
+        .unwrap()
+        .text;
+    assert!(
+        none.contains("LIMIT $p") && !none.contains("collect("),
+        "{none}"
+    );
+
+    for steps in [
+        vec![tail(vec![])],
+        vec![names(), tail(vec![Value::Int(1)])],
+        vec![order(), tail(vec![Value::Int(-1)])],
+        vec![order(), tail(vec![Value::Int(10_001)])],
+        vec![order(), tail(vec![string("x")])],
+        vec![step("fold", vec![]), tail(vec![Value::Scope(Scope::Local)])],
+        vec![tail(vec![Value::Scope(Scope::Local)])],
+    ] {
+        assert!(on_vertices(steps.clone()).is_err(), "{steps:?}");
+    }
+}

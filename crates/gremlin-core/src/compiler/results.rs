@@ -311,6 +311,60 @@ impl Compiler {
         Ok((skip, limit))
     }
 
+    pub(super) fn tail_limit(&self, instruction: &Instruction) -> Result<i64, QueryError> {
+        let limit = match instruction.args.as_slice() {
+            [] => Some(1),
+            [limit] => window_bound(limit),
+            _ => None,
+        }
+        .ok_or_else(|| QueryError("tail() accepts one non-negative integer".into()))?;
+        if !self.is_write && limit > self.max_results as i64 {
+            return Err(QueryError(format!(
+                "tail({limit}) exceeds the configured maximum of {} results",
+                self.max_results
+            )));
+        }
+        Ok(limit)
+    }
+
+    /// `tail()`. Relies on rows that stream in order, like the steps after `sequence()`.
+    pub(super) fn keep_last(&mut self, limit: i64) -> Result<(), QueryError> {
+        self.value()?;
+        if !self.sequenced {
+            return Err(QueryError(
+                "tail() requires an earlier order(), because the last results are otherwise unspecified".into(),
+            ));
+        }
+        if limit == 0 {
+            return self.window(0, Some(0));
+        }
+        let limit = self.parameter(Scalar::Long(-limit));
+        let in_tail = self.in_tail();
+        let columns = if in_tail {
+            self.result_columns().to_owned()
+        } else {
+            self.flush_predicates();
+            self.project_edges = false;
+            self.bound.join(", ")
+        };
+        let assignments = columns
+            .split(", ")
+            .enumerate()
+            .map(|(index, column)| format!("row[{index}] AS {column}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        // The second WITH keeps later filters from binding to this clause.
+        let clause = format!(
+            "WITH collect([{columns}]) AS rows UNWIND rows[{limit}..] AS row WITH {assignments} WITH {columns}"
+        );
+        if in_tail {
+            self.tail.push_str(&format!(" {clause}"));
+        } else {
+            self.clauses.push_str(&format!("{clause} "));
+        }
+        Ok(())
+    }
+
     /// Narrows the pending window; consecutive range steps apply to each other's output.
     pub(super) fn window(&mut self, skip: i64, limit: Option<i64>) -> Result<(), QueryError> {
         self.value()?;

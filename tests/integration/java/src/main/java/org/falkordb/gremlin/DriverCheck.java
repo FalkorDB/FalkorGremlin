@@ -59,6 +59,7 @@ public final class DriverCheck {
             checkCollections();
             checkCoalesce();
             checkProperties();
+            checkTail();
             checkRequestOptions();
             checkProjections();
             checkOrderAndRange();
@@ -409,6 +410,36 @@ public final class DriverCheck {
         rejected("properties of properties", g -> g.V().properties().properties());
         rejected("properties order", g -> g.V().properties().order());
         rejected("key of a value", g -> g.V().values("name").key());
+    }
+
+    private static void checkTail() {
+        final Scope local = Scope.local;
+        for (int n = 0; n < 6; n++) {
+            final int count = n;
+            sameSequence("tail " + n, g -> g.V().order().by("name").tail(count));
+            sameSequence("tail desc " + n, g -> g.V().order().by("name", Order.desc).tail(count).values("name"));
+            sameSequence("tail values " + n, g -> g.V().out().values("name").order().tail(count));
+            sameSequence("tail after values " + n, g -> g.V().order().by("name").values("name").tail(count));
+            same("tail count " + n, g -> g.V().order().tail(count).count());
+            same("project tail local " + n, g -> g.V().project("a", "b", "c").by("name").by("age").by(__.out().count()).tail(local, count));
+            same("fold tail local " + n, g -> g.V().order().by("name").values("name").fold().tail(local, count));
+        }
+        sameSequence("tail one", g -> g.V().order().by("name").tail());
+        sameSequence("tail edges", g -> g.V().hasLabel("Person").outE().order().by(T.id).tail(2));
+        sameSequence("tail edges inV", g -> g.E().order().by(T.id).tail(2).inV());
+        sameSequence("tail nothing", g -> g.V().hasLabel("Nobody").order().tail(2));
+        sameSequence("tail after limit", g -> g.V().order().by("name").limit(2).tail(1));
+        sameSequence("tail then limit", g -> g.V().order().by("name").tail(2).limit(1));
+        sameSequence("tail twice", g -> g.V().order().by("name").tail(3).tail(2).values("name"));
+        sameSequence("tail then filter", g -> g.V().order().by("name").tail(2).has("name", "Bob"));
+        sameSequence("tail then order", g -> g.V().order().by("name").tail(2).order().by("name", Order.desc));
+        sameSequence("tail dedup", g -> g.V().out().values("name").order().dedup().tail(1));
+        sameSequence("tail select", g -> g.V().as("a").out().as("b").order().by("name").by(T.id).tail(1).select("b").by("name"));
+        same("tail fold", g -> g.V().order().by("name").tail(2).values("name").fold());
+        same("groupCount tail local", g -> g.V().out().groupCount().by("name")
+                .order(local).by(Column.values).by(Column.keys).tail(local, 1));
+        same("select values tail local", g -> g.V().project("a", "b").by("name").by(T.id).select(Column.values).tail(local));
+        rejected("tail without order", g -> g.V().tail(1));
     }
 
     private static void checkReductions() {
