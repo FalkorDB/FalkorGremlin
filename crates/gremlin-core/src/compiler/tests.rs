@@ -1989,9 +1989,9 @@ fn compiles_coalesce_optional_and_constant() {
     .unwrap();
     assert_eq!(query.kind, ResultKind::Property);
     for guard in [
-        "WHERE w2 > 0",
-        "WHERE w2 = 0 AND w4 > 0",
-        "WHERE w2 = 0 AND w4 = 0",
+        "WHERE size(w2) = 0",
+        "WHERE size(w2) = 0 AND size(w3) = 0",
+        "UNWIND w2 + w3 + w4 AS row",
     ] {
         assert!(query.text.contains(guard), "{guard}: {}", query.text);
     }
@@ -1999,6 +1999,14 @@ fn compiles_coalesce_optional_and_constant() {
     let coalesce = on_vertices(vec![step("coalesce", vec![out(), nested(vec![])])]).unwrap();
     assert_eq!(optional, coalesce);
     assert_eq!(optional.kind, ResultKind::Vertex);
+
+    // Nesting does not multiply the query.
+    let mut chain = out();
+    for _ in 0..14 {
+        chain = nested(vec![step("out", vec![]), step("optional", vec![chain])]);
+    }
+    let query = on_vertices(vec![step("optional", vec![chain])]).unwrap();
+    assert_eq!(query.text.matches("collect(").count(), 30);
 
     let query = on_vertices(vec![step("values", vec![string("name")]), constant()]).unwrap();
     assert!(query

@@ -355,6 +355,11 @@ public final class DriverCheck {
         same("coalesce groupCount", g -> g.V().coalesce(__.out("LIKES"), __.out()).groupCount().by("name"));
         same("optional", g -> g.V().optional(__.out("LIKES")));
         same("optional nested", g -> g.V().optional(__.out("LIKES").optional(__.out("KNOWS"))).values("name"));
+        same("optional deep", g -> g.V().optional(__.out().optional(__.out().optional(__.out().optional(__.out().optional(__.out()))))));
+        same("optional edges", g -> g.V().outE().optional(__.inV().outE("LIKES")));
+        same("coalesce otherV lost", g -> g.V().coalesce(__.outE("LIKES"), __.inE()).inV());
+        same("coalesce lists", g -> g.V().coalesce(__.values("nothing"), __.values()));
+        same("coalesce parallel edges", g -> g.V().coalesce(__.out("KNOWS"), __.identity()).count());
         same("optional missing", g -> g.V().optional(__.out("NONE")).out());
         same("optional nothing", g -> g.V().hasLabel("Nobody").optional(__.out()));
         for (Object value : new Object[] {1, 2L, 1.5, "x", true}) {
