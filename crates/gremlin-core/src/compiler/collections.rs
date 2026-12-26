@@ -41,6 +41,9 @@ impl Shape {
 /// `project()` and `select()` with several labels keep entries without an object as null.
 const ENTRIES: &str = "[entry IN result WHERE entry[1] IS NOT NULL]";
 
+/// Whether a tagged object is a list or set, or a property with a list.
+const IS_LIST: &str = "result[0] IN [3, 4] OR typeOf(result[1]) = 'List'";
+
 impl Compiler {
     /// A step on the only list or map after `fold()` or `group()`. A local step on it is the same as
     /// the global step on its elements.
@@ -96,30 +99,33 @@ impl Compiler {
         let step = instruction.operator.as_str();
         self.flush_window();
         let is_map = self.result_kind == ResultKind::Select;
-        if step == "order" || !(is_map || self.is_list()) {
+        if step == "order" || !(is_map || self.result_kind == ResultKind::Object) {
             return Err(QueryError(format!(
                 "{step}() with Scope.local requires a list or map, such as one from fold() or group(){}",
                 if step == "order" { ", as the only result" } else { "" }
             )));
         }
-        let elements = if is_map { ENTRIES } else { "result[1]" };
         if step == "count" {
             if !instruction.args.is_empty() {
                 return Err(QueryError("count() does not accept arguments".into()));
             }
-            self.rows(&format!("size({elements})"), ResultKind::Property);
+            let size = if is_map {
+                format!("size({ENTRIES})")
+            } else {
+                format!("CASE WHEN {IS_LIST} THEN size(result[1]) ELSE 1 END")
+            };
+            self.rows(&size, ResultKind::Property);
             return Ok(());
         }
         if step == "tail" {
             let limit = self.tail_limit(instruction)?;
             // A negative zero would keep everything.
-            let part = if limit == 0 {
-                format!("{elements}[0..0]")
+            let range = if limit == 0 {
+                "[0..0]".to_owned()
             } else {
-                let limit = self.parameter(Scalar::Long(-limit));
-                format!("{elements}[{limit}..]")
+                format!("[{}..]", self.parameter(Scalar::Long(-limit)))
             };
-            self.local_part(&part, is_map);
+            self.slice(&range, is_map);
             return Ok(());
         }
         let (skip, limit) = self.window_bounds(instruction)?;
@@ -128,16 +134,19 @@ impl Compiler {
             None => String::new(),
         };
         let skip = self.parameter(Scalar::Long(skip));
-        let part = format!("{elements}[{skip}..{end}]");
-        self.local_part(&part, is_map);
+        self.slice(&format!("[{skip}..{end}]"), is_map);
         Ok(())
     }
 
-    fn local_part(&mut self, part: &str, is_map: bool) {
+    /// Keeps a part of the list or map in every result. Anything else stays the same.
+    fn slice(&mut self, range: &str, is_map: bool) {
         if is_map {
-            self.rows(part, ResultKind::Select);
+            self.rows(&format!("{ENTRIES}{range}"), ResultKind::Select);
         } else {
-            self.rows(&format!("[result[0], {part}]"), ResultKind::Object);
+            self.rows(
+                &format!("CASE WHEN {IS_LIST} THEN [result[0], result[1]{range}] ELSE result END"),
+                ResultKind::Object,
+            );
         }
     }
 
@@ -241,10 +250,6 @@ impl Compiler {
         };
         let limit = self.parameter(Scalar::Long(limit));
         format!(" WITH {before}[{list}[0], {list}[1][0..{limit}]]{after} AS result")
-    }
-
-    fn is_list(&self) -> bool {
-        self.result_kind == ResultKind::Object && self.object.is_list()
     }
 
     /// Rows that are the tagged objects in `expression`.
