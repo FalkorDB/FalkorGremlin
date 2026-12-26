@@ -690,7 +690,7 @@ async fn execute_request(
     if compiled.drops_all && !config.allow_drop_all {
         return reject(
             498,
-            "Dropping every vertex or edge requires the allow-drop-all module option",
+            "Dropping every vertex, edge, or property requires the allow-drop-all module option",
         );
     }
     // A client may lower the configured timeout, but not raise it.

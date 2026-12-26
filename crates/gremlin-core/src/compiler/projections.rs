@@ -399,6 +399,56 @@ impl Compiler {
         Ok(())
     }
 
+    pub(super) fn properties(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+        let variable = self.require_element("properties()")?;
+        let keys = self.property_keys(instruction)?;
+        let source = if keys.is_empty() {
+            format!("key IN keys({variable})")
+        } else {
+            format!(
+                "key IN [{}] WHERE {variable}[key] IS NOT NULL",
+                keys.join(", ")
+            )
+        };
+        self.projection = Some(Projection::Unwind(format!(
+            "[{source} | [id({variable}), key, {variable}[key]]]"
+        )));
+        self.property_keys = instruction
+            .args
+            .iter()
+            .filter_map(|key| match key {
+                Value::String(key) => Some(cypher_identifier(key)),
+                _ => None,
+            })
+            .collect::<Result<_, _>>()?;
+        self.result_kind = ResultKind::Properties {
+            edge: self.kind == Element::Edge,
+        };
+        self.kind = Element::Value;
+        Ok(())
+    }
+
+    /// `key()` or `value()` of a property.
+    pub(super) fn property_part(
+        &mut self,
+        instruction: &Instruction,
+        index: usize,
+    ) -> Result<(), QueryError> {
+        let step = &instruction.operator;
+        if !instruction.args.is_empty() {
+            return Err(QueryError(format!("{step}() does not accept arguments")));
+        }
+        if !matches!(self.result_kind, ResultKind::Properties { .. }) {
+            return Err(QueryError(format!(
+                "{step}() requires properties, such as those from properties()"
+            )));
+        }
+        self.tail
+            .push_str(&format!(" WITH result[{index}] AS result"));
+        self.result_kind = ResultKind::Property;
+        Ok(())
+    }
+
     pub(super) fn property_map(
         &mut self,
         instruction: &Instruction,

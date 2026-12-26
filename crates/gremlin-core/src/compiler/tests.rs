@@ -770,6 +770,7 @@ fn detects_drops_of_every_element() {
             vec![step("skip", vec![Value::Int(0)])],
             vec![step("range", vec![Value::Long(0), Value::Int(-1)])],
             vec![step("unfold", vec![])],
+            vec![step("properties", vec![])],
             vec![
                 step("fold", vec![]),
                 step("skip", vec![Value::Scope(Scope::Local), Value::Int(0)]),
@@ -780,6 +781,7 @@ fn detects_drops_of_every_element() {
         }
         for steps in [
             vec![step("order", vec![]), step("by", vec![string("k")])],
+            vec![step("properties", vec![string("k")])],
             vec![step("skip", vec![Value::Int(1)])],
             vec![step("range", vec![Value::Int(0), Value::Int(5)])],
             vec![step("range", vec![Value::Int(1), Value::Int(-1)])],
@@ -2027,5 +2029,48 @@ fn compiles_coalesce_optional_and_constant() {
         vec![constant(), step("drop", vec![])],
     ] {
         assert!(on_vertices(steps.clone()).is_err(), "{steps:?}");
+    }
+}
+
+#[test]
+fn compiles_properties() {
+    let properties =
+        |keys: &[&str]| step("properties", keys.iter().map(|key| string(key)).collect());
+    let drop = || step("drop", vec![]);
+    let on = |source: &str, steps: Vec<Instruction>| {
+        compile(&request([vec![step(source, vec![])], steps].concat()))
+    };
+    let query = on("V", vec![properties(&["a", "b"])]).unwrap();
+    assert_eq!(query.kind, ResultKind::Properties { edge: false });
+    assert!(query
+        .text
+        .contains("[key IN [$p0, $p1] WHERE v0[key] IS NOT NULL | [id(v0), key, v0[key]]]"));
+    let query = on("E", vec![properties(&[])]).unwrap();
+    assert_eq!(query.kind, ResultKind::Properties { edge: true });
+    let query = on("V", vec![properties(&[]), step("key", vec![])]).unwrap();
+    assert_eq!(query.kind, ResultKind::Property);
+
+    let query = on("V", vec![properties(&["a", "b"]), drop()]).unwrap();
+    assert!(query.is_write && query.kind == ResultKind::Empty);
+    assert!(
+        query.text.ends_with(" SET v0.`a` = NULL, v0.`b` = NULL"),
+        "{}",
+        query.text
+    );
+    let has = step("has", vec![string("a")]);
+    let query = on("V", vec![has, properties(&[]), drop()]).unwrap();
+    assert!(query.text.ends_with(" SET v0 = {}"), "{}", query.text);
+
+    for steps in [
+        vec![properties(&["a`b"]), drop()],
+        vec![step("properties", vec![Value::Int(1)])],
+        vec![properties(&[]), step("limit", vec![Value::Int(1)]), drop()],
+        vec![properties(&[]), step("value", vec![]), drop()],
+        vec![properties(&[]), step("properties", vec![])],
+        vec![properties(&[]), step("order", vec![])],
+        vec![step("values", vec![]), step("key", vec![])],
+        vec![step("key", vec![])],
+    ] {
+        assert!(on("V", steps.clone()).is_err(), "{steps:?}");
     }
 }

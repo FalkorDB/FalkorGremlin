@@ -77,7 +77,7 @@ initialization.
 | `query-timeout-ms` | `5000` | `10`–`60000` per-traversal timeout |
 | `idle-timeout-s` | `3600` | `1`–`86400` seconds without a message before an authenticated connection is closed. The Python driver does not reopen closed connections, so keep this above the longest idle time |
 | `allow-writes` | `false` | Set to `true` to enable the supported write traversals; caller ACLs still apply |
-| `allow-drop-all` | `false` | Set to `true` to let `g.V().drop()` and `g.E().drop()` delete every element; also needs `allow-writes` |
+| `allow-drop-all` | `false` | Set to `true` to let `g.V().drop()` and `g.E().drop()` delete every element, and `g.V().properties().drop()` every property; also needs `allow-writes` |
 
 FalkorDB cuts every result at its `RESULTSET_SIZE` setting without an error, and
 its container images set that to 10000. Set it above `max-results` with
@@ -251,6 +251,7 @@ FalkorDB query. Read traversals always use `GRAPH.RO_QUERY`.
 | `label()` | Vertex or edge traversers; for multi-label vertices returns the first FalkorDB label |
 | `values(keys...)` | The values of these properties, or of all properties without keys; supports strings, signed integers, booleans, finite doubles, and lists of supported values. Absent/null properties are omitted |
 | `valueMap(keys...)` | Element traversers; all properties when no key is given. Vertex values are single-element lists; edge values are not |
+| `properties()`, `properties(keys...)` | Properties of vertices or edges. `key()` and `value()` return their parts. FalkorDB properties have no IDs, so the ID of a vertex property is made of the vertex ID and the key |
 | `elementMap(keys...)` | Element traversers; includes `T.id` and `T.label`, plus `Direction.IN`/`Direction.OUT` vertex references for edges |
 | `order()`, `order().by(...)` | Orders elements by ID, or values by themselves. `by()` takes a property key, `T.id`, or `T.label` on elements, each with an optional `Order.asc` (default) or `Order.desc`; `by(Order)` keeps the default key. See [ordering](#ordering-and-pagination) |
 | `dedup()` | May appear once after traversal/projection steps and before only `order()`, `range()`, `skip()`, `limit()`, `count()`, `fold()`, `sum()`, `min()`, `max()`, or `mean()`. Integers and doubles such as `1` and `1.0` stay distinct, except in a list inside another list property, where FalkorDB treats them as equal |
@@ -393,6 +394,7 @@ permission to run that command on the graph.
 | `g.mergeE(map)` | Match edges by `T.label`, `Direction.OUT`, `Direction.IN`, and properties, or create one |
 | `<element traversal>.property(key, value)` | Set or replace a property on every selected vertex or edge |
 | `<element traversal>.drop()` | Delete every selected vertex or edge; returns no results |
+| `<element traversal>.properties(keys...).drop()` | Remove these properties from every selected vertex or edge, or all of them without keys; returns no results. `drop()` must directly follow `properties()` |
 
 `mergeV()` and `mergeE()` may be followed by `option(Merge.onCreate, map)` and
 `option(Merge.onMatch, map)`, which set properties on the created element or on
@@ -416,7 +418,8 @@ element. `max-results` does not limit `drop()`.
 `g.V().drop()` and `g.E().drop()` are rejected unless the module is loaded with
 `allow-drop-all true`. The same applies when the only steps between are
 `identity()`, `as()`, `dedup()`, `fold()`, `unfold()`, `order()` without a property key,
-`skip(0)`, or `range(0, -1)`. Other traversals that happen to keep every element are not detected. This prevents accidents and is not an access control:
+`skip(0)`, or `range(0, -1)`, and for `g.V().properties().drop()` and `g.E().properties().drop()`,
+which remove every property. Other traversals that happen to keep every element are not detected. This prevents accidents and is not an access control:
 **a filter that matches every element still deletes every element.** `drop()` after `values()` or another projection is unsupported.
 
 Creation can end with `property(key, value)` steps, and updates can set
@@ -425,7 +428,7 @@ letter or underscore and contain only ASCII letters, digits, or underscores.
 Values must be strings, booleans, or finite numbers. IDs must be non-negative
 integers. `property()` accepts `Cardinality.single`, except when updating an existing edge; `list` and `set` are
 rejected because FalkorDB properties hold one value. These traversals return the affected vertex or edge, or no result if
-a required ID does not exist. Bulk creates, property deletion,
+a required ID does not exist. Bulk creates,
 and additional traversal steps after a write are unsupported.
 
 Updates need a filter, a traversal, or IDs:

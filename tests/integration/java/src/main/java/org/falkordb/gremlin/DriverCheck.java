@@ -27,8 +27,10 @@ import org.apache.tinkerpop.gremlin.process.traversal.strategy.optimization.Lazy
 import org.apache.tinkerpop.gremlin.structure.Column;
 import org.apache.tinkerpop.gremlin.structure.Edge;
 import org.apache.tinkerpop.gremlin.structure.Graph;
+import org.apache.tinkerpop.gremlin.structure.Property;
 import org.apache.tinkerpop.gremlin.structure.T;
 import org.apache.tinkerpop.gremlin.structure.Vertex;
+import org.apache.tinkerpop.gremlin.structure.VertexProperty;
 import org.apache.tinkerpop.gremlin.tinkergraph.structure.TinkerGraph;
 import static org.apache.tinkerpop.gremlin.process.traversal.AnonymousTraversalSource.traversal;
 
@@ -56,6 +58,7 @@ public final class DriverCheck {
             checkGroups();
             checkCollections();
             checkCoalesce();
+            checkProperties();
             checkRequestOptions();
             checkProjections();
             checkOrderAndRange();
@@ -380,6 +383,32 @@ public final class DriverCheck {
         rejected("constant null", g -> g.V().constant(null));
         rejected("coalesce mixed", g -> g.V().coalesce(__.values("age"), __.out()));
         rejected("optional value", g -> g.V().optional(__.values("age")));
+    }
+
+    private static void checkProperties() {
+        same("properties", g -> g.V().properties());
+        same("properties key", g -> g.V().properties("name"));
+        same("properties keys", g -> g.V().properties("name", "age", "nothing"));
+        same("properties key twice", g -> g.V().properties("name", "name"));
+        same("properties missing", g -> g.V().properties("nothing"));
+        same("properties nothing", g -> g.V().hasLabel("Nobody").properties());
+        same("edge properties", g -> g.E().properties());
+        same("edge property", g -> g.E().properties("since"));
+        same("properties after out", g -> g.V().out().properties("name"));
+        same("properties dedup", g -> g.V().out().properties("name").dedup());
+        same("properties count", g -> g.V().properties().count());
+        same("properties fold", g -> g.V().order().by("name").properties("name").fold());
+        same("properties limit", g -> g.V().order().by("name").properties("name").limit(1));
+        same("edge properties dedup", g -> g.V().bothE().properties().dedup());
+        same("edge properties dedup count", g -> g.E().properties().dedup().count());
+        same("property keys", g -> g.V().properties().key());
+        same("property key counts", g -> g.V().properties().key().groupCount());
+        same("property values", g -> g.V().properties().value());
+        same("property values sum", g -> g.V().properties("age").value().sum());
+        same("edge property keys", g -> g.E().properties().key().dedup());
+        rejected("properties of properties", g -> g.V().properties().properties());
+        rejected("properties order", g -> g.V().properties().order());
+        rejected("key of a value", g -> g.V().values("name").key());
     }
 
     private static void checkReductions() {
@@ -948,6 +977,11 @@ public final class DriverCheck {
         if (value instanceof Edge) {
             final Edge edge = (Edge) value;
             return "e[" + canonical(edge.id()) + "][" + canonical(edge.outVertex().id()) + "-" + edge.label() + "->" + canonical(edge.inVertex().id()) + "]";
+        }
+        // Property IDs differ between the graphs.
+        if (value instanceof Property) {
+            final Property<?> property = (Property<?>) value;
+            return (value instanceof VertexProperty ? "vp[" : "p[") + property.key() + "=" + canonical(property.value()) + "]";
         }
         if (value instanceof Vertex) {
             return "v[" + canonical(((Vertex) value).id()) + "]";

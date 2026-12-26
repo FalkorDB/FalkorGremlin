@@ -291,7 +291,15 @@ impl Compiler {
     }
 
     pub(super) fn drop(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
-        self.require_element("drop()")?;
+        if matches!(self.result_kind, ResultKind::Properties { .. }) {
+            if !self.tail.is_empty() {
+                return Err(QueryError(
+                    "drop() must directly follow properties()".into(),
+                ));
+            }
+        } else {
+            self.require_element("drop()")?;
+        }
         if !instruction.args.is_empty() {
             return Err(QueryError("drop() does not accept arguments".into()));
         }
@@ -335,7 +343,8 @@ pub(super) fn merge_scalar(value: &Value, step: &str) -> Result<Scalar, QueryErr
         .ok_or_else(|| QueryError(format!("{step}() property values must be non-null scalars")))
 }
 
-/// `V()` or `E()` without IDs that reaches `drop()` through steps that keep every element.
+/// `V()` or `E()` without IDs that reaches `drop()` through steps that keep every element, or all of
+/// its properties.
 pub(super) fn drops_all(steps: &[Instruction]) -> bool {
     let [source, middle @ .., last] = steps else {
         return false;
@@ -346,6 +355,8 @@ pub(super) fn drops_all(steps: &[Instruction]) -> bool {
         && middle.iter().all(
             |step| match (step.operator.as_str(), step.args.as_slice()) {
                 ("identity" | "as" | "dedup" | "order" | "fold" | "unfold", _) => true,
+                // Without keys, this removes every property of every element.
+                ("properties", []) => true,
                 // Ordering by a property key drops the elements that lack it.
                 ("by", args) => !matches!(args.first(), Some(Value::String(_))),
                 ("skip", [low] | [Value::Scope(_), low])
