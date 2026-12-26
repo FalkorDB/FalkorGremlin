@@ -398,10 +398,11 @@ fn keeps_all(steps: &[Instruction], keeps: Keeps) -> bool {
             (operator, _) if LOOP_STEPS.contains(&operator) => Loop::new(step, &mut remaining)
                 .is_ok_and(|repeat| repeat.keeps(result, |steps| keeps_all(steps, inner))),
             ("identity" | "as" | "dedup" | "order" | "fold" | "unfold" | "simplePath", _) => true,
-            ("id" | "label" | "constant" | "optional", _) if any => true,
+            ("id" | "label" | "constant", _) if any => true,
+            // The element itself is the result where the traversal has none, which can be everywhere.
+            ("optional", _) => true,
             ("union", args) => args.iter().any(element),
-            ("coalesce", args) if any => args.iter().any(result),
-            ("coalesce" | "optional", [first, ..]) => element(first),
+            ("coalesce", args) => args.iter().any(element),
             ("local", [traversal]) => element(traversal),
             // In local(), these keep some of the results of every element. After union(), that can be
             // the element itself, depending on the graph, so this counts as keeping it.

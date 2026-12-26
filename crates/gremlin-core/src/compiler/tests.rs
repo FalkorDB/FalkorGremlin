@@ -825,6 +825,15 @@ fn detects_drops_of_every_element() {
     let local = |steps| step("local", vec![nested(steps)]);
     let limit = |count| step("limit", vec![Value::Int(count)]);
     assert!(from_all(vec![local(vec![])]));
+    let none = || nested(vec![step("out", vec![string("NONE")])]);
+    let optional = step("optional", vec![none()]);
+    assert!(from_all(vec![optional.clone()]));
+    assert!(from_all(vec![local(vec![optional])]));
+    assert!(from_all(vec![step(
+        "coalesce",
+        vec![none(), nested(vec![])]
+    )]));
+    assert!(!from_all(vec![step("coalesce", vec![none(), none()])]));
     assert!(from_all(vec![local(vec![limit(1)])]));
     assert!(!from_all(vec![local(vec![limit(0)])]));
     let range = |low, high| step("range", vec![Value::Int(low), Value::Int(high)]);
@@ -876,10 +885,12 @@ fn detects_drops_of_every_element() {
         step("where", vec![properties()])
     ]))
     .is_err());
-    for operator in ["coalesce", "optional", "where", "filter"] {
+    for operator in ["coalesce", "where", "filter"] {
         assert!(from_all(vec![step(operator, vec![identity()])]));
         assert!(!from_all(vec![step(operator, vec![has()])]));
     }
+    // Elements without the property are their own result.
+    assert!(from_all(vec![step("optional", vec![has()])]));
     assert!(!from_all(vec![
         emit(),
         repeat(),

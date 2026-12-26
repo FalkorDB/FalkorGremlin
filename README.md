@@ -498,7 +498,9 @@ element. `max-results` does not limit `drop()`.
 `allow-drop-all true`. The same applies when the only steps between are
 `identity()`, `as()`, `dedup()`, `fold()`, `unfold()`, `order()` without a property key,
 `skip(0)`, or `range(0, -1)`, and for `g.V().properties().drop()` and `g.E().properties().drop()`,
-which remove every property. Other traversals that happen to keep every element are not detected. This prevents accidents and is not an access control:
+which remove every property. It also applies to nested traversals that can return the element itself
+whatever it contains, as in `local(limit(1))`, `union(identity(), out())`, and `optional(out())`, even if they
+would delete only some elements of your graph. Other traversals that happen to keep every element are not detected. This prevents accidents and is not an access control:
 **a filter that matches every element still deletes every element.** `drop()` after `values()` or another projection is unsupported.
 
 Creation can end with `property(key, value)` steps, and updates can set
