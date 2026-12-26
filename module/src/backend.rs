@@ -1,36 +1,13 @@
+use crate::valkey::{BackendConnection, CommandError};
 use gremlin_core::{CompiledQuery, Direction, GraphValue, ResultKind, Token, Vertex};
 use redis::Value as RedisValue;
 use serde_json::Value as JsonValue;
 use std::io;
-use std::time::Duration;
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt, BufReader};
-use tokio::net::TcpStream;
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
-const MAX_RESPONSE_BYTES: usize = 16 * 1024 * 1024;
+pub const MAX_RESPONSE_BYTES: usize = 16 * 1024 * 1024;
 const MAX_RESPONSE_VALUES: usize = 2_500_000;
 const MAX_RESP_DEPTH: usize = 64;
-
-pub struct BackendConnection {
-    port: u16,
-    username: String,
-    password: String,
-    stream: Option<BufReader<TcpStream>>,
-}
-
-pub async fn authenticate(
-    port: u16,
-    username: &str,
-    password: &str,
-) -> Result<BackendConnection, String> {
-    let mut connection = BackendConnection {
-        port,
-        username: username.to_owned(),
-        password: password.to_owned(),
-        stream: None,
-    };
-    connection.connect().await?;
-    Ok(connection)
-}
 
 pub async fn query(
     connection: &mut BackendConnection,
@@ -38,19 +15,14 @@ pub async fn query(
     compiled: &CompiledQuery,
     timeout_ms: u64,
 ) -> Result<Vec<GraphValue>, String> {
-    if connection.stream.is_none() {
-        connection.connect().await?;
-    }
-
     let command: &[u8] = if compiled.is_write {
         b"GRAPH.QUERY"
     } else {
         b"GRAPH.RO_QUERY"
     };
-    let response = {
-        let stream = connection.stream.as_mut().expect("connection initialized");
-        if let Err(error) = write_command(
-            stream.get_mut(),
+    let response = connection
+        .command(
+            graph,
             &[
                 command,
                 graph.as_bytes(),
@@ -60,13 +32,7 @@ pub async fn query(
                 b"--compact",
             ],
         )
-        .await
-        {
-            Err(error.to_string())
-        } else {
-            RespDecoder::new(stream, MAX_RESPONSE_BYTES).decode().await
-        }
-    };
+        .await;
     let response = match response {
         Ok(RespReply::Value(response)) => response,
         // Only reads fail this way, because a write creates the graph.
@@ -82,8 +48,8 @@ pub async fn query(
                 "FalkorDB query failed: Valkey command failed: {error}"
             ));
         }
-        Err(error) => {
-            connection.stream = None;
+        Err(CommandError::NotSent(error)) => return Err(error),
+        Err(CommandError::NoReply(error)) => {
             return Err(result_error(
                 compiled,
                 format!("FalkorDB query failed: {error}"),
@@ -139,42 +105,10 @@ fn parse_query_response(
     parse_rows(rows, compiled)
 }
 
-impl BackendConnection {
-    pub fn reset(&mut self) {
-        self.stream = None;
-    }
-
-    async fn connect(&mut self) -> Result<(), String> {
-        let socket = tokio::time::timeout(
-            Duration::from_secs(5),
-            TcpStream::connect(("127.0.0.1", self.port)),
-        )
-        .await
-        .map_err(|_| "Timed out connecting to the local Valkey server".to_owned())?
-        .map_err(|_| "Could not connect to the local Valkey server".to_owned())?;
-        socket
-            .set_nodelay(true)
-            .map_err(|error| format!("Could not configure the local Valkey connection: {error}"))?;
-        let mut stream = BufReader::new(socket);
-        write_command(
-            stream.get_mut(),
-            &[b"AUTH", self.username.as_bytes(), self.password.as_bytes()],
-        )
-        .await
-        .map_err(|_| "Could not authenticate with the local Valkey server".to_owned())?;
-        let result = RespDecoder::new(&mut stream, 4096)
-            .decode()
-            .await
-            .map_err(|_| "Could not authenticate with the local Valkey server".to_owned())?;
-        if !matches!(result, RespReply::Value(RedisValue::Okay)) {
-            return Err("Could not authenticate with the local Valkey server".into());
-        }
-        self.stream = Some(stream);
-        Ok(())
-    }
-}
-
-async fn write_command(stream: &mut TcpStream, arguments: &[&[u8]]) -> Result<(), io::Error> {
+pub async fn write_command<W: AsyncWrite + Unpin>(
+    stream: &mut W,
+    arguments: &[&[u8]],
+) -> Result<(), io::Error> {
     let mut command = Vec::new();
     command.extend_from_slice(format!("*{}\r\n", arguments.len()).as_bytes());
     for argument in arguments {
@@ -186,14 +120,14 @@ async fn write_command(stream: &mut TcpStream, arguments: &[&[u8]]) -> Result<()
     stream.flush().await
 }
 
-struct RespDecoder<'a, R> {
+pub struct RespDecoder<'a, R> {
     reader: &'a mut R,
     remaining: usize,
     values_remaining: usize,
 }
 
 #[derive(Debug, PartialEq)]
-enum RespReply {
+pub enum RespReply {
     Value(RedisValue),
     Rejected(String),
 }
@@ -202,7 +136,7 @@ impl<'a, R> RespDecoder<'a, R>
 where
     R: AsyncRead + Unpin,
 {
-    fn new(reader: &'a mut R, max_bytes: usize) -> Self {
+    pub fn new(reader: &'a mut R, max_bytes: usize) -> Self {
         Self {
             reader,
             remaining: max_bytes,
@@ -210,7 +144,7 @@ where
         }
     }
 
-    async fn decode(&mut self) -> Result<RespReply, String> {
+    pub async fn decode(&mut self) -> Result<RespReply, String> {
         let prefix = self.byte().await?;
         if prefix == b'-' {
             let line = self.line().await?;
@@ -647,6 +581,8 @@ fn redis_value_kind(value: &RedisValue) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::valkey::Valkey;
+    use std::sync::Arc;
     use tokio::net::TcpListener;
 
     #[tokio::test]
@@ -662,18 +598,21 @@ mod tests {
             let port = listener.local_addr().unwrap().port();
             let server = tokio::spawn(async move {
                 let (mut socket, _) = listener.accept().await.unwrap();
-                let command = RespDecoder::new(&mut socket, 1024).decode().await.unwrap();
-                assert!(matches!(command, RespReply::Value(RedisValue::Array(_))));
-                socket.write_all(reply).await.unwrap();
+                for reply in [b"+OK\r\n", reply] {
+                    let command = RespDecoder::new(&mut socket, 1024).decode().await.unwrap();
+                    assert!(matches!(command, RespReply::Value(RedisValue::Array(_))));
+                    socket.write_all(reply).await.unwrap();
+                }
             });
-            let mut connection = BackendConnection {
+            let valkey = Valkey {
                 port,
-                username: String::new(),
-                password: String::new(),
-                stream: Some(BufReader::new(
-                    TcpStream::connect(("127.0.0.1", port)).await.unwrap(),
-                )),
+                tls: None,
+                cluster_plaintext: false,
             };
+            let mut connection =
+                BackendConnection::log_in(Arc::new(valkey), "user".into(), "password".into())
+                    .await
+                    .unwrap();
             let compiled = CompiledQuery {
                 text: "RETURN 1".into(),
                 kind: ResultKind::Scalar,
@@ -691,7 +630,7 @@ mod tests {
                 uncertain,
                 "{error}"
             );
-            assert_eq!(connection.stream.is_some(), reusable);
+            assert_eq!(connection.is_open(), reusable);
             if reply == b"-NOPERM denied\r\n" {
                 assert!(error.contains("NOPERM denied"), "{error}");
             }

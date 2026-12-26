@@ -85,6 +85,9 @@ redis-cli -p "$VALKEY_PORT" -a secret --no-auth-warning ACL SETUSER reader on '>
 
 python3 -m venv "$TEMP_DIR/python"
 "$TEMP_DIR/python/bin/pip" install --quiet -r "$ROOT/tests/integration/requirements.txt"
+# Runs alongside the other checks, on its own servers.
+"$ROOT/tests/integration/cluster.sh" "$MODULE" "$IMAGE" "$TEMP_DIR/python/bin/python" &
+CLUSTER_CHECK=$!
 # Runs alongside the other checks, because it waits longer than the former fixed 30 second limit.
 FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
   "$TEMP_DIR/python/bin/python" "$ROOT/tests/integration/python/idle_check.py" keeps 32 &
@@ -138,6 +141,7 @@ if [[ ${FALKORGREMLIN_BENCHMARK:-0} == 1 ]]; then
     "$TEMP_DIR/python/bin/python" "$ROOT/tests/integration/python/latency_check.py"
 fi
 
+wait "$CLUSTER_CHECK"
 # wire_check.py unloads the module.
 wait "$IDLE_CHECK"
 FALKORGREMLIN_TEST_VALKEY_PORT="$VALKEY_PORT" \

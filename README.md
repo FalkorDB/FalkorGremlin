@@ -68,7 +68,10 @@ initialization.
 | `bind` | `127.0.0.1` | IPv4 or IPv6 address to listen on. Any address other than loopback requires TLS |
 | `tls-cert-file` | None | PEM certificate chain, used together with `tls-key-file` |
 | `tls-key-file` | None | PEM private key |
-| `valkey-port` | `6379` | Local Valkey RESP port |
+| `valkey-port` | `6379` | Local Valkey RESP port. With `valkey-tls-ca-file`, its TLS port |
+| `valkey-tls-ca-file` | None | PEM certificates that sign those of the Valkey nodes. Turns on TLS for every connection to Valkey |
+| `valkey-tls-cert-file`, `valkey-tls-key-file` | None | PEM client certificate and key for Valkey, needed unless its `tls-auth-clients` is off |
+| `cluster-plaintext` | `false` | Set to `true` to send passwords and data to other cluster nodes without TLS |
 | `max-connections` | `64` | `1`–`1024` simultaneous connections that have logged in. As many more, and at least 16, can be logging in |
 | `max-results` | `10000` | `1`–`100000` results per traversal. FalkorDB's `RESULTSET_SIZE` must be larger; see below |
 | `query-timeout-ms` | `5000` | `10`–`60000` per-traversal timeout |
@@ -183,6 +186,22 @@ docker run -p 8182:8182 \
   one takes a second. An IPv6 /64 network counts as one address. An attacker with many
   addresses, or behind the same gateway as other clients, can still get in their way.
 - Browser pages from other origins are always rejected.
+
+### Valkey Cluster
+
+Load the module on every node. A client can then connect to any node and use every graph of
+the cluster: FalkorGremlin follows `MOVED` and `ASK` redirects to the node that has the graph.
+
+- It logs in to that node with the client's user name and password, so create the same users
+  on every node. That node checks the user's permissions. While slots are moving, users also
+  need permission to run `ASKING`.
+- Connections to nodes on other hosts require TLS, because they send passwords. Set
+  `valkey-tls-ca-file`, and `valkey-port` to the TLS port. The certificate of each node must be
+  valid for the address that the cluster announces, and for `127.0.0.1`. To use host names, set
+  `cluster-announce-hostname` and `cluster-preferred-endpoint-type hostname` in Valkey.
+- On a trusted network without TLS, set `cluster-plaintext true` instead.
+- Each client keeps at most one connection per node, to at most eight nodes, so a node gets no
+  more than `max-connections` from each of the others.
 
 See the [protocol compatibility roadmap](docs/protocol-roadmap.md) for supported
 clients, serializers, and request forms, and for planned extensions.
@@ -420,7 +439,7 @@ with `venv`, a JDK, and Maven. It builds the release module, downloads pinned
 Python drivers and Java dependencies, seeds the same graph for both drivers,
 compares supported traversals and predicates against TinkerGraph, verifies command and
 graph-key ACL checks, tests oversized request closure and bounded large-result
-rejection/recovery, and checks safe module unload. Set
+rejection/recovery, checks routing in a three-node cluster, and checks safe module unload. Set
 `FALKORGREMLIN_IMAGE` to choose another FalkorDB image, or
 `FALKORGREMLIN_TEST_VALKEY_PORT` and `FALKORGREMLIN_TEST_GREMLIN_PORT` to
 override the default test ports.
