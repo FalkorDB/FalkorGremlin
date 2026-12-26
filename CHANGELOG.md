@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Adds the `P.gt`, `gte`, `lt`, `lte`, `between`, `inside`, and `outside` predicates,
+  the combinations `and`, `or`, and `P.not`, and `TextP.notStartingWith`,
+  `notEndingWith`, and `notContaining`.
+
 ## 0.1.0 (2026-12-26)
 
 The first release. It requires FalkorDB 6.4 or later and supports the TinkerPop 3.8

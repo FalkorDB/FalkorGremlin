@@ -161,6 +161,48 @@ public final class DriverCheck {
         same("case-sensitive text", g -> g.V().has("name", TextP.startingWith("a")).count());
         // TinkerGraph throws ClassCastException here; FalkorGremlin filters non-string values out.
         equal("text on non-string", 0L, actual.V().has("age", TextP.containing("3")).count().next());
+        for (String step : Arrays.asList("weight", "since")) {
+            for (Object value : Arrays.<Object>asList(0.5, 1, 2020, 2020.0, 2019.5, "a")) {
+                final String name = step + " and " + value;
+                same("gt " + name, g -> g.E().has(step, P.gt(value)).id());
+                same("gte " + name, g -> g.E().has(step, P.gte(value)).id());
+                same("lt " + name, g -> g.E().has(step, P.lt(value)).id());
+                same("lte " + name, g -> g.E().has(step, P.lte(value)).id());
+                same("not gt " + name, g -> g.E().has(step, P.not(P.gt(value))).id());
+            }
+        }
+        same("gt string", g -> g.V().has("name", P.gt("Alice")).values("name"));
+        same("lte string", g -> g.V().has("name", P.lte("Bob")).values("name"));
+        same("gt boolean", g -> g.V().has("active", P.gt(false)).values("name"));
+        same("gt boolean and number", g -> g.V().has("active", P.gt(0)).values("name"));
+        same("gt adjacent double", g -> g.V().has("score", P.gt(1.0)).values("name"));
+        same("between includes the start", g -> g.V().has("age", P.between(37, 40)).values("name"));
+        same("between excludes the end", g -> g.V().has("age", P.between(30, 37)).values("name"));
+        same("inside", g -> g.V().has("age", P.inside(36, 38)).values("name"));
+        same("inside excludes the start", g -> g.V().has("age", P.inside(37, 38)).values("name"));
+        same("outside", g -> g.V().has("age", P.outside(38, 40)).values("name"));
+        same("outside excludes the bounds", g -> g.V().has("age", P.outside(37, 40)).values("name"));
+        same("not between", g -> g.V().has("age", P.not(P.between(38, 40))).values("name"));
+        same("and", g -> g.V().has("name", P.gt("Alice").and(P.lt("Carol"))).values("name"));
+        same("or", g -> g.V().has("name", P.eq("Alice").or(P.gt("Bob"))).values("name"));
+        same("or across types", g -> g.V().has("name", P.gt(1).or(P.eq("Bob"))).values("name"));
+        same("nested", g -> g.V().has("name", P.not(P.eq("Bob").or(P.gt("Bob").and(P.neq("Dan"))))).values("name"));
+        same("not and across types", g -> g.V().has("name", P.not(P.gt(1).and(P.eq("Bob")))).values("name"));
+        same("not or across types", g -> g.V().has("name", P.not(P.gt(1).or(P.eq("Bob")))).values("name"));
+        same("not not", g -> g.V().has("name", P.not(P.not(P.gt("Alice")))).values("name"));
+        same("not outside across types", g -> g.V().has("name", P.not(P.outside(1, 2))).values("name"));
+        same("not range on list", g -> g.V().has("samples", P.not(P.gt(1))).values("name"));
+        same("not range skips missing", g -> g.V().has("missing", P.not(P.gt(1))).count());
+        same("not empty within", g -> g.V().has("age", P.not(P.within())).values("name"));
+        same("not empty without", g -> g.V().has("age", P.not(P.without())).values("name"));
+        same("hasId range", g -> g.V().hasId(P.gte(bob)).values("name"));
+        same("notStartingWith", g -> g.V().has("name", TextP.notStartingWith("A")).values("name"));
+        same("notEndingWith", g -> g.V().has("name", TextP.notEndingWith("ol")).values("name"));
+        same("notContaining", g -> g.V().has("name", TextP.notContaining("o")).values("name"));
+        same("notContaining on missing", g -> g.V().has("missing", TextP.notContaining("o")).count());
+        same("text and comparison", g -> g.V().has("name", TextP.containing("o").and(P.gt("Bob"))).values("name"));
+        same("filter inside where", g -> g.V().where(__.out("KNOWS").has("name", P.gt("Alice"))).values("name"));
+        equal("negated text on non-string", 0L, actual.V().has("age", TextP.notContaining("9")).count().next());
         same("text on missing", g -> g.V().has("missing", TextP.startingWith("")).count());
     }
 
