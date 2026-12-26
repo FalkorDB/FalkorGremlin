@@ -164,13 +164,7 @@ fn reduced(reduce: Reduce, columns: &[RedisValue]) -> Result<Option<GraphValue>,
                 return Err("sum() and mean() require numbers".into());
             }
             let too_large = || "The sum of the values is too large".to_owned();
-            let number = |value| {
-                compact_string(value)?
-                    .parse::<f64>()
-                    .ok()
-                    .filter(|number| number.is_finite())
-                    .ok_or_else(too_large)
-            };
+            let number = |value| compact_string(value)?.parse::<f64>().map_err(|_| invalid());
             // Doubles add 2^31 digits below 2^22 exactly.
             if count >= 1 << 31 {
                 return Err("sum() and mean() have too many values".into());
@@ -697,6 +691,7 @@ fn redis_value_kind(value: &RedisValue) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::valkey::tests::any_password;
     use crate::valkey::Valkey;
     use std::sync::Arc;
     use tokio::net::TcpListener;
@@ -726,7 +721,7 @@ mod tests {
                 cluster_plaintext: false,
             };
             let mut connection =
-                BackendConnection::log_in(Arc::new(valkey), "user".into(), "password".into())
+                BackendConnection::log_in(Arc::new(valkey), "user".into(), any_password())
                     .await
                     .unwrap();
             let compiled = CompiledQuery {
@@ -1117,10 +1112,16 @@ mod tests {
         for (names, count, parts) in [
             (["Integer"], 2, ["0", "524288.0", "0.0", "0.0"]),
             (["Integer"], 1 << 31, ["0", "0.0", "0.0", "0.0"]),
-            (["Float"], 2, ["inf", "0.0", "0.0", "0.0"]),
         ] {
             let error = sum(Reduce::Sum, &names, count, parts).unwrap_err();
             assert!(error.contains("too "), "{error}");
+        }
+        // As in Gremlin, doubles can add up to infinity.
+        for reduce in [Reduce::Sum, Reduce::Mean] {
+            assert_eq!(
+                sum(reduce, &["Float"], 2, ["inf", "0.0", "0.0", "0.0"]),
+                Ok(Some(GraphValue::Double(f64::INFINITY)))
+            );
         }
         assert!(sum(Reduce::Sum, &["String"], 1, ["0"; 4])
             .unwrap_err()

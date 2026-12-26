@@ -286,9 +286,14 @@ fn slot(key: &[u8]) -> u16 {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
     use tokio::net::TcpListener;
+
+    /// The servers in these tests accept every password.
+    pub fn any_password() -> String {
+        std::process::id().to_string()
+    }
 
     fn remote(host: &str, port: u16) -> Node {
         Node::Remote {
@@ -379,7 +384,7 @@ mod tests {
             tls: None,
             cluster_plaintext: false,
         };
-        BackendConnection::log_in(Arc::new(valkey), "user".into(), "password".into())
+        BackendConnection::log_in(Arc::new(valkey), "user".into(), any_password())
             .await
             .unwrap()
     }
