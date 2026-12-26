@@ -361,6 +361,25 @@ public final class DriverCheck {
         sameSequence("dedup then order", g -> g.V().out().values("name").dedup().order().by(Order.desc));
         sameSequence("dedup vertices then order", g -> g.V().both().dedup().order().by("name", Order.desc).limit(2));
         sameSequence("dedup edges then order", g -> g.V().bothE().dedup().order().by(T.id, Order.desc).skip(1));
+        for (int hops = 1; hops <= 3; hops++) {
+            for (int size = 1; size <= 4; size++) {
+                final int depth = hops;
+                final int limit = size;
+                final Function<GraphTraversalSource, GraphTraversal<?, ?>> walk = g -> {
+                    GraphTraversal<Vertex, Vertex> vertices = g.V();
+                    for (int hop = 0; hop < depth; hop++) {
+                        vertices = vertices.both();
+                    }
+                    return vertices.order().by("name", Order.desc).limit(limit).values("name");
+                };
+                sameSequence("order, limit " + limit + " after " + depth + " hops", walk);
+                sameSequence("order, range after " + depth + " hops", g -> g.V().out().in().order().by("name").range(limit, limit + depth).values("name"));
+                sameSequence("order values, limit after " + depth + " hops", g -> g.V().both().out().values("name").order().by(Order.desc).limit(limit));
+                sameSequence("order edges, limit " + limit, g -> g.V().out().bothE().order().by(T.id).limit(limit).id());
+                sameSequence("order, large limit " + limit, g -> g.V().both().out().order().by("name").range(limit, 5000).values("name"));
+                sameSequence("order, limit, count " + limit, g -> g.V().both().out().order().by("name").limit(limit).count());
+            }
+        }
         sameSequence("order count", g -> g.V().order().by("age").count());
         sameSequence("order ids with duplicates", g -> g.V(bob, alice, bob).order().by("name").values("name"));
 
