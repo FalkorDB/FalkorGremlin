@@ -339,9 +339,11 @@ g.V().hasLabel("Person").
 - Besides these steps, the traversal can use the steps of other nested traversals, and `repeat()`,
   `as()`, `simplePath()`, and `cyclicPath()`. The last three are not available if `local()` is itself
   inside another nested traversal, such as one in `where()`.
+- `local()` works on vertices and edges, so it cannot follow a step such as `values()`.
 - `count()` must be the last step. `tail()` needs an earlier `order()` in the same `local()`.
-- `path()` and labels work after `local()`, but not after `dedup()` of vertices or edges in it, which
-  also removes the labels set in the same `local()`. `otherV()` cannot follow that `dedup()` either.
+- `path()` and labels work after `local()`. After `dedup()` of vertices or edges in it, `path()` and
+  `otherV()` are rejected, and of the labels set in the same `local()`, only those of the element that
+  `dedup()` compares remain.
 - `order()`, `limit()`, and `dedup()` are rejected directly inside `repeat()`, but work in a `local()`
   there, as in `repeat(local(out().order().by("name").limit(1)))`.
 - Other reductions, such as `fold()`, and side effects, such as `aggregate()`, are rejected.

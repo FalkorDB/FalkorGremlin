@@ -403,7 +403,8 @@ fn keeps_all(steps: &[Instruction], keeps: Keeps) -> bool {
             ("coalesce", args) if any => args.iter().any(result),
             ("coalesce" | "optional", [first, ..]) => element(first),
             ("local", [traversal]) => element(traversal),
-            // In local(), these keep some of the results of every element.
+            // In local(), these keep some of the results of every element. After union(), that can be
+            // the element itself, depending on the graph, so this counts as keeping it.
             ("limit" | "tail", args) if keeps != Keeps::Everything => {
                 !matches!(args, [limit] if window_bound(limit) == Some(0))
             }
