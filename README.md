@@ -68,7 +68,7 @@ Options are key/value pairs. Unknown options, invalid values, and an absent
 | `tls-cert-file` | None | PEM certificate chain, used together with `tls-key-file` |
 | `tls-key-file` | None | PEM private key |
 | `valkey-port` | `6379` | Local Valkey RESP port |
-| `max-connections` | `64` | `1`–`1024` simultaneous WebSocket connections |
+| `max-connections` | `64` | `1`–`1024` simultaneous connections that have logged in. As many more, and at least 16, can be logging in |
 | `max-results` | `10000` | `1`–`100000` results per traversal. FalkorDB's `RESULTSET_SIZE` must be larger; see below |
 | `query-timeout-ms` | `5000` | `10`–`60000` per-traversal timeout |
 | `idle-timeout-s` | `3600` | `1`–`86400` seconds without a message before an authenticated connection is closed. The Python driver does not reopen closed connections, so keep this above the longest idle time |
@@ -162,8 +162,11 @@ docker run -p 8182:8182 \
 - Connect with `wss://` in Python, or `enableSsl(true)` in Java. For a private
   certificate authority, also pass `ssl_options=ssl.create_default_context(cafile=...)`
   in Python, or `trustStore(...)` in Java.
-- Allow only trusted hosts with a firewall. Clients that have not logged in count toward
-  `max-connections`, so they can block others, and failed logins are not slowed down.
+- Allow only trusted hosts with a firewall. Clients that have not logged in do not count
+  toward `max-connections`. When too many are logging in, the address with the most of them
+  loses its oldest connection. Each address can check four logins at a time, and a failed
+  one takes a second. An IPv6 /64 network counts as one address. An attacker with many
+  addresses, or behind the same gateway as other clients, can still get in their way.
 - Browser pages from other origins are always rejected.
 
 See the [protocol compatibility roadmap](docs/protocol-roadmap.md) for supported

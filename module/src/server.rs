@@ -1,4 +1,5 @@
 use crate::backend;
+use crate::limits::{Limits, PendingConnection, FAILED_LOGIN_DELAY};
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use futures_util::{SinkExt, StreamExt};
@@ -11,9 +12,9 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::{watch, Semaphore};
+use tokio::sync::watch;
 use tokio::task::JoinSet;
-use tokio::time::{timeout, timeout_at, Instant};
+use tokio::time::{sleep, timeout, timeout_at, Instant};
 use tokio_rustls::rustls::pki_types::pem::PemObject;
 use tokio_rustls::rustls::pki_types::{CertificateDer, PrivateKeyDer};
 use tokio_rustls::rustls::{crypto::aws_lc_rs, ServerConfig};
@@ -209,7 +210,7 @@ pub async fn serve(
     tls: Option<TlsAcceptor>,
     shutdown: watch::Receiver<bool>,
 ) {
-    let connections = Arc::new(Semaphore::new(config.max_connections));
+    let limits = Limits::new(config.max_connections);
     let mut tasks = JoinSet::new();
     let mut shutdown = shutdown;
 
@@ -221,28 +222,22 @@ pub async fn serve(
             }
             Some(_) = tasks.join_next(), if !tasks.is_empty() => {}
             accepted = listener.accept() => {
-                let Ok((stream, _)) = accepted else {
+                let Ok((stream, peer)) = accepted else {
                     // Errors such as running out of file descriptors repeat until a connection
                     // closes, so retrying at once would keep a CPU core busy.
-                    tokio::time::sleep(Duration::from_millis(100)).await;
+                    sleep(Duration::from_millis(100)).await;
                     continue;
                 };
-                let permit = match connections.clone().try_acquire_owned() {
-                    Ok(permit) => permit,
-                    Err(_) => {
-                        drop(stream);
-                        continue;
-                    }
-                };
+                let (pending, evicted) = limits.admit(peer.ip());
                 let mut connection_shutdown = shutdown.clone();
                 let config = config.clone();
                 let tls = tls.clone();
                 tasks.spawn(async move {
-                    let _permit = permit;
                     tokio::select! {
                         biased;
                         _ = connection_shutdown.changed() => {}
-                        _ = serve_connection(stream, config, tls) => {}
+                        Ok(()) = evicted => {}
+                        _ = serve_connection(stream, config, tls, pending) => {}
                     }
                 });
             }
@@ -269,7 +264,14 @@ type ClientSocket = WebSocketStream<Box<dyn ClientStream>>;
 /// Total time for the TLS and WebSocket handshakes.
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
 
-async fn serve_connection(stream: TcpStream, config: Config, tls: Option<TlsAcceptor>) {
+async fn serve_connection(
+    stream: TcpStream,
+    config: Config,
+    tls: Option<TlsAcceptor>,
+    connection: PendingConnection,
+) {
+    let mut unauthenticated = Some(connection);
+    let mut _connection_permit = None;
     let handshake = async {
         let secure = tls.is_some();
         let stream: Box<dyn ClientStream> = match tls {
@@ -337,18 +339,22 @@ async fn serve_connection(stream: TcpStream, config: Config, tls: Option<TlsAcce
                         .await;
                         return;
                     };
-                    let auth_result = timeout_at(
-                        deadline.min(Instant::now() + Duration::from_secs(5)),
-                        authenticate_connection(&request, &mut backend, &config),
-                    )
-                    .await;
-                    let auth_result = match auth_result {
-                        Ok(result) => result,
-                        Err(_) => Err("Valkey authentication timed out".into()),
-                    };
-                    if let Err(message) = auth_result {
-                        let _ = send_response(&mut socket, encode_error(challenged, 401, &message))
-                            .await;
+                    let connection = unauthenticated
+                        .take()
+                        .expect("a connection authenticates once");
+                    match authenticate_connection(&request, &config, &connection, deadline).await {
+                        Ok(authenticated) => backend = Some(authenticated),
+                        Err(message) => {
+                            let response = encode_error(challenged, 401, &message);
+                            let _ = send_response(&mut socket, response).await;
+                            return;
+                        }
+                    }
+                    _connection_permit = connection.log_in();
+                    if _connection_permit.is_none() {
+                        let message = "The server has reached max-connections";
+                        let response = encode_error(challenged, 500, message);
+                        let _ = send_response(&mut socket, response).await;
                         return;
                     }
                     pending_bytes = 0;
@@ -471,9 +477,10 @@ fn is_loopback_origin(origin: &str) -> bool {
 
 async fn authenticate_connection(
     request: &Request,
-    backend: &mut Option<backend::BackendConnection>,
     config: &Config,
-) -> Result<(), String> {
+    connection: &PendingConnection,
+    deadline: Instant,
+) -> Result<backend::BackendConnection, String> {
     if !matches!(request.processor.as_str(), "" | "traversal")
         || request.args.len() > 2
         || !request.args.contains_key("sasl")
@@ -509,8 +516,31 @@ async fn authenticate_connection(
     if username.is_empty() || password.is_empty() {
         return Err("SASL username and password are required".into());
     }
-    *backend = Some(backend::authenticate(config.valkey_port, username, password).await?);
-    Ok(())
+    let Ok(permit) = timeout_at(deadline, connection.login_permit()).await else {
+        return Err("Too many failed logins from this address; try again later".into());
+    };
+    let (port, username, password) = (config.valkey_port, username.to_owned(), password.to_owned());
+    let login_deadline = deadline.min(Instant::now() + Duration::from_secs(5));
+    // A task of its own holds the permit, so that neither disconnecting nor an eviction shortens the
+    // delay after a failed login.
+    let checks = connection.login_checks();
+    let login = tokio::spawn(async move {
+        let check = async {
+            let _check = checks.acquire().await;
+            backend::authenticate(port, &username, &password).await
+        };
+        let result = timeout_at(login_deadline, check)
+            .await
+            .unwrap_or_else(|_| Err("Valkey authentication timed out".into()));
+        if result.is_err() {
+            sleep(FAILED_LOGIN_DELAY).await;
+        }
+        drop(permit);
+        result
+    });
+    login
+        .await
+        .unwrap_or_else(|_| Err("Valkey authentication failed".into()))
 }
 
 async fn execute_request(
