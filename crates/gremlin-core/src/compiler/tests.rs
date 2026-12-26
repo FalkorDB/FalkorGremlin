@@ -1471,6 +1471,28 @@ fn rejects_unsupported_filter_steps() {
             vec![step("has", vec![Value::Token(Token::Id), string("1")])],
             "has(T.id)",
         ),
+        (
+            vec![step("hasLabel", vec![predicate(false, "and", vec![])])],
+            "number of predicates",
+        ),
+        (
+            vec![step(
+                "hasLabel",
+                vec![predicate(
+                    false,
+                    "not",
+                    vec![predicate(false, "eq", vec![string("a")]); 2],
+                )],
+            )],
+            "number of predicates",
+        ),
+        (
+            vec![step(
+                "hasLabel",
+                vec![predicate(false, "or", vec![string("a")])],
+            )],
+            "requires predicates",
+        ),
     ] {
         let mut traversal = vec![step("V", vec![])];
         traversal.extend(steps);
@@ -1485,7 +1507,7 @@ fn compiles_label_predicates_tokens_and_both_vertices() {
     for (steps, expected) in [
         (
             vec![step("hasLabel", vec![predicate(false, "neq", person())])],
-            "WHERE NOT (any(label IN labels(v0) WHERE label = $p0)) WITH",
+            "WHERE NOT any(label IN labels(v0) WHERE label = $p0) WITH",
         ),
         (
             vec![step(
@@ -1496,7 +1518,37 @@ fn compiles_label_predicates_tokens_and_both_vertices() {
                     vec![predicate(true, "notContaining", person())],
                 )],
             )],
-            "WHERE NOT (NOT (any(label IN labels(v0) WHERE label CONTAINS $p0))) WITH",
+            "WHERE any(label IN labels(v0) WHERE label CONTAINS $p0) WITH",
+        ),
+        (
+            vec![step(
+                "hasLabel",
+                vec![predicate(
+                    false,
+                    "and",
+                    vec![
+                        predicate(false, "gt", vec![string("F")]),
+                        predicate(false, "neq", person()),
+                        predicate(false, "lt", vec![string("P")]),
+                    ],
+                )],
+            )],
+            "WHERE (any(label IN labels(v0) WHERE (label > $p0 AND label < $p1)) AND NOT any(label IN labels(v0) WHERE (label = $p2))) WITH",
+        ),
+        (
+            // The Java driver sends not(a and b) this way.
+            vec![step(
+                "hasLabel",
+                vec![predicate(
+                    false,
+                    "or",
+                    vec![
+                        predicate(false, "not", vec![predicate(false, "gt", vec![string("F")])]),
+                        predicate(false, "not", vec![predicate(false, "lt", vec![string("P")])]),
+                    ],
+                )],
+            )],
+            "WHERE NOT any(label IN labels(v0) WHERE (label > $p0 AND label < $p1)) WITH",
         ),
         (
             vec![step(
