@@ -264,8 +264,8 @@ data/UUID.feature	g_injectXuuidX_isXtypeOfXGType_UUIDXX_groupCount	unsupported	r
 filter/Aggregate.feature	g_V_aggregateXxX_byXnameX_byXageX_capXxX	pass	client-side: the expected error is raised before any request reaches FalkorGremlin
 filter/Aggregate.feature	g_V_localXaggregateXxX_byXnameXX_byXageX_capXxX	pass	client-side: the expected error is raised before any request reaches FalkorGremlin
 filter/All.feature	g_V_valuesXageX_allXgtX32XX	unsupported	rejected: 498 Unsupported traversal step 'all'
-filter/All.feature	g_V_valuesXageX_order_byXdescX_fold_allXgtX10XX	unsupported	rejected: 498 Unsupported traversal step 'fold'
-filter/All.feature	g_V_valuesXageX_order_byXdescX_fold_allXgtX30XX	unsupported	rejected: 498 Unsupported traversal step 'fold'
+filter/All.feature	g_V_valuesXageX_order_byXdescX_fold_allXgtX10XX	unsupported	rejected: 498 Traversal step 'all' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+filter/All.feature	g_V_valuesXageX_order_byXdescX_fold_allXgtX30XX	unsupported	rejected: 498 Traversal step 'all' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
 filter/All.feature	g_V_valuesXageX_whereXisXP_gtX33XXX_fold_allXgtX33XX	unsupported	rejected: 498 where() requires an element traverser
 filter/All.feature	g_injectX3_threeX_allXeqX3XX	unsupported	rejected: 498 Only V() and E() traversals are supported
 filter/All.feature	g_injectX5_8_10_10_7X_allXgteX7XX	unsupported	rejected: 498 Only V() and E() traversals are supported
@@ -281,9 +281,9 @@ filter/And.feature	g_V_asXaX_andXselectXaX_selectXaXX	unsupported	rejected: 498 
 filter/And.feature	g_V_asXaX_outXknowsX_and_outXcreatedX_inXcreatedX_asXaX_name	unsupported	rejected: 498 and() requires at least one traversal; the infix form is not supported
 filter/And.feature	g_V_hasXname_markoX_and_hasXname_markoX_and_hasXname_markoX	unsupported	rejected: 498 and() requires at least one traversal; the infix form is not supported
 filter/Any.feature	g_V_valuesXageX_anyXgtX32XX	unsupported	rejected: 498 Unsupported traversal step 'any'
-filter/Any.feature	g_V_valuesXageX_order_byXdescX_fold_anyXeqX29XX	unsupported	rejected: 498 Unsupported traversal step 'fold'
-filter/Any.feature	g_V_valuesXageX_order_byXdescX_fold_anyXgtX10XX	unsupported	rejected: 498 Unsupported traversal step 'fold'
-filter/Any.feature	g_V_valuesXageX_order_byXdescX_fold_anyXgtX42XX	unsupported	rejected: 498 Unsupported traversal step 'fold'
+filter/Any.feature	g_V_valuesXageX_order_byXdescX_fold_anyXeqX29XX	unsupported	rejected: 498 Traversal step 'any' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+filter/Any.feature	g_V_valuesXageX_order_byXdescX_fold_anyXgtX10XX	unsupported	rejected: 498 Traversal step 'any' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+filter/Any.feature	g_V_valuesXageX_order_byXdescX_fold_anyXgtX42XX	unsupported	rejected: 498 Traversal step 'any' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
 filter/Any.feature	g_injectX3_threeX_anyXeqX3XX	unsupported	rejected: 498 Only V() and E() traversals are supported
 filter/Any.feature	g_injectX5_8_10_10_7X_anyXeqX7XX	unsupported	rejected: 498 Only V() and E() traversals are supported
 filter/Any.feature	g_injectX7X_anyXeqX7XX	unsupported	rejected: 498 Only V() and E() traversals are supported
@@ -308,14 +308,14 @@ filter/Dedup.feature	g_V_asXaX_out_asXbX_in_asXcX_dedupXa_bX_path_byXnameX	unsup
 filter/Dedup.feature	g_V_asXaX_repeatXbothX_timesX3X_emit_name_asXbX_group_byXselectXaXX_byXselectXbX_dedup_order_foldX_selectXvaluesX_unfold_dedup	unsupported	rejected: 498 Unsupported GraphBinary type 0x17 (COLUMN)
 filter/Dedup.feature	g_V_bothE_properties_dedup_count	unsupported	rejected: 498 Unsupported traversal step 'properties'
 filter/Dedup.feature	g_V_both_both_dedup	pass	
-filter/Dedup.feature	g_V_both_both_dedup_byXlabelX	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), drop(), or property()
-filter/Dedup.feature	g_V_both_both_dedup_byXoutE_countX_name	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), drop(), or property()
+filter/Dedup.feature	g_V_both_both_dedup_byXlabelX	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), fold(), sum(), min(), max(), mean(), drop(), or property()
+filter/Dedup.feature	g_V_both_both_dedup_byXoutE_countX_name	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), fold(), sum(), min(), max(), mean(), drop(), or property()
 filter/Dedup.feature	g_V_both_both_name_dedup	pass	
-filter/Dedup.feature	g_V_both_dedup_age_name	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), drop(), or property()
-filter/Dedup.feature	g_V_both_dedup_name	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), drop(), or property()
+filter/Dedup.feature	g_V_both_dedup_age_name	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), fold(), sum(), min(), max(), mean(), drop(), or property()
+filter/Dedup.feature	g_V_both_dedup_name	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), fold(), sum(), min(), max(), mean(), drop(), or property()
 filter/Dedup.feature	g_V_both_group_by_byXout_dedup_foldX_unfold_selectXvaluesX_unfold_out_order_byXnameX_limitX1X_valuesXnameX	unsupported	rejected: 498 Unsupported GraphBinary type 0x17 (COLUMN)
 filter/Dedup.feature	g_V_both_hasXlabel_softwareX_dedup_byXlangX_byXnameX_name	pass	client-side: the expected error is raised before any request reaches FalkorGremlin
-filter/Dedup.feature	g_V_both_hasXlabel_softwareX_dedup_byXlangX_name	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), drop(), or property()
+filter/Dedup.feature	g_V_both_hasXlabel_softwareX_dedup_byXlangX_name	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), fold(), sum(), min(), max(), mean(), drop(), or property()
 filter/Dedup.feature	g_V_both_properties_dedup_count	unsupported	rejected: 498 Unsupported traversal step 'properties'
 filter/Dedup.feature	g_V_both_properties_properties_dedup_count	unsupported	dataset: crew graph: meta-properties are not representable in FalkorDB
 filter/Dedup.feature	g_V_groupCount_selectXvaluesX_unfold_dedup	unsupported	rejected: 498 Unsupported GraphBinary type 0x17 (COLUMN)
@@ -465,8 +465,8 @@ filter/Is.feature	g_V_valuesXageX_isXlte_30varX	mismatch	result: AssertionError 
 filter/Is.feature	g_V_whereXinXcreatedX_count_isX1XX_valuesXnameX	unsupported	rejected: 498 Unsupported step 'count' inside where()
 filter/Is.feature	g_V_whereXinXcreatedX_count_isXgte_2XX_valuesXnameX	unsupported	rejected: 498 Unsupported step 'count' inside where()
 filter/None.feature	g_V_valuesXageX_noneXgtX32XX	unsupported	rejected: 498 Unsupported traversal step 'none'
-filter/None.feature	g_V_valuesXageX_order_byXdescX_fold_noneXgtX30XX	unsupported	rejected: 498 Unsupported traversal step 'fold'
-filter/None.feature	g_V_valuesXageX_order_byXdescX_fold_noneXltX10XX	unsupported	rejected: 498 Unsupported traversal step 'fold'
+filter/None.feature	g_V_valuesXageX_order_byXdescX_fold_noneXgtX30XX	unsupported	rejected: 498 Traversal step 'none' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+filter/None.feature	g_V_valuesXageX_order_byXdescX_fold_noneXltX10XX	unsupported	rejected: 498 Traversal step 'none' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
 filter/None.feature	g_V_valuesXageX_whereXisXP_gtX33XXX_fold_noneXlteX33XX	unsupported	rejected: 498 where() requires an element traverser
 filter/None.feature	g_injectX3_threeX_noneXeqX3XX	unsupported	rejected: 498 Only V() and E() traversals are supported
 filter/None.feature	g_injectX5_8_10_10_7X_noneXltX7XX	unsupported	rejected: 498 Only V() and E() traversals are supported
@@ -788,19 +788,19 @@ map/Coalesce.feature	g_V_coalesceXoutEXknowsX_outEXcreatedXX_otherV_path_byXname
 map/Coalesce.feature	g_V_coalesceXoutXfooX_outXbarXX	unsupported	rejected: 498 Unsupported traversal step 'coalesce'
 map/Coalesce.feature	g_V_coalesceXoutXlikesX_outXknowsX_inXcreatedXX_groupCount_byXnameX	unsupported	rejected: 498 Unsupported traversal step 'coalesce'
 map/Coalesce.feature	g_V_outXcreatedX_order_byXnameX_coalesceXname_constantXxXX	unsupported	rejected: 498 Unsupported traversal step 'coalesce'
-map/Combine.feature	g_V_fold_combineXVX	unsupported	rejected: 498 Unsupported traversal step 'fold'
-map/Combine.feature	g_V_fold_combineXconstantXnullXX	unsupported	rejected: 498 Unsupported traversal step 'fold'
+map/Combine.feature	g_V_fold_combineXVX	unsupported	rejected: 498 Traversal step 'combine' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+map/Combine.feature	g_V_fold_combineXconstantXnullXX	unsupported	rejected: 498 Traversal step 'combine' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
 map/Combine.feature	g_V_out_out_path_byXnameX_combineXdave_kelvinX	unsupported	rejected: 498 Unsupported traversal step 'combine'
 map/Combine.feature	g_V_out_out_path_byXnameX_combineXempty_listX	unsupported	rejected: 498 Unsupported traversal step 'combine'
 map/Combine.feature	g_V_out_path_byXvaluesXnameX_toUpperX_combineXMARKOX	unsupported	rejected: 498 by() after select() or path() supports a property key, T.id, or T.label
 map/Combine.feature	g_V_valueMapXlocationX_selectXvaluesX_unfold_combineXseattle_vancouverX_orderXlocalX	unsupported	dataset: crew graph: meta-properties are not representable in FalkorDB
-map/Combine.feature	g_V_valuesXageX_order_byXdescX_fold_combineXV_valuesXageX_order_byXdescX_foldX	unsupported	rejected: 498 Unsupported traversal step 'fold'
-map/Combine.feature	g_V_valuesXageX_order_fold_combineXconstantX27X_foldX	unsupported	rejected: 498 Unsupported traversal step 'fold'
+map/Combine.feature	g_V_valuesXageX_order_byXdescX_fold_combineXV_valuesXageX_order_byXdescX_foldX	unsupported	rejected: 498 Traversal step 'combine' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+map/Combine.feature	g_V_valuesXageX_order_fold_combineXconstantX27X_foldX	unsupported	rejected: 498 Traversal step 'combine' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
 map/Combine.feature	g_V_valuesXnameX_combineXV_foldX	unsupported	rejected: 498 Unsupported traversal step 'combine'
-map/Combine.feature	g_V_valuesXnameX_fold_combineX2X	unsupported	rejected: 498 Unsupported traversal step 'fold'
-map/Combine.feature	g_V_valuesXnameX_fold_combineXV_valuesXnonexistantX_foldX_unfold	unsupported	rejected: 498 Unsupported traversal step 'fold'
-map/Combine.feature	g_V_valuesXnameX_fold_combineXnullX	unsupported	rejected: 498 Unsupported traversal step 'fold'
-map/Combine.feature	g_V_valuesXnonexistantX_fold_combineXV_valuesXnameX_foldX_unfold	unsupported	rejected: 498 Unsupported traversal step 'fold'
+map/Combine.feature	g_V_valuesXnameX_fold_combineX2X	unsupported	rejected: 498 Traversal step 'combine' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+map/Combine.feature	g_V_valuesXnameX_fold_combineXV_valuesXnonexistantX_foldX_unfold	unsupported	rejected: 498 Traversal step 'combine' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+map/Combine.feature	g_V_valuesXnameX_fold_combineXnullX	unsupported	rejected: 498 Traversal step 'combine' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+map/Combine.feature	g_V_valuesXnonexistantX_fold_combineXV_valuesXnameX_foldX_unfold	unsupported	rejected: 498 Traversal step 'combine' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
 map/Combine.feature	g_injectX3_threeX_combineXfive_three_7X	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/Combine.feature	g_injectXa_null_bX_combineXa_cX	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/Combine.feature	g_injectXa_null_bX_combineXa_null_cX	unsupported	rejected: 498 Only V() and E() traversals are supported
@@ -824,10 +824,10 @@ map/Concat.feature	g_injectXnull_aX_concat_Xnull_bX	unsupported	rejected: 498 On
 map/Conjoin.feature	g_V_out_out_path_byXnameX_conjoinXX	unsupported	rejected: 498 Unsupported traversal step 'conjoin'
 map/Conjoin.feature	g_V_out_path_byXvaluesXnameX_toUpperX_conjoinXMARKOX	unsupported	rejected: 498 by() after select() or path() supports a property key, T.id, or T.label
 map/Conjoin.feature	g_V_valueMapXlocationX_selectXvaluesX_unfold_orderXlocalX_conjoinX1X	unsupported	dataset: crew graph: meta-properties are not representable in FalkorDB
-map/Conjoin.feature	g_V_valuesXageX_order_fold_conjoinX_X	unsupported	rejected: 498 Unsupported traversal step 'fold'
+map/Conjoin.feature	g_V_valuesXageX_order_fold_conjoinX_X	unsupported	rejected: 498 Traversal step 'conjoin' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
 map/Conjoin.feature	g_V_valuesXnameX_conjoinX1X	unsupported	rejected: 498 Unsupported traversal step 'conjoin'
-map/Conjoin.feature	g_V_valuesXnameX_order_fold_conjoinX_X	unsupported	rejected: 498 Unsupported traversal step 'fold'
-map/Conjoin.feature	g_V_valuesXnonexistantX_fold_conjoinX_X	unsupported	rejected: 498 Unsupported traversal step 'fold'
+map/Conjoin.feature	g_V_valuesXnameX_order_fold_conjoinX_X	unsupported	rejected: 498 Traversal step 'conjoin' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+map/Conjoin.feature	g_V_valuesXnonexistantX_fold_conjoinX_X	unsupported	rejected: 498 Traversal step 'conjoin' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
 map/Conjoin.feature	g_injectX3_threeX_conjoinX_X	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/Conjoin.feature	g_injectXa_null_bX_conjoinXxyzX	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/Conjoin.feature	g_injectXmarkoX_conjoinX_X	unsupported	rejected: 498 Only V() and E() traversals are supported
@@ -836,7 +836,7 @@ map/Conjoin.feature	g_injectXnull_a_null_bX_conjoinXplusX	unsupported	rejected: 
 map/Conjoin.feature	g_injectXnull_nullX_conjoinXplusX	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/ConnectedComponent.feature	g_V_connectedComponent_hasXcomponentX	unsupported	rejected: 498 Unsupported traversal step 'connectedComponent'
 map/ConnectedComponent.feature	g_V_connectedComponent_withXEDGES_bothEXknowsXX_withXPROPERTY_NAME_clusterX_project_byXnameX_byXclusterX	unsupported	rejected: 498 Unsupported traversal step 'connectedComponent'
-map/ConnectedComponent.feature	g_V_dedup_connectedComponent_hasXcomponentX	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), drop(), or property()
+map/ConnectedComponent.feature	g_V_dedup_connectedComponent_hasXcomponentX	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), fold(), sum(), min(), max(), mean(), drop(), or property()
 map/ConnectedComponent.feature	g_V_hasLabelXsoftwareX_connectedComponent_project_byXnameX_byXcomponentX	unsupported	rejected: 498 Unsupported traversal step 'connectedComponent'
 map/Constant.feature	g_V_chooseXhasLabelXpersonX_valuesXnameX_constantXinhumanXX	unsupported	rejected: 498 Unsupported step 'constant' inside choose()
 map/Constant.feature	g_V_constantX123X	unsupported	rejected: 498 Unsupported traversal step 'constant'
@@ -867,38 +867,38 @@ map/DateDiff.feature	g_V_valuesXbirthdayX_asDate_dateDiffXdatetimeX19700101T0000
 map/DateDiff.feature	g_injectXdatetimeXstr1XX_dateDiffXconstantXdatetimeXstr2XXX	unsupported	rejected: 498 Unsupported GraphBinary type 0x88 (OFFSETDATETIME)
 map/DateDiff.feature	g_injectXdatetimeXstr1XX_dateDiffXdatetimeXstr2XX	unsupported	rejected: 498 Unsupported GraphBinary type 0x88 (OFFSETDATETIME)
 map/DateDiff.feature	g_injectXdatetimeXstr1XX_dateDiffXinjectXdatetimeXstr2XXX	unsupported	rejected: 498 Unsupported GraphBinary type 0x88 (OFFSETDATETIME)
-map/Difference.feature	g_V_fold_differenceXVX	unsupported	rejected: 498 Unsupported traversal step 'fold'
-map/Difference.feature	g_V_fold_differenceXconstantXnullXX	unsupported	rejected: 498 Unsupported traversal step 'fold'
+map/Difference.feature	g_V_fold_differenceXVX	unsupported	rejected: 498 Traversal step 'difference' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+map/Difference.feature	g_V_fold_differenceXconstantXnullXX	unsupported	rejected: 498 Traversal step 'difference' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
 map/Difference.feature	g_V_out_out_path_byXnameX_differenceXdave_kelvinX	unsupported	rejected: 498 Unsupported traversal step 'difference'
 map/Difference.feature	g_V_out_out_path_byXnameX_differenceXempty_listX	unsupported	rejected: 498 Unsupported traversal step 'difference'
 map/Difference.feature	g_V_out_out_path_byXnameX_differenceXrippleX	unsupported	rejected: 498 Unsupported traversal step 'difference'
 map/Difference.feature	g_V_out_path_byXvaluesXnameX_toUpperX_differenceXMARKOX	unsupported	rejected: 498 by() after select() or path() supports a property key, T.id, or T.label
 map/Difference.feature	g_V_valueMapXlocationX_selectXvaluesX_unfold_differenceXseattle_vancouverX	unsupported	dataset: crew graph: meta-properties are not representable in FalkorDB
-map/Difference.feature	g_V_valuesXageX_fold_differenceXV_valuesXageX_foldX	unsupported	rejected: 498 Unsupported traversal step 'fold'
-map/Difference.feature	g_V_valuesXageX_fold_differenceXconstantX27X_foldX	unsupported	rejected: 498 Unsupported traversal step 'fold'
+map/Difference.feature	g_V_valuesXageX_fold_differenceXV_valuesXageX_foldX	unsupported	rejected: 498 Traversal step 'difference' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+map/Difference.feature	g_V_valuesXageX_fold_differenceXconstantX27X_foldX	unsupported	rejected: 498 Traversal step 'difference' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
 map/Difference.feature	g_V_valuesXnameX_differenceXV_foldX	unsupported	rejected: 498 Unsupported traversal step 'difference'
-map/Difference.feature	g_V_valuesXnameX_fold_differenceX2X	unsupported	rejected: 498 Unsupported traversal step 'fold'
-map/Difference.feature	g_V_valuesXnameX_fold_differenceXV_valuesXnonexistantX_foldX	unsupported	rejected: 498 Unsupported traversal step 'fold'
-map/Difference.feature	g_V_valuesXnameX_fold_differenceXnullX	unsupported	rejected: 498 Unsupported traversal step 'fold'
-map/Difference.feature	g_V_valuesXnonexistantX_fold_differenceXV_valuesXnameX_foldX	unsupported	rejected: 498 Unsupported traversal step 'fold'
+map/Difference.feature	g_V_valuesXnameX_fold_differenceX2X	unsupported	rejected: 498 Traversal step 'difference' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+map/Difference.feature	g_V_valuesXnameX_fold_differenceXV_valuesXnonexistantX_foldX	unsupported	rejected: 498 Traversal step 'difference' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+map/Difference.feature	g_V_valuesXnameX_fold_differenceXnullX	unsupported	rejected: 498 Traversal step 'difference' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+map/Difference.feature	g_V_valuesXnonexistantX_fold_differenceXV_valuesXnameX_foldX	unsupported	rejected: 498 Traversal step 'difference' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
 map/Difference.feature	g_injectX3_threeX_differenceXfive_three_7X	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/Difference.feature	g_injectXa_null_bX_differenceXa_cX	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/Difference.feature	g_injectXa_null_bX_differenceXa_null_cX	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/Difference.feature	g_injectXmarkoX_differenceXV_valuesXnameX_foldX	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/Difference.feature	g_injectXnullX_differenceXinjectX1XX	unsupported	rejected: 498 Only V() and E() traversals are supported
-map/Disjunct.feature	g_V_fold_disjunctXVX	unsupported	rejected: 498 Unsupported traversal step 'fold'
-map/Disjunct.feature	g_V_fold_disjunctXconstantXnullXX	unsupported	rejected: 498 Unsupported traversal step 'fold'
+map/Disjunct.feature	g_V_fold_disjunctXVX	unsupported	rejected: 498 Traversal step 'disjunct' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+map/Disjunct.feature	g_V_fold_disjunctXconstantXnullXX	unsupported	rejected: 498 Traversal step 'disjunct' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
 map/Disjunct.feature	g_V_out_out_path_byXnameX_disjunctXdave_kelvinX	unsupported	rejected: 498 Unsupported traversal step 'disjunct'
 map/Disjunct.feature	g_V_out_out_path_byXnameX_disjunctXmarkoX	unsupported	rejected: 498 Unsupported traversal step 'disjunct'
 map/Disjunct.feature	g_V_out_out_path_byXnameX_disjunctXstephen_markoX	unsupported	rejected: 498 Unsupported traversal step 'disjunct'
 map/Disjunct.feature	g_V_out_path_byXvaluesXnameX_toUpperX_disjunctXMARKOX	unsupported	rejected: 498 by() after select() or path() supports a property key, T.id, or T.label
 map/Disjunct.feature	g_V_valueMapXlocationX_selectXvaluesX_unfold_disjunctXseattle_vancouverX	unsupported	dataset: crew graph: meta-properties are not representable in FalkorDB
-map/Disjunct.feature	g_V_valuesXageX_fold_disjunctXV_valuesXageX_foldX	unsupported	rejected: 498 Unsupported traversal step 'fold'
+map/Disjunct.feature	g_V_valuesXageX_fold_disjunctXV_valuesXageX_foldX	unsupported	rejected: 498 Traversal step 'disjunct' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
 map/Disjunct.feature	g_V_valuesXnameX_disjunctXV_foldX	unsupported	rejected: 498 Unsupported traversal step 'disjunct'
-map/Disjunct.feature	g_V_valuesXnameX_fold_disjunctX2X	unsupported	rejected: 498 Unsupported traversal step 'fold'
-map/Disjunct.feature	g_V_valuesXnameX_fold_disjunctXV_valuesXnonexistantX_foldX	unsupported	rejected: 498 Unsupported traversal step 'fold'
-map/Disjunct.feature	g_V_valuesXnameX_fold_disjunctXnullX	unsupported	rejected: 498 Unsupported traversal step 'fold'
-map/Disjunct.feature	g_V_valuesXnonexistantX_fold_disjunctXV_valuesXnameX_foldX	unsupported	rejected: 498 Unsupported traversal step 'fold'
+map/Disjunct.feature	g_V_valuesXnameX_fold_disjunctX2X	unsupported	rejected: 498 Traversal step 'disjunct' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+map/Disjunct.feature	g_V_valuesXnameX_fold_disjunctXV_valuesXnonexistantX_foldX	unsupported	rejected: 498 Traversal step 'disjunct' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+map/Disjunct.feature	g_V_valuesXnameX_fold_disjunctXnullX	unsupported	rejected: 498 Traversal step 'disjunct' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+map/Disjunct.feature	g_V_valuesXnonexistantX_fold_disjunctXV_valuesXnameX_foldX	unsupported	rejected: 498 Traversal step 'disjunct' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
 map/Disjunct.feature	g_injectX3_threeX_disjunctXfive_three_7X	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/Disjunct.feature	g_injectXa_null_bX_disjunctXa_cX	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/Disjunct.feature	g_injectXa_null_bX_disjunctXa_null_cX	unsupported	rejected: 498 Only V() and E() traversals are supported
@@ -944,8 +944,8 @@ map/FlatMap.feature	g_V_asXaX_flatMapXselectXaXX	unsupported	rejected: 498 Unsup
 map/FlatMap.feature	g_V_flatMapXout_outX_path	unsupported	rejected: 498 Unsupported traversal step 'flatMap'
 map/FlatMap.feature	g_V_valuesXnameX_flatMapXsplitXaX_unfoldX	unsupported	rejected: 498 Unsupported traversal step 'flatMap'
 map/Fold.feature	g_V_age_foldX0_plusX	unsupported	rejected: 498 Unsupported GraphBinary type 0x19 (OPERATOR)
-map/Fold.feature	g_V_fold	unsupported	rejected: 498 Unsupported traversal step 'fold'
-map/Fold.feature	g_V_fold_unfold	unsupported	rejected: 498 Unsupported traversal step 'fold'
+map/Fold.feature	g_V_fold	pass	
+map/Fold.feature	g_V_fold_unfold	unsupported	rejected: 498 Traversal step 'unfold' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
 map/Fold.feature	g_injectXa1_b2X_foldXm_addAllX	unsupported	rejected: 498 Unsupported GraphBinary type 0x19 (OPERATOR)
 map/Fold.feature	g_injectXa1_b2_b4X_foldXm_addAllX	unsupported	rejected: 498 Unsupported GraphBinary type 0x19 (OPERATOR)
 map/Fold.feature	g_injectXlist1_list2X_fold	unsupported	rejected: 498 Only V() and E() traversals are supported
@@ -966,18 +966,18 @@ map/Index.feature	g_V_hasLabelXpersonX_name_fold_orderXlocalX_index_withXmapX	un
 map/Index.feature	g_V_hasLabelXsoftwareX_index_unfold	unsupported	rejected: 498 Unsupported traversal step 'index'
 map/Index.feature	g_V_hasLabelXsoftwareX_name_fold_orderXlocalX_index_unfold_order_byXtailXlocal_1XX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Index.feature	g_V_hasLabelXsoftwareX_order_byXnameX_index_withXmapX	unsupported	rejected: 498 Unsupported traversal step 'index'
-map/Intersect.feature	g_V_fold_intersectXVX	unsupported	rejected: 498 Unsupported traversal step 'fold'
-map/Intersect.feature	g_V_fold_intersectXconstantXnullXX	unsupported	rejected: 498 Unsupported traversal step 'fold'
+map/Intersect.feature	g_V_fold_intersectXVX	unsupported	rejected: 498 Traversal step 'intersect' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+map/Intersect.feature	g_V_fold_intersectXconstantXnullXX	unsupported	rejected: 498 Traversal step 'intersect' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
 map/Intersect.feature	g_V_out_out_path_byXnameX_intersectXdave_kelvinX	unsupported	rejected: 498 Unsupported traversal step 'intersect'
 map/Intersect.feature	g_V_out_path_byXvaluesXnameX_toUpperX_intersectXMARKOX	unsupported	rejected: 498 by() after select() or path() supports a property key, T.id, or T.label
 map/Intersect.feature	g_V_valueMapXlocationX_selectXvaluesX_unfold_intersectXseattle_vancouverX	unsupported	dataset: crew graph: meta-properties are not representable in FalkorDB
 map/Intersect.feature	g_V_valuesXageX_fold_intersectXV_valuesXageX_foldX_order_local	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
-map/Intersect.feature	g_V_valuesXageX_fold_intersectX___constantX27X_foldX	unsupported	rejected: 498 Unsupported traversal step 'fold'
-map/Intersect.feature	g_V_valuesXnameX_fold_intersectX2X	unsupported	rejected: 498 Unsupported traversal step 'fold'
-map/Intersect.feature	g_V_valuesXnameX_fold_intersectXV_valuesXnonexistantX_foldX	unsupported	rejected: 498 Unsupported traversal step 'fold'
-map/Intersect.feature	g_V_valuesXnameX_fold_intersectXnullX	unsupported	rejected: 498 Unsupported traversal step 'fold'
+map/Intersect.feature	g_V_valuesXageX_fold_intersectX___constantX27X_foldX	unsupported	rejected: 498 Traversal step 'intersect' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+map/Intersect.feature	g_V_valuesXnameX_fold_intersectX2X	unsupported	rejected: 498 Traversal step 'intersect' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+map/Intersect.feature	g_V_valuesXnameX_fold_intersectXV_valuesXnonexistantX_foldX	unsupported	rejected: 498 Traversal step 'intersect' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+map/Intersect.feature	g_V_valuesXnameX_fold_intersectXnullX	unsupported	rejected: 498 Traversal step 'intersect' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
 map/Intersect.feature	g_V_valuesXnameX_intersectXV_foldX	unsupported	rejected: 498 Unsupported traversal step 'intersect'
-map/Intersect.feature	g_V_valuesXnonexistantX_fold_intersectXV_valuesXnameX_foldX	unsupported	rejected: 498 Unsupported traversal step 'fold'
+map/Intersect.feature	g_V_valuesXnonexistantX_fold_intersectXV_valuesXnameX_foldX	unsupported	rejected: 498 Traversal step 'intersect' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
 map/Intersect.feature	g_injectX3_threeX_intersectXfive_three_7X	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/Intersect.feature	g_injectXa_null_bX_intersectXa_cX	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/Intersect.feature	g_injectXa_null_bX_intersectXa_null_cX	unsupported	rejected: 498 Only V() and E() traversals are supported
@@ -1053,17 +1053,17 @@ map/Math.feature	g_withSackX1X_injectX1X_repeatXsackXsumX_byXconstantX1XXX_times
 map/Math.feature	g_withSideEffectXx_100X_V_age_mathX__plus_xX	unsupported	rejected: 498 Unsupported traversal source instruction 'withSideEffect'
 map/Max.feature	g_VX1X_valuesXageX_maxXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Max.feature	g_V_age_fold_maxXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
-map/Max.feature	g_V_age_max	unsupported	rejected: 498 Unsupported traversal step 'max'
+map/Max.feature	g_V_age_max	mismatch	result: AssertionError Expected: iterable with items [<35>] in any order but: not matched: <35L>
 map/Max.feature	g_V_aggregateXaX_byXageX_capXaX_maxXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Max.feature	g_V_aggregateXaX_byXageX_capXaX_unfold_max	unsupported	rejected: 498 Unsupported traversal step 'aggregate'
 map/Max.feature	g_V_aggregateXaX_byXfooX_capXaX_maxXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Max.feature	g_V_aggregateXaX_byXfooX_capXaX_unfold_max	unsupported	rejected: 498 Unsupported traversal step 'aggregate'
 map/Max.feature	g_V_foo_fold_maxXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
-map/Max.feature	g_V_foo_max	unsupported	rejected: 498 Unsupported traversal step 'max'
+map/Max.feature	g_V_foo_max	pass	
 map/Max.feature	g_V_hasLabelXsoftwareX_group_byXnameX_byXbothE_weight_maxX	unsupported	rejected: 498 Unsupported traversal step 'group'
 map/Max.feature	g_V_localXunionXvaluesXageX_outE_valuesXweightXX_foldX_maxXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Max.feature	g_V_name_fold_maxXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
-map/Max.feature	g_V_name_max	unsupported	rejected: 498 Unsupported traversal step 'max'
+map/Max.feature	g_V_name_max	pass	
 map/Max.feature	g_V_repeatXbothX_timesX5X_age_max	unsupported	rejected: 498 Unsupported traversal step 'repeat'
 map/Max.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXageX_capXaX_maxXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Max.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXageX_capXaX_unfold_max	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
@@ -1071,13 +1071,13 @@ map/Max.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXfooX_ca
 map/Max.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXfooX_capXaX_unfold_max	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
 map/Mean.feature	g_VX1X_valuesXageX_meanXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Mean.feature	g_V_age_fold_meanXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
-map/Mean.feature	g_V_age_mean	unsupported	rejected: 498 Unsupported traversal step 'mean'
+map/Mean.feature	g_V_age_mean	pass	
 map/Mean.feature	g_V_aggregateXaX_byXageX_capXaX_unfold_mean	unsupported	rejected: 498 Unsupported traversal step 'aggregate'
 map/Mean.feature	g_V_aggregateXaX_byXageX_meanXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Mean.feature	g_V_aggregateXaX_byXfooX_capXaX_unfold_mean	unsupported	rejected: 498 Unsupported traversal step 'aggregate'
 map/Mean.feature	g_V_aggregateXaX_byXfooX_meanXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Mean.feature	g_V_foo_fold_meanXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
-map/Mean.feature	g_V_foo_mean	unsupported	rejected: 498 Unsupported traversal step 'mean'
+map/Mean.feature	g_V_foo_mean	pass	
 map/Mean.feature	g_V_hasLabelXsoftwareX_group_byXnameX_byXbothE_weight_meanX	unsupported	rejected: 498 Unsupported traversal step 'group'
 map/Mean.feature	g_V_localXunionXvaluesXageX_outE_valuesXweightXX_foldX_meanXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Mean.feature	g_injectXlistXnull_10_20_nullXX_meanXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
@@ -1088,22 +1088,22 @@ map/Mean.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXfooX_c
 map/Mean.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXfooX_meanXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Merge.feature	g_V_asXnameX_projectXnameX_byXnameX_mergeXother_blueprintX	unsupported	rejected: 498 Unsupported traversal step 'project'
 map/Merge.feature	g_V_elementMap_mergeXconstantXaXX	unsupported	rejected: 498 Unsupported traversal step 'merge'
-map/Merge.feature	g_V_fold_mergeXVX	unsupported	rejected: 498 Unsupported traversal step 'fold'
-map/Merge.feature	g_V_fold_mergeXV_asXaX_projectXaX_byXnameXX	unsupported	rejected: 498 Unsupported traversal step 'fold'
-map/Merge.feature	g_V_fold_mergeXconstantXnullXX	unsupported	rejected: 498 Unsupported traversal step 'fold'
-map/Merge.feature	g_V_fold_mergeXk_vX	unsupported	rejected: 498 Unsupported traversal step 'fold'
+map/Merge.feature	g_V_fold_mergeXVX	unsupported	rejected: 498 Traversal step 'merge' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+map/Merge.feature	g_V_fold_mergeXV_asXaX_projectXaX_byXnameXX	unsupported	rejected: 498 Traversal step 'merge' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+map/Merge.feature	g_V_fold_mergeXconstantXnullXX	unsupported	rejected: 498 Traversal step 'merge' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+map/Merge.feature	g_V_fold_mergeXk_vX	unsupported	rejected: 498 Traversal step 'merge' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
 map/Merge.feature	g_V_hasXname_markoX_elementMap_mergeXV_hasXname_lopX_elementMapX	unsupported	rejected: 498 Unsupported traversal step 'merge'
 map/Merge.feature	g_V_out_out_path_byXnameX_mergeXdave_kelvinX	unsupported	rejected: 498 Unsupported traversal step 'merge'
 map/Merge.feature	g_V_out_out_path_byXnameX_mergeXempty_listX	unsupported	rejected: 498 Unsupported traversal step 'merge'
 map/Merge.feature	g_V_out_path_byXvaluesXnameX_toUpperX_mergeXMARKOX	unsupported	rejected: 498 by() after select() or path() supports a property key, T.id, or T.label
 map/Merge.feature	g_V_valueMapXlocationX_selectXvaluesX_unfold_mergeXseattle_vancouverX	unsupported	dataset: crew graph: meta-properties are not representable in FalkorDB
-map/Merge.feature	g_V_valuesXageX_fold_mergeXV_valuesXageX_foldX	unsupported	rejected: 498 Unsupported traversal step 'fold'
-map/Merge.feature	g_V_valuesXageX_fold_mergeXconstantX27X_foldX	unsupported	rejected: 498 Unsupported traversal step 'fold'
-map/Merge.feature	g_V_valuesXnameX_fold_mergeX2X	unsupported	rejected: 498 Unsupported traversal step 'fold'
-map/Merge.feature	g_V_valuesXnameX_fold_mergeXV_valuesXnonexistantX_foldX	unsupported	rejected: 498 Unsupported traversal step 'fold'
-map/Merge.feature	g_V_valuesXnameX_fold_mergeXnullX	unsupported	rejected: 498 Unsupported traversal step 'fold'
+map/Merge.feature	g_V_valuesXageX_fold_mergeXV_valuesXageX_foldX	unsupported	rejected: 498 Traversal step 'merge' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+map/Merge.feature	g_V_valuesXageX_fold_mergeXconstantX27X_foldX	unsupported	rejected: 498 Traversal step 'merge' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+map/Merge.feature	g_V_valuesXnameX_fold_mergeX2X	unsupported	rejected: 498 Traversal step 'merge' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+map/Merge.feature	g_V_valuesXnameX_fold_mergeXV_valuesXnonexistantX_foldX	unsupported	rejected: 498 Traversal step 'merge' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+map/Merge.feature	g_V_valuesXnameX_fold_mergeXnullX	unsupported	rejected: 498 Traversal step 'merge' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
 map/Merge.feature	g_V_valuesXnameX_mergeXV_foldX	unsupported	rejected: 498 Unsupported traversal step 'merge'
-map/Merge.feature	g_V_valuesXnonexistantX_fold_mergeXV_valuesXnameX_foldX	unsupported	rejected: 498 Unsupported traversal step 'fold'
+map/Merge.feature	g_V_valuesXnonexistantX_fold_mergeXV_valuesXnameX_foldX	unsupported	rejected: 498 Traversal step 'merge' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
 map/Merge.feature	g_injectX3_threeX_mergeXfive_three_7X	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/Merge.feature	g_injectXa_null_bX_mergeXa_cX	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/Merge.feature	g_injectXa_null_bX_mergeXa_null_cX	unsupported	rejected: 498 Only V() and E() traversals are supported
@@ -1247,18 +1247,18 @@ map/MergeVertex.feature	g_withSideEffectXm_age_19X_V_hasXperson_name_markoX_merg
 map/MergeVertex.feature	g_withSideEffect_mergeV_label_dynamic_override_prohibited	unsupported	rejected: 498 Unsupported traversal source instruction 'withSideEffect'
 map/Min.feature	g_VX1X_valuesXageX_minXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Min.feature	g_V_age_fold_minXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
-map/Min.feature	g_V_age_min	unsupported	rejected: 498 Unsupported traversal step 'min'
+map/Min.feature	g_V_age_min	mismatch	result: AssertionError Expected: iterable with items [<27>] in any order but: not matched: <27L>
 map/Min.feature	g_V_aggregateXaX_byXageX_capXaX_minXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Min.feature	g_V_aggregateXaX_byXageX_capXaX_unfold_min	unsupported	rejected: 498 Unsupported traversal step 'aggregate'
 map/Min.feature	g_V_aggregateXaX_byXfooX_capXaX_minXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Min.feature	g_V_aggregateXaX_byXfooX_capXaX_unfold_min	unsupported	rejected: 498 Unsupported traversal step 'aggregate'
 map/Min.feature	g_V_foo_fold_minXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Min.feature	g_V_foo_injectX9999999999X_min	unsupported	rejected: 498 Unsupported traversal step 'inject'
-map/Min.feature	g_V_foo_min	unsupported	rejected: 498 Unsupported traversal step 'min'
+map/Min.feature	g_V_foo_min	pass	
 map/Min.feature	g_V_hasLabelXsoftwareX_group_byXnameX_byXbothE_weight_minX	unsupported	rejected: 498 Unsupported traversal step 'group'
 map/Min.feature	g_V_localXunionXvaluesXageX_outE_valuesXweightXX_foldX_minXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Min.feature	g_V_name_fold_minXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
-map/Min.feature	g_V_name_min	unsupported	rejected: 498 Unsupported traversal step 'min'
+map/Min.feature	g_V_name_min	pass	
 map/Min.feature	g_V_repeatXbothX_timesX5X_age_min	unsupported	rejected: 498 Unsupported traversal step 'repeat'
 map/Min.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXageX_capXaX_minXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Min.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXageX_capXaX_unfold_min	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
@@ -1313,18 +1313,18 @@ map/Path.feature	g_withStrategiesXProductiveByStrategyX_VX1X_out_path_byXageX	un
 map/PeerPressure.feature	g_V_hasXname_rippleX_inXcreatedX_peerPressure_withXedges_outEX_withyXpropertyName_clusterX_repeatXunionXidentity__bothX_timesX2X_dedup_valueMapXname_clusterX	unsupported	rejected: 498 Unsupported traversal step 'peerPressure'
 map/PeerPressure.feature	g_V_peerPressure_hasXclusterX	unsupported	rejected: 498 Unsupported traversal step 'peerPressure'
 map/PeerPressure.feature	g_V_peerPressure_withXpropertyName_clusterX_withXedges_outEXknowsXX_pageRankX1X_byXrankX_withXedges_outEXknowsX_withXtimes_2X_group_byXclusterX_byXrank_sumX_limitX100X	unsupported	rejected: 498 Unsupported traversal step 'peerPressure'
-map/Product.feature	g_V_fold_productXVX	unsupported	rejected: 498 Unsupported traversal step 'fold'
-map/Product.feature	g_V_fold_productXconstantXnullXX	unsupported	rejected: 498 Unsupported traversal step 'fold'
+map/Product.feature	g_V_fold_productXVX	unsupported	rejected: 498 Traversal step 'product' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+map/Product.feature	g_V_fold_productXconstantXnullXX	unsupported	rejected: 498 Traversal step 'product' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
 map/Product.feature	g_V_out_out_path_byXnameX_productXdave_kelvinX_unfold	unsupported	rejected: 498 Unsupported traversal step 'product'
 map/Product.feature	g_V_out_path_byXvaluesXnameX_toUpperX_productXMARKOX_unfold	unsupported	rejected: 498 by() after select() or path() supports a property key, T.id, or T.label
 map/Product.feature	g_V_valueMapXlocationX_selectXvaluesX_unfold_productXdulles_seattle_vancouverX_unfold	unsupported	dataset: crew graph: meta-properties are not representable in FalkorDB
-map/Product.feature	g_V_valuesXageX_order_byXascX_fold_productXconstantX27X_foldX_unfold	unsupported	rejected: 498 Unsupported traversal step 'fold'
-map/Product.feature	g_V_valuesXageX_order_byXdescX_limitX3X_fold_productXV_valuesXageX_order_byXascX_limitX2X_foldX_unfold	unsupported	rejected: 498 Unsupported traversal step 'fold'
-map/Product.feature	g_V_valuesXnameX_fold_productX2X	unsupported	rejected: 498 Unsupported traversal step 'fold'
-map/Product.feature	g_V_valuesXnameX_fold_productXV_valuesXnonexistantX_foldX	unsupported	rejected: 498 Unsupported traversal step 'fold'
-map/Product.feature	g_V_valuesXnameX_fold_productXnullX	unsupported	rejected: 498 Unsupported traversal step 'fold'
+map/Product.feature	g_V_valuesXageX_order_byXascX_fold_productXconstantX27X_foldX_unfold	unsupported	rejected: 498 Traversal step 'product' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+map/Product.feature	g_V_valuesXageX_order_byXdescX_limitX3X_fold_productXV_valuesXageX_order_byXascX_limitX2X_foldX_unfold	unsupported	rejected: 498 Traversal step 'product' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+map/Product.feature	g_V_valuesXnameX_fold_productX2X	unsupported	rejected: 498 Traversal step 'product' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+map/Product.feature	g_V_valuesXnameX_fold_productXV_valuesXnonexistantX_foldX	unsupported	rejected: 498 Traversal step 'product' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
+map/Product.feature	g_V_valuesXnameX_fold_productXnullX	unsupported	rejected: 498 Traversal step 'product' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
 map/Product.feature	g_V_valuesXnameX_productXV_foldX	unsupported	rejected: 498 Unsupported traversal step 'product'
-map/Product.feature	g_V_valuesXnonexistantX_fold_productXV_valuesXnameX_foldX	unsupported	rejected: 498 Unsupported traversal step 'fold'
+map/Product.feature	g_V_valuesXnonexistantX_fold_productXV_valuesXnameX_foldX	unsupported	rejected: 498 Traversal step 'product' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
 map/Product.feature	g_injectX3_threeX_productXfive_three_7X_unfold	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/Product.feature	g_injectXa_null_bX_productXa_cX_unfold	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/Product.feature	g_injectXa_null_bX_productXa_null_cX_unfold	unsupported	rejected: 498 Only V() and E() traversals are supported
@@ -1408,7 +1408,7 @@ map/Select.feature	g_V_hasLabelXpersonX_name_asXaX_concatXXX_asXaX_length_asXaX_
 map/Select.feature	g_V_hasLabelXsoftwareX_asXnameX_asXlanguageX_asXcreatorsX_selectXname_language_creatorsX_byXnameX_byXlangX_byXinXcreatedX_name_fold_orderXlocalXX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Select.feature	g_V_hasXname_gremlinX_inEXusesX_order_byXskill_ascX_asXaX_outV_asXbX_selectXa_bX_byXskillX_byXnameX	unsupported	dataset: crew graph: meta-properties are not representable in FalkorDB
 map/Select.feature	g_V_hasXperson_name_markoX_barrier_asXaX_outXknows_selectXaX	unsupported	rejected: 498 Unsupported traversal step 'barrier'
-map/Select.feature	g_V_hasXperson_name_markoX_count_asXaX_unionXidentity_identityX_selectXaX	unsupported	rejected: 498 Traversal step 'as' cannot follow count() or drop()
+map/Select.feature	g_V_hasXperson_name_markoX_count_asXaX_unionXidentity_identityX_selectXaX	unsupported	rejected: 498 Traversal step 'as' cannot follow count(), fold(), sum(), min(), max(), mean(), or drop()
 map/Select.feature	g_V_hasXperson_name_markoX_elementMapXnameX_asXaX_unionXidentity_identityX_selectXaX_selectXnameX	unsupported	rejected: 498 as() requires an element traverser
 map/Select.feature	g_V_hasXperson_name_markoX_path_asXaX_unionXidentity_identityX_selectXaX_unfold	unsupported	rejected: 498 as() requires an element traverser
 map/Select.feature	g_V_label_groupCount_asXxX_selectXxX	unsupported	rejected: 498 Unsupported traversal step 'groupCount'
@@ -1445,7 +1445,7 @@ map/Select.feature	g_V_valueMap_selectXlast_a_bX	unsupported	rejected: 498 Unsup
 map/Select.feature	g_V_whereX_valueXnameX_isXmarkoXX_asXaX_selectXaX	pass	
 map/Select.feature	g_withSideEffectXk_nullX_injectXxX_selectXkX	unsupported	rejected: 498 Unsupported traversal source instruction 'withSideEffect'
 map/Select.feature	g_withStrategiesXProductiveByStrategyX_V_asXaX_selectXaX_byXageX	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
-map/ShortestPath.feature	g_V_both_dedup_shortestPath	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), drop(), or property()
+map/ShortestPath.feature	g_V_both_dedup_shortestPath	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), fold(), sum(), min(), max(), mean(), drop(), or property()
 map/ShortestPath.feature	g_V_hasXname_danielX_shortestPath_targetXhasXname_stephenXX_edgesXbothEXusesXX	unsupported	dataset: crew graph: meta-properties are not representable in FalkorDB
 map/ShortestPath.feature	g_V_hasXname_markoX_shortestPath	unsupported	rejected: 498 Unsupported traversal step 'shortestPath'
 map/ShortestPath.feature	g_V_hasXname_markoX_shortestPath_maxDistanceX1X	unsupported	rejected: 498 Unsupported traversal step 'shortestPath'
@@ -1482,13 +1482,13 @@ map/Sum.feature	g_VX1X_valuesXageX_sumXlocalX	unsupported	rejected: 498 Unsuppor
 map/Sum.feature	g_V_age_fold_sumXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Sum.feature	g_V_age_injectX1000nX_fold_sumXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x23 (BIGINTEGER)
 map/Sum.feature	g_V_age_injectX1000nX_sum	unsupported	rejected: 498 Unsupported GraphBinary type 0x23 (BIGINTEGER)
-map/Sum.feature	g_V_age_sum	unsupported	rejected: 498 Unsupported traversal step 'sum'
+map/Sum.feature	g_V_age_sum	mismatch	result: AssertionError Expected: iterable with items [<123>] in any order but: not matched: <123L>
 map/Sum.feature	g_V_aggregateXaX_byXageX_capXaX_unfold_sum	unsupported	rejected: 498 Unsupported traversal step 'aggregate'
 map/Sum.feature	g_V_aggregateXaX_byXageX_sumXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Sum.feature	g_V_aggregateXaX_byXfooX_capXaX_unfold_sum	unsupported	rejected: 498 Unsupported traversal step 'aggregate'
 map/Sum.feature	g_V_aggregateXaX_byXfooX_sumXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
 map/Sum.feature	g_V_foo_fold_sumXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1f (SCOPE)
-map/Sum.feature	g_V_foo_sum	unsupported	rejected: 498 Unsupported traversal step 'sum'
+map/Sum.feature	g_V_foo_sum	pass	
 map/Sum.feature	g_V_hasLabelXsoftwareX_group_byXnameX_byXbothE_weight_sumX	unsupported	rejected: 498 Unsupported traversal step 'group'
 map/Sum.feature	g_V_injectX127b_1bX_sumXX	unsupported	rejected: 498 Unsupported GraphBinary type 0x24 (BYTE)
 map/Sum.feature	g_V_injectX2147483647i_1iX_sumXX	unsupported	rejected: 498 Only V() and E() traversals are supported

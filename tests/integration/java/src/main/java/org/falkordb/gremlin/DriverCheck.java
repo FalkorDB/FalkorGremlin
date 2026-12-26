@@ -14,6 +14,7 @@ import org.apache.tinkerpop.gremlin.driver.exception.ResponseException;
 import org.apache.tinkerpop.gremlin.driver.remote.DriverRemoteConnection;
 import org.apache.tinkerpop.gremlin.process.traversal.Order;
 import org.apache.tinkerpop.gremlin.process.traversal.P;
+import org.apache.tinkerpop.gremlin.process.traversal.Scope;
 import org.apache.tinkerpop.gremlin.process.traversal.Path;
 import org.apache.tinkerpop.gremlin.process.traversal.TextP;
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversal;
@@ -47,6 +48,7 @@ public final class DriverCheck {
             checkPredicates();
             checkFilterSteps();
             checkElementForms();
+            checkReductions();
             checkRequestOptions();
             checkProjections();
             checkOrderAndRange();
@@ -166,6 +168,49 @@ public final class DriverCheck {
             throw failure;
         }
         throw new AssertionError("a slow traversal must time out");
+    }
+
+    private static void checkReductions() {
+        same("fold ordered", g -> g.V().order().fold());
+        same("fold values", g -> g.V().values("name").order().by(Order.desc).fold());
+        same("fold ordered edges", g -> g.E().order().by(T.id).fold());
+        same("fold lists", g -> g.V().values("samples").fold());
+        same("fold maps", g -> g.V().order().valueMap("name").fold());
+        same("fold nothing", g -> g.V().hasLabel("Nobody").fold());
+        same("fold limit", g -> g.V().order().by("name").limit(2).fold());
+        same("fold zero limit", g -> g.V().limit(0).fold());
+        same("fold dedup", g -> g.V().out().values("name").dedup().order().fold());
+
+        for (String key : Arrays.asList("age", "score", "since", "missing")) {
+            same("sum " + key, g -> g.V().values(key).sum());
+            same("mean " + key, g -> g.V().values(key).mean());
+            same("min " + key, g -> g.V().values(key).min());
+            same("max " + key, g -> g.V().values(key).max());
+        }
+        same("sum integers and doubles", g -> g.V().values("age", "score").sum());
+        same("mean integers and doubles", g -> g.V().values("age", "score").mean());
+        same("min integers and doubles", g -> g.V().values("age", "score").min());
+        // The largest value is an integer, but one double makes the result a double.
+        same("max integers and doubles", g -> g.V().values("age", "score").max());
+        same("sum ids", g -> g.V().out().id().sum());
+        same("sum repeated values", g -> g.E().outV().values("age").sum());
+        same("sum after dedup", g -> g.E().outV().values("age").dedup().sum());
+        same("sum after limit", g -> g.V().id().order().limit(2).sum());
+        same("max after skip", g -> g.V().id().order().by(Order.desc).skip(1).max());
+        same("min string", g -> g.V().values("name").min());
+        same("max string", g -> g.V().values("name").max());
+        same("max label", g -> g.E().label().max());
+        same("min boolean", g -> g.V().values("active").min());
+        failsAsExpected("sum strings", g -> g.V().values("name").sum());
+        failsAsExpected("mean strings", g -> g.V().values("name").mean());
+        failsAsExpected("sum booleans", g -> g.V().values("active").sum());
+        failsAsExpected("min mixed", g -> g.V().values("name", "age").min());
+        failsAsExpected("max mixed", g -> g.V().values("active", "age").max());
+        failsAsExpected("min lists", g -> g.V().values("samples").min());
+        rejected("sum elements", g -> g.V().sum());
+        rejected("min maps", g -> g.V().valueMap().min());
+        rejected("step after fold", g -> g.V().fold().count());
+        rejected("local sum", g -> g.V().values("samples").sum(Scope.local));
     }
 
     private static void checkElementForms() {
@@ -559,6 +604,20 @@ public final class DriverCheck {
         traversal.apply(actual).forEachRemaining(value -> actualValues.add(canonical(value)));
         if (!expectedValues.equals(actualValues)) {
             throw new AssertionError(name + " differs: expected " + expectedValues + ", got " + actualValues);
+        }
+    }
+
+    /** Both servers accept the traversal and fail when they run it. */
+    private static void failsAsExpected(String name, Function<GraphTraversalSource, GraphTraversal<?, ?>> traversal) {
+        for (GraphTraversalSource source : Arrays.asList(expected, actual)) {
+            try {
+                final List<?> result = traversal.apply(source).toList();
+                throw new AssertionError(name + " should fail, got " + result);
+            } catch (RuntimeException failure) {
+                if (source == actual && !String.valueOf(failure.getMessage()).contains("require")) {
+                    throw failure;
+                }
+            }
         }
     }
 

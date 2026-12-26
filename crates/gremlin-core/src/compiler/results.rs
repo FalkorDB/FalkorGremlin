@@ -316,4 +316,50 @@ impl Compiler {
         self.terminal = true;
         Ok(())
     }
+
+    pub(super) fn fold(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+        self.value()?;
+        if !instruction.args.is_empty() {
+            return Err(QueryError("fold() does not accept arguments".into()));
+        }
+        self.fold = true;
+        self.terminal = true;
+        Ok(())
+    }
+
+    pub(super) fn reduce(
+        &mut self,
+        instruction: &Instruction,
+        reduce: Reduce,
+    ) -> Result<(), QueryError> {
+        let step = &instruction.operator;
+        self.value()?;
+        if !instruction.args.is_empty() {
+            return Err(QueryError(format!("{step}() does not accept arguments")));
+        }
+        if self.kind != Element::Value
+            || !matches!(self.result_kind, ResultKind::Scalar | ResultKind::Property)
+        {
+            return Err(QueryError(format!(
+                "{step}() requires values, such as those from values() or id()"
+            )));
+        }
+        self.result_kind = ResultKind::Reduce(reduce);
+        self.terminal = true;
+        Ok(())
+    }
+}
+
+pub(super) fn reduce_clause(reduce: Reduce) -> String {
+    let types = "collect(DISTINCT typeOf(result)), count(result)";
+    match reduce {
+        Reduce::Min => format!(" RETURN {types}, min(result), toJSON(min(result))"),
+        Reduce::Max => format!(" RETURN {types}, max(result), toJSON(max(result))"),
+        Reduce::Sum | Reduce::Mean => format!(
+            " WITH result, CASE typeOf(result) WHEN 'Float' THEN result END AS double, \
+             CASE typeOf(result) WHEN 'Integer' THEN result END AS whole \
+             RETURN {types}, CASE toJSON(sum(double)) WHEN 'null' THEN toString(sum(double)) ELSE toJSON(sum(double)) END, toJSON(sum(whole / 17592186044416)), \
+             toJSON(sum(whole / 4194304 % 4194304)), toJSON(sum(whole % 4194304))"
+        ),
+    }
 }

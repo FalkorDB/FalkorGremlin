@@ -60,6 +60,51 @@ with Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="sec
         unlabeled = [g.merge_v({"unlabeled": 1}).next() for _ in range(2)]
         assert unlabeled[0].id == unlabeled[1].id and unlabeled[0].label == "vertex"
         g.V(unlabeled[0].id).drop().iterate()
+        # FalkorDB adds integers as doubles, but sums must stay exact.
+        high, low = 2**63 - 1, -(2**63)
+        for values, total in [
+            ([2**53 + 1, 0], 2**53 + 1), ([high - 1, 1], high), ([low + 1, -1], low), ([high, low], -1),
+            ([high, high, low, low], -2), ([high, 1], None), ([low, -1], None),
+        ]:
+            redis.execute_command(
+                "GRAPH.QUERY", "social",
+                "UNWIND [" + ", ".join(f"[{value // 2}, {value - value // 2}]" for value in values)
+                + "] AS half CREATE (:Sum {value: half[0] + half[1]})",
+            )
+            numbers = g.V().has_label("Sum").values("value")
+            try:
+                numbers.clone().sum_().iterate()
+            except GremlinServerError as error:
+                assert total is None and "too large" in str(error), error
+            else:
+                assert total is not None, "iterate() must report the error too"
+            assert sorted(numbers.clone().to_list()) == sorted(values)
+            assert numbers.clone().max_().next() == max(values) and numbers.clone().min_().next() == min(values)
+            for step in ("sum_", "mean"):
+                try:
+                    result = getattr(numbers.clone(), step)().next()
+                except GremlinServerError as error:
+                    assert total is None and error.status_code == 500 and "too large" in str(error), error
+                else:
+                    assert total is not None and result == (total if step == "sum_" else total / len(values)), result
+            g.V().has_label("Sum").drop().iterate()
+        # Integers have an exact sum before a double is added.
+        redis.execute_command("GRAPH.QUERY", "social", "UNWIND [9007199254740993, 1, 0.0] AS x CREATE (:Sum {value: x})")
+        assert g.V().has_label("Sum").values("value").sum_().next() == 9007199254740994.0
+        g.V().has_label("Sum").drop().iterate()
+        # Doubles can add up to infinity.
+        for sign in (1, -1):
+            redis.execute_command("GRAPH.QUERY", "social", f"UNWIND [{sign}e308, {sign}e308, 1] AS x CREATE (:Sum {{value: x}})")
+            for step in ("sum_", "mean"):
+                assert getattr(g.V().has_label("Sum").values("value"), step)().next() == sign * float("inf")
+            g.V().has_label("Sum").drop().iterate()
+        # Partial sums of the digits must also stay exact for many large values.
+        redis.execute_command(
+            "GRAPH.QUERY", "social",
+            f"UNWIND range(1, 100000) AS i CREATE (:Sum {{value: CASE i % 2 WHEN 0 THEN {high} ELSE {low + 1} - 1 END}})",
+        )
+        assert g.V().has_label("Sum").values("value").sum_().next() == -50000
+        g.V().has_label("Sum").drop().iterate()
         # Only Cypher creates a vertex without labels. It has none that could match or exclude it.
         redis.execute_command("GRAPH.QUERY", "social", "CREATE ({bare: 1})")
         for predicate, expected in [

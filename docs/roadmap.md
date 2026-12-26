@@ -12,11 +12,11 @@ standard Java and Python 3.8 drivers. Each traversal becomes one FalkorDB query.
 
 | Area | Status |
 | --- | --- |
-| Reads | Traversal, filters with comparisons and combined predicates, ordering, paging, labels, paths, `union()`, and `choose()` work. Aggregation and `repeat()` do not |
+| Reads | Traversal, filters with comparisons and combined predicates, ordering, paging, labels, paths, `union()`, `choose()`, `fold()`, `sum()`, `min()`, `max()`, and `mean()` work. Grouping and `repeat()` do not |
 | Writes | Create, update, merge, and delete work when `allow-writes` is on. Transactions and property deletion do not |
-| Compatibility | 230 of 2,095 TinkerPop 3.8.3 scenarios pass, 1,830 are rejected, 14 are skipped, and 21 differ |
-| Correctness | The 21 differences all come from FalkorDB storing every integer as 64 bits. Unsupported steps are meant to fail with an error, not return a wrong result |
-| Operations | Loopback by default, remote access with TLS, one graph per module, no metrics |
+| Compatibility | 238 of 2,095 TinkerPop 3.8.3 scenarios pass, 1,819 are rejected, 14 are skipped, and 24 differ |
+| Correctness | The 24 differences all come from FalkorDB storing every integer as 64 bits. Unsupported steps are meant to fail with an error, not return a wrong result |
+| Operations | Loopback by default, remote access with TLS, several graphs per server, Valkey Cluster, no metrics |
 | Releases | 0.1.0 is tagged but not published, so users must build from source. The full test suites run on x86-64 Linux with FalkorDB 6.4.0 on Valkey and Redis |
 
 The pass rate understates everyday use: the suite also covers graph algorithms,
@@ -75,26 +75,26 @@ missing properties and mixed types.
 
 ### 3. Aggregation and projection (0.3)
 
-- `project()`, `group()`, `groupCount()`, `fold()`, and `unfold()`.
-- `sum()`, `min()`, `max()`, and `mean()`.
+- Done: `fold()`, `sum()`, `min()`, `max()`, and `mean()`.
+- `project()`, `group()`, `groupCount()`, and `unfold()`.
 - `coalesce()`, `optional()`, `constant()`, `tail()`, and `local()`.
 - Traversals inside `by()`, `Scope.local`, and `Column`.
 - `properties()` and property deletion.
 
-**Design first.** These steps return nested values and change what a traverser
-is, so agree on how the compiler represents them before writing any step.
+The design is agreed in #31. The work is split into #58 to #64, in that order.
 
 **Done when** the steps still compile to one query, results stay within the
 existing limits, and empty input matches Gremlin.
 
 ### 4. Repeat and match (0.4)
 
-- `repeat()` with `times()`, then `until()` and `emit()`.
+- `repeat()` with `times()`, then `until()` and `emit()`, up to 10 loops.
 - `simplePath()` and `cyclicPath()`.
 - `match()`.
 
-**Design first.** Set a maximum depth and check that FalkorDB's variable-length
-paths keep Gremlin's duplicate results and cycles. Reject unbounded loops.
+The design is agreed in #32. FalkorDB's variable-length paths leave out walks that use
+an edge twice, so the inner traversal is compiled once per loop, and a loop without a
+limit is rejected. The work is split into #65 to #67.
 
 **Done when** cyclic graphs match TinkerGraph and a runaway traversal ends at the
 query timeout.
@@ -110,7 +110,7 @@ Done: `evaluationTimeout`, `userAgent`, `materializeProperties`, and `batchSize`
   366 rejected scenarios, but 334 of them also need other missing steps.
 - `aggregate()`, `cap()`, `sack()`, `tree()`, and other side effects.
 - `ReadOnlyStrategy`, `SubgraphStrategy`, and `PartitionStrategy`.
-- Several graphs per module, metrics, and slow-query logs.
+- Metrics and slow-query logs.
 - TinkerPop 4, once 4.0.0 is released. The latest version is 4.0.0-beta.4.
 
 ## Blocked by FalkorDB
@@ -133,6 +133,8 @@ Lambdas, Gremlin scripts on the 3.8 endpoint, and GraphSON 1 and 2.
 | Allow connections from other hosts? | Yes, opt-in and with TLS |
 | Guard `g.V().drop()`? | Yes, behind a separate module option |
 | Is a human review required for merging? | No. AI review and passing CI are enough |
+| Do elements of lists that `fold()` makes inside a result count toward `max-results`? | Yes (2026-12-26) |
+| How many loops may `repeat()` run? | 10, and `until()` needs a limit (2026-12-26) |
 
 ## Measuring progress
 

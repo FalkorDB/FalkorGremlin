@@ -4,7 +4,8 @@ mod protocol;
 mod value;
 
 pub use compiler::{
-    compile, compile_with_result_limit, CompiledQuery, QueryError, ResultKind, Scalar,
+    compile, compile_with_result_limit, CompiledQuery, Output, QueryError, Reduce, ResultKind,
+    Scalar,
 };
 pub use options::{graph_name, is_graph_name, request_options, RequestOptions};
 pub use protocol::{
