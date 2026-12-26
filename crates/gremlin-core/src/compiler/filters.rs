@@ -40,8 +40,8 @@ impl Compiler {
         Ok(())
     }
 
-    /// A FalkorDB vertex can have several labels. A predicate matches when any of them does, and a
-    /// negated predicate is its exact opposite, so `neq(x)` matches vertices without the label `x`.
+    /// A FalkorDB vertex can have several labels. A predicate matches when one label satisfies all of
+    /// it, and a negated predicate is its exact opposite, so `neq(x)` matches vertices without `x`.
     fn vertex_label_predicate(
         &mut self,
         variable: &str,
@@ -50,39 +50,52 @@ impl Compiler {
         args: &[Value],
         step: &str,
     ) -> Result<String, QueryError> {
-        let opposite = match name {
-            "neq" => Some("eq"),
-            "without" => Some("within"),
-            "notStartingWith" => Some("startingWith"),
-            "notEndingWith" => Some("endingWith"),
-            "notContaining" => Some("containing"),
-            _ => None,
-        };
-        if let Some(name) = opposite {
-            let matches = self.vertex_label_predicate(variable, text, name, args, step)?;
-            return Ok(format!("NOT ({matches})"));
-        }
-        if matches!(name, "and" | "or" | "not") {
-            if args.is_empty() || args.len() > MAX_ARGUMENTS || (name == "not" && args.len() > 1) {
-                return Err(QueryError(format!(
-                    "P.{name}() has an unsupported number of predicates"
-                )));
-            }
-            let mut parts = Vec::with_capacity(args.len());
-            for argument in args {
-                let Value::Predicate { text, name, args } = argument else {
-                    return Err(QueryError(format!("P.{name}() requires predicates")));
-                };
-                parts.push(self.vertex_label_predicate(variable, *text, name, args, step)?);
-            }
-            return Ok(match name {
-                "and" => format!("({})", parts.join(" AND ")),
-                "or" => format!("({})", parts.join(" OR ")),
-                _ => format!("NOT ({})", parts[0]),
+        if let Some((negated, positive)) = label_condition(text, name, args) {
+            let Value::Predicate { text, name, args } = &positive else {
+                unreachable!("label_condition() returns predicates");
+            };
+            let matches = self.predicate("label", *text, name, args, label_name, step)?;
+            let matches = format!("any(label IN labels({variable}) WHERE {matches})");
+            return Ok(if negated {
+                format!("NOT {matches}")
+            } else {
+                matches
             });
         }
-        let matches = self.predicate("label", text, name, args, label_name, step)?;
-        Ok(format!("any(label IN labels({variable}) WHERE {matches})"))
+        // Only and(), or(), and not() get here. The groups below have a condition of their own, so the
+        // recursion ends, provided that not() has one predicate.
+        if args.is_empty() || args.len() > MAX_ARGUMENTS || (name == "not" && args.len() > 1) {
+            return Err(QueryError(format!(
+                "P.{name}() has an unsupported number of predicates"
+            )));
+        }
+        let mut positive = Vec::new();
+        let mut negated = Vec::new();
+        let mut mixed = Vec::new();
+        for argument in args {
+            let Value::Predicate { text, name, args } = argument else {
+                return Err(QueryError(format!("P.{name}() requires predicates")));
+            };
+            match label_condition(*text, name, args) {
+                Some((false, _)) => positive.push(argument.clone()),
+                Some((true, _)) => negated.push(argument.clone()),
+                None => mixed.push((*text, name, args)),
+            }
+        }
+        let mut parts = Vec::new();
+        for group in [positive, negated] {
+            if !group.is_empty() {
+                parts.push(self.vertex_label_predicate(variable, false, name, &group, step)?);
+            }
+        }
+        for (text, name, args) in mixed {
+            parts.push(self.vertex_label_predicate(variable, text, name, args, step)?);
+        }
+        Ok(match name {
+            "not" => format!("NOT ({})", parts.join("")),
+            "and" => format!("({})", parts.join(" AND ")),
+            _ => format!("({})", parts.join(" OR ")),
+        })
     }
 
     pub(super) fn has(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
@@ -488,4 +501,48 @@ impl Compiler {
         self.bound.push(matches.clone());
         Ok(matches)
     }
+}
+
+/// Reduces a predicate to one without negations, and whether to negate its result. Returns `None`
+/// for a combination of positive and negated predicates.
+fn label_condition(text: bool, name: &str, args: &[Value]) -> Option<(bool, Value)> {
+    let predicate = |name: &str, args: Vec<Value>| Value::Predicate {
+        text,
+        name: name.to_owned(),
+        args,
+    };
+    let opposite = match name {
+        "neq" => "eq",
+        "without" => "within",
+        "notStartingWith" => "startingWith",
+        "notEndingWith" => "endingWith",
+        "notContaining" => "containing",
+        "and" | "or" | "not" => {
+            let mut negated = Vec::with_capacity(args.len());
+            let mut conditions = Vec::with_capacity(args.len());
+            for argument in args {
+                let Value::Predicate { text, name, args } = argument else {
+                    return None;
+                };
+                let (is_negated, condition) = label_condition(*text, name, args)?;
+                negated.push(is_negated);
+                conditions.push(condition);
+            }
+            return match (name, conditions.len()) {
+                ("not", 1) => Some((!negated[0], conditions.remove(0))),
+                ("not", _) | (_, 0) => None,
+                _ if negated.iter().all(|negated| !negated) => {
+                    Some((false, predicate(name, conditions)))
+                }
+                // `not a and not b` is `not (a or b)`, and the other way around.
+                _ if negated.iter().all(|negated| *negated) => {
+                    let name = if name == "and" { "or" } else { "and" };
+                    Some((true, predicate(name, conditions)))
+                }
+                _ => None,
+            };
+        }
+        name => return Some((false, predicate(name, args.to_vec()))),
+    };
+    Some((true, predicate(opposite, args.to_vec())))
 }
