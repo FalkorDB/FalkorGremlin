@@ -195,6 +195,12 @@ public final class DriverCheck {
         same("bothV dedup count", g -> g.E().bothV().dedup().count());
         sameSequence("bothV after order", g -> g.E().order().by(T.id).bothV().values("name"));
         sameSequence("bothV after limit", g -> g.E().order().by(T.id).limit(2).bothV().values("name"));
+        // TinkerGraph's order() groups equal traversers, unless path() keeps them apart.
+        for (Order order : new Order[] {Order.asc, Order.desc}) {
+            sameSequence("bothV ties " + order, g -> g.E().order().by(T.id, order).bothV().order().by(T.label).path().by(T.id));
+            sameSequence("bothV ties limit " + order, g -> g.E().order().by(T.id, order).bothV().order().by(T.label).limit(5).path().by(T.id));
+        }
+        rejected("list as T.id", g -> g.V().has(T.id, Arrays.asList(id("Bob"))));
         rejected("bothV on vertices", g -> g.V().bothV());
         rejected("text on T.id", g -> g.V().has(T.id, TextP.containing("1")));
     }
