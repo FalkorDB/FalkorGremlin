@@ -386,6 +386,7 @@ public final class DriverCheck {
         same("constant unfold", g -> g.V().groupCount().by("name").unfold().constant(1).sum());
         rejected("constant null", g -> g.V().constant(null));
         rejected("coalesce mixed", g -> g.V().coalesce(__.values("age"), __.out()));
+        rejected("coalesce after values", g -> g.V().values("age").coalesce(__.identity(), __.constant(0)));
         rejected("optional value", g -> g.V().optional(__.values("age")));
     }
 
