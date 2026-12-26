@@ -393,6 +393,15 @@ fn keeps_all(steps: &[Instruction], keeps: Keeps) -> bool {
             ("union", args) => args.iter().any(element),
             ("coalesce", args) if any => args.iter().any(result),
             ("coalesce" | "optional", [first, ..]) => element(first),
+            ("local", [traversal]) => element(traversal),
+            // In local(), these keep some of the results of every element.
+            ("limit" | "tail", args) if keeps != Keeps::Everything => {
+                !matches!(args, [limit] if window_bound(limit) == Some(0))
+            }
+            ("range", [low, high]) if keeps != Keeps::Everything => {
+                window_bound(low) == Some(0) && window_bound(high) != Some(0)
+            }
+            ("count", []) if any => true,
             ("where" | "filter", [condition]) => result(condition),
             ("or", args) => args.iter().any(result),
             ("and", args) => args.iter().all(result),

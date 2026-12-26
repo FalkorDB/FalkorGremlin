@@ -3,6 +3,7 @@
 mod branches;
 mod collections;
 mod filters;
+mod local;
 mod loops;
 mod matching;
 mod projections;
@@ -169,10 +170,10 @@ const MAX_NESTED_STEPS: usize = 64;
 /// `repeat()` and its modulators.
 const LOOP_STEPS: [&str; 4] = ["repeat", "times", "until", "emit"];
 
-const NESTED_STEPS: [&str; 29] = [
+const NESTED_STEPS: [&str; 30] = [
     "identity", "hasLabel", "has", "hasId", "out", "in", "both", "outE", "inE", "bothE", "inV",
     "outV", "otherV", "id", "label", "values", "where", "not", "union", "choose", "hasNot", "is",
-    "and", "or", "filter", "bothV", "coalesce", "optional", "constant",
+    "and", "or", "filter", "bothV", "coalesce", "optional", "constant", "local",
 ];
 
 struct Compiler {
@@ -215,6 +216,8 @@ struct Compiler {
     shifts: Vec<(usize, usize)>,
     /// The current element is not the last one of `history`, but of a loop that ended early.
     ended_early: bool,
+    /// How many of the bound variables come from outside of this subquery.
+    imported: usize,
     /// Inside a loop that can end early.
     can_end_early: bool,
     /// Inside a nested traversal, which does not know the path of its traverser.
@@ -274,6 +277,7 @@ impl Compiler {
             matched: None,
             shifts: Vec::new(),
             ended_early: false,
+            imported: 0,
             can_end_early: false,
             nested: false,
             loops: 1,
@@ -694,6 +698,7 @@ impl Compiler {
             "path" => self.path(instruction, modulators)?,
             "simplePath" => self.simple_path(instruction)?,
             "match" => self.match_step(instruction)?,
+            "local" => self.local(instruction)?,
             "cyclicPath" => self.cyclic_path(instruction)?,
             "project" => self.project_step(instruction, modulators)?,
             "where" => self.where_step(instruction)?,
@@ -715,11 +720,7 @@ impl Compiler {
             }
             "tail" => {
                 let limit = self.tail_limit(instruction)?;
-                if !self.ordered {
-                    return Err(QueryError(
-                        "tail() requires an earlier order(), because the last results are otherwise unspecified".into(),
-                    ));
-                }
+                self.require_order()?;
                 self.keep_last(limit)?;
             }
             "count" => self.count(instruction)?,

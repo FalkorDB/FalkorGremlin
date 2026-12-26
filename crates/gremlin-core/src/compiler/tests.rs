@@ -822,6 +822,18 @@ fn detects_drops_of_every_element() {
     ]));
     assert!(from_all(vec![step("union", vec![out(), identity()])]));
     assert!(!from_all(vec![step("union", vec![out(), has()])]));
+    let local = |steps| step("local", vec![nested(steps)]);
+    let limit = |count| step("limit", vec![Value::Int(count)]);
+    assert!(from_all(vec![local(vec![])]));
+    assert!(from_all(vec![local(vec![limit(1)])]));
+    assert!(!from_all(vec![local(vec![limit(0)])]));
+    let range = |low, high| step("range", vec![Value::Int(low), Value::Int(high)]);
+    assert!(from_all(vec![local(vec![range(0, 1)])]));
+    assert!(from_all(vec![local(vec![range(0, -1)])]));
+    assert!(!from_all(vec![local(vec![range(0, 0)])]));
+    assert!(!from_all(vec![local(vec![range(1, 2)])]));
+    assert!(!from_all(vec![range(0, 1)]));
+    assert!(!from_all(vec![local(vec![step("out", vec![]), limit(1)])]));
     // Each modulator belongs to one repeat().
     assert!(!from_all(vec![same(), emit(), times(), repeat(), times()]));
     let limited = |condition| {
@@ -2694,6 +2706,74 @@ fn compiles_match() {
         vec![step("id", vec![]), match_(chain())],
         vec![step("order", vec![]), match_(chain())],
         vec![step("where", vec![nested(vec![match_(chain())])])],
+    ] {
+        assert!(on_vertices(steps.clone()).is_err(), "{steps:?}");
+    }
+}
+
+#[test]
+fn compiles_local() {
+    let nested = |steps| Value::Bytecode {
+        steps,
+        sources: vec![],
+    };
+    let local = |steps| step("local", vec![nested(steps)]);
+    let bare = |name: &str| step(name, vec![]);
+    let limit = || step("limit", vec![Value::Int(1)]);
+    let label = || step("as", vec![string("a")]);
+    let on_vertices =
+        |steps: Vec<Instruction>| compile(&request([vec![bare("V")], steps].concat()));
+    for (steps, kind) in [
+        (vec![local(vec![bare("out"), limit()])], ResultKind::Vertex),
+        (
+            vec![local(vec![bare("bothE"), limit()]), bare("otherV")],
+            ResultKind::Vertex,
+        ),
+        (
+            vec![local(vec![bare("bothE"), bare("dedup")])],
+            ResultKind::Edge,
+        ),
+        (
+            vec![local(vec![bare("out"), bare("count")])],
+            ResultKind::Property,
+        ),
+        (
+            vec![local(vec![bare("out"), limit(), label()]), bare("path")],
+            ResultKind::Path,
+        ),
+        (
+            vec![local(vec![bare("out"), bare("order"), bare("tail")])],
+            ResultKind::Vertex,
+        ),
+    ] {
+        assert_eq!(on_vertices(steps.clone()).unwrap().kind, kind, "{steps:?}");
+    }
+    for steps in [
+        vec![bare("local")],
+        vec![step("local", vec![string("a")])],
+        vec![step("local", vec![nested(vec![]), nested(vec![])])],
+        vec![local(vec![bare("out"), bare("tail")])],
+        vec![local(vec![bare("count"), limit()])],
+        vec![local(vec![step("count", vec![Value::Scope(Scope::Local)])])],
+        vec![local(vec![bare("fold")])],
+        vec![local(vec![bare("drop")])],
+        vec![local(vec![step("aggregate", vec![string("x")])])],
+        vec![local(vec![bare("bothE"), bare("dedup")]), bare("otherV")],
+        vec![local(vec![bare("out"), bare("dedup")]), bare("path")],
+        vec![
+            local(vec![bare("out"), label(), bare("out"), bare("dedup")]),
+            step("select", vec![string("a")]),
+        ],
+        vec![local(vec![
+            bare("order"),
+            step("by", vec![string("a")]),
+            step("by", vec![Value::Int(1)]),
+        ])],
+        vec![local(vec![bare("out"); 65])],
+        vec![bare("order"), local(vec![limit()])],
+        vec![bare("id"), local(vec![limit()])],
+        vec![step("where", vec![nested(vec![local(vec![label()])])])],
+        vec![step("where", vec![nested(vec![limit()])])],
     ] {
         assert!(on_vertices(steps.clone()).is_err(), "{steps:?}");
     }

@@ -106,6 +106,34 @@ impl Compiler {
         Ok(())
     }
 
+    /// A compiler for a subquery that continues the path of its traverser. The caller sets how the
+    /// clauses start, and takes the parameters back with `join()`.
+    pub(super) fn on_same_path(&mut self) -> Compiler {
+        Compiler {
+            params: std::mem::take(&mut self.params),
+            bound: self.bound.clone(),
+            current: self.current.clone(),
+            kind: self.kind,
+            edge: self.edge.clone(),
+            result_kind: self.result_kind,
+            variable_index: self.variable_index,
+            history: self.history.clone(),
+            labels: self.labels.clone(),
+            simple: self.simple,
+            path_lost: self.path_lost,
+            shifts: self.shifts.clone(),
+            ended_early: self.ended_early,
+            imported: self.bound.len(),
+            can_end_early: self.can_end_early,
+            nested_steps: self.nested_steps,
+            nested: self.nested,
+            loops: self.loops,
+            max_results: self.max_results,
+            is_write: self.is_write,
+            ..Compiler::new()
+        }
+    }
+
     /// Collects the traversers after every loop, with whether they go on and how often they are
     /// results. The next loop starts from those that go on.
     fn loop_with_exits(
@@ -123,26 +151,8 @@ impl Compiler {
         self.close_clause();
         let base = self.bound.join(", ");
         let start = self.history.len();
-        let mut inner = Compiler {
-            params: std::mem::take(&mut self.params),
-            bound: self.bound.clone(),
-            current: self.current.clone(),
-            kind: self.kind,
-            edge: self.edge.clone(),
-            result_kind: self.result_kind,
-            variable_index: self.variable_index,
-            history: self.history.clone(),
-            labels: self.labels.clone(),
-            simple: self.simple,
-            path_lost: self.path_lost,
-            shifts: self.shifts.clone(),
-            ended_early: self.ended_early,
-            nested_steps: self.nested_steps,
-            nested: self.nested,
-            loops: self.loops,
-            can_end_early: true,
-            ..Compiler::new()
-        };
+        let mut inner = self.on_same_path();
+        inner.can_end_early = true;
         let emit_first = emit.filter(|emit| emit.first);
         let emit_after = emit.filter(|emit| !emit.first);
         // Traversers can also end before the first loop.

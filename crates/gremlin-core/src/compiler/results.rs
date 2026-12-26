@@ -312,6 +312,16 @@ impl Compiler {
         Ok((skip, limit))
     }
 
+    pub(super) fn require_order(&self) -> Result<(), QueryError> {
+        if self.ordered {
+            return Ok(());
+        }
+        Err(QueryError(
+            "tail() requires an earlier order(), because the last results are otherwise unspecified"
+                .into(),
+        ))
+    }
+
     pub(super) fn tail_limit(&self, instruction: &Instruction) -> Result<i64, QueryError> {
         let limit = match instruction.args.as_slice() {
             [] => Some(1),

@@ -12,9 +12,9 @@ standard Java and Python 3.8 drivers. Each traversal becomes one FalkorDB query.
 
 | Area | Status |
 | --- | --- |
-| Reads | Traversal, filters with comparisons and combined predicates, ordering, paging, labels, paths, `union()`, `choose()`, `coalesce()`, `optional()`, `fold()`, `sum()`, `min()`, `max()`, `mean()`, `project()`, `group()`, `groupCount()`, `unfold()`, `repeat()` with `times()`, `until()`, and `emit()`, and `match()` work |
+| Reads | Traversal, filters with comparisons and combined predicates, ordering, paging, labels, paths, `union()`, `choose()`, `coalesce()`, `optional()`, `fold()`, `sum()`, `min()`, `max()`, `mean()`, `project()`, `group()`, `groupCount()`, `unfold()`, `repeat()` with `times()`, `until()`, and `emit()`, `match()`, and `local()` work |
 | Writes | Create, update, merge, and delete work when `allow-writes` is on, also for single properties. Transactions do not |
-| Compatibility | 338 of 2,095 TinkerPop 3.8.3 scenarios pass, 1,705 are rejected, 14 are skipped, and 38 differ |
+| Compatibility | 355 of 2,095 TinkerPop 3.8.3 scenarios pass, 1,688 are rejected, 14 are skipped, and 38 differ |
 | Correctness | 36 of the 38 differences come from FalkorDB storing every integer as 64 bits. The other two count so many walks that they reach the query timeout. Unsupported steps are meant to fail with an error, not return a wrong result |
 | Operations | Loopback by default, remote access with TLS, several graphs per server, Valkey Cluster, no metrics |
 | Releases | 0.1.0 is tagged but not published, so users must build from source. The full test suites run on x86-64 Linux with FalkorDB 6.4.0 on Valkey and Redis |
@@ -82,10 +82,10 @@ missing properties and mixed types.
   `limit()`, `range()`, and `skip()`.
 - Done: `coalesce()`, `optional()`, and `constant()`.
 - Done: `tail()`, after `order()`.
-- `local()`.
+- Done: `local()`, with `order()`, range steps, `dedup()`, and `count()` for each traverser.
 - Done: `properties()` and property deletion.
 
-The design is agreed in #31. The work is split into #58 to #64, in that order.
+The design is agreed in #31. The work is split into #58 to #64, in that order, and #78.
 
 **Done when** the steps still compile to one query, results stay within the
 existing limits, and empty input matches Gremlin.

@@ -63,6 +63,7 @@ public final class DriverCheck {
             checkRepeat();
             checkEmitAndUntil();
             checkMatch();
+            checkLocal();
             checkRequestOptions();
             checkProjections();
             checkOrderAndRange();
@@ -633,6 +634,73 @@ public final class DriverCheck {
         rejected("match two roots", g -> g.V().match(__.as("a").out().as("c"), __.as("b").out().as("c")));
         rejected("match value", g -> g.V().match(__.as("a").values("name").as("b")));
         rejected("match or", g -> g.V().match(__.as("a").out().as("b"), __.or(__.as("b").out("LIKES"), __.as("b").has("name", "Carol"))));
+    }
+
+    private static void checkLocal() {
+        for (int n = 0; n <= 3; n++) {
+            final int size = n;
+            same("local limit " + n, g -> g.V().local(__.out().order().by("name").limit(size)).path());
+            same("local limit count " + n, g -> g.V().local(__.outE().limit(size)).count());
+            same("local skip " + n, g -> g.V().local(__.both().order().by("name").skip(size)).path());
+            same("local range " + n, g -> g.V().local(__.both().order().by("name", Order.desc).range(1, 1 + size)).values("name"));
+            same("local tail " + n, g -> g.V().local(__.both().order().by("name").tail(size)).path());
+            same("local values limit " + n, g -> g.V().local(__.both().values("name").order().limit(size)));
+            same("local values tail " + n, g -> g.V().local(__.both().values("name").order().by(Order.desc).tail(size)));
+        }
+        same("local", g -> g.V().local(__.out()).path());
+        same("local identity", g -> g.V().local(__.identity()).path());
+        same("local filter", g -> g.V().local(__.has("name", "Bob")));
+        same("local filter with traversal", g -> g.V().local(__.where(__.out("LIKES"))).out().path());
+        same("local limit self", g -> g.V().local(__.limit(1)));
+        same("local limit nothing", g -> g.V().local(__.limit(0)));
+        same("local count", g -> g.V().local(__.outE().count()));
+        same("local count is", g -> g.V().local(__.outE().count()).is(P.gt(1)));
+        same("local count sum", g -> g.V().local(__.out("KNOWS").count()).sum());
+        same("local count of nothing", g -> g.V().local(__.out("NONE").count()));
+        same("local count values", g -> g.V().local(__.both().values("age").count()));
+        same("local count limit", g -> g.V().local(__.both().limit(2).count()));
+        same("local count dedup", g -> g.V().local(__.both().dedup().count()));
+        same("local count of input", g -> g.V().local(__.count()));
+        same("local dedup", g -> g.V().local(__.both().dedup()));
+        same("local dedup values", g -> g.V().local(__.both().values("name").dedup()));
+        same("local dedup labels", g -> g.V().local(__.bothE().label().dedup()));
+        same("local dedup edges", g -> g.V().local(__.bothE().dedup()).inV());
+        same("local dedup two hops", g -> g.V().local(__.out().out().dedup()).values("name"));
+        same("local dedup order limit", g -> g.V().local(__.both().dedup().order().by("name").limit(1)).values("name"));
+        same("local order dedup limit", g -> g.V().local(__.both().order().by("name").dedup().limit(2)).values("name"));
+        same("local dedup then out", g -> g.V().local(__.both().dedup().out()).values("name"));
+        same("local dedup select", g -> g.V().as("a").local(__.both().dedup()).as("b").select("a", "b").by("name"));
+        same("local edge then vertex", g -> g.V().local(__.outE().order().by(T.label).by(T.id).limit(1).inV()).path());
+        same("local edges otherV", g -> g.V().local(__.bothE("LIKES")).otherV().path());
+        same("local two limits", g -> g.V().local(__.both().order().by("name").limit(3).order().by("name", Order.desc).limit(1)).values("name"));
+        same("local order missing key", g -> g.V().local(__.both().order().by("age").limit(1)).values("name"));
+        same("local simplePath", g -> g.V().local(__.out().in().simplePath()).path());
+        same("local then simplePath", g -> g.V().local(__.out().out()).simplePath().path());
+        same("local label", g -> g.V().as("a").local(__.out().as("b")).select("a", "b").by("name").by(T.id));
+        same("local label limit", g -> g.V().as("a").local(__.out().order().by("name").limit(1).as("b")).select("a", "b").by("name"));
+        same("local nested", g -> g.V().local(__.out().local(__.out().order().by("name").limit(1))).path());
+        same("local twice", g -> g.V().local(__.out().order().by("name").limit(1)).local(__.out().order().by("name").limit(1)).path());
+        same("local union", g -> g.V().local(__.union(__.out(), __.in()).order().by("name").limit(2)).values("name"));
+        same("local repeat", g -> g.V().local(__.repeat(__.out()).emit().times(3).order().by("name").limit(2)).values("name"));
+        same("repeat local", g -> g.V().repeat(__.local(__.out().order().by("name").limit(1))).times(3).path());
+        same("repeat local emit", g -> g.V().emit().repeat(__.local(__.out().order().by("name", Order.desc).limit(1))).times(3).path());
+        same("repeat local dedup", g -> g.V().repeat(__.local(__.both().dedup())).times(3).values("name"));
+        same("local in where", g -> g.V().where(__.local(__.out().order().by("name").limit(1)).has("name", "Bob")));
+        same("local in where count", g -> g.V().where(__.local(__.out().count()).is(3)));
+        same("local in union", g -> g.V().union(__.local(__.out().order().by("name").limit(1)), __.in()));
+        same("local in by", g -> g.V().project("n").by(__.local(__.both().dedup()).count()));
+        same("local in match", g -> g.V().match(__.as("a").local(__.out().order().by("name").limit(1)).as("b"), __.as("b").out().as("c")));
+        same("local on edges", g -> g.E().local(__.bothV().order().by("name").limit(1)).values("name"));
+        same("local dedup after", g -> g.V().local(__.out().order().by("name").limit(1)).dedup());
+        same("local groupCount", g -> g.V().local(__.out().order().by("name").limit(1)).groupCount().by("name"));
+        same("local groupCount of counts", g -> g.V().local(__.out().count()).groupCount());
+        same("local constant", g -> g.V().local(__.out().constant("x").limit(1)));
+        same("local nothing", g -> g.V().hasLabel("Nobody").local(__.out().count()));
+        sameSequence("local then order", g -> g.V().local(__.both().order().by("name").limit(2)).order().by("name").values("name"));
+        rejected("local tail without order", g -> g.V().local(__.out().tail(1)));
+        rejected("local fold", g -> g.V().local(__.out().fold()));
+        rejected("local aggregate", g -> g.V().local(__.aggregate("x")));
+        rejected("local after order", g -> g.V().order().local(__.out().limit(1)));
     }
 
     private static void checkReductions() {

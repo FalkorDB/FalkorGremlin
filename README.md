@@ -315,7 +315,7 @@ paths. Steps that would need state across rows in the module are rejected.
 - Nested traversals may contain `identity()`, `has()`, `hasNot()`, `hasLabel()`, `hasId()`,
   `out()`/`in()`/`both()` and their edge forms, `inV()`/`outV()`/`bothV()`/`otherV()`,
   `id()`, `label()`, `values()`, `is()`, `where()`, `filter()`, `and()`, `or()`,
-  `not()`, `union()`, `choose()`, `coalesce()`, `optional()`, and `constant()`,
+  `not()`, `union()`, `choose()`, `coalesce()`, `optional()`, `constant()`, and `local()`,
   up to 64 nested steps per request, where each nested traversal also counts as
   one step.
 - The branches of one `union()`, `choose()`, or `coalesce()` must all return vertices, all
@@ -324,6 +324,27 @@ paths. Steps that would need state across rows in the module are rejected.
   nested traversal, `select()` with `Pop` or an undefined label, `path()` after
   a value projection, `union()`, `choose()`, `coalesce()`, or `optional()`, `choose()` with `option()` or a
   predicate, and nested traversals after `order()` or a range step.
+
+#### Steps for each traverser
+
+`local(traversal)` runs `order()`, range steps, `dedup()`, and `count()` for each traverser on its own.
+For example, this finds the two most recent friends of every person:
+
+```groovy
+g.V().hasLabel("Person").
+  local(__.outE("KNOWS").order().by("since", Order.desc).limit(2)).
+  inV().values("name")
+```
+
+- Besides these steps, the traversal can use the steps of other nested traversals, and `repeat()`,
+  `as()`, `simplePath()`, and `cyclicPath()`. The last three are not available if `local()` is itself
+  inside another nested traversal, such as one in `where()`.
+- `count()` must be the last step. `tail()` needs an earlier `order()` in the same `local()`.
+- `path()` and labels work after `local()`, but not after `dedup()` of vertices or edges in it, which
+  also removes the labels set in the same `local()`. `otherV()` cannot follow that `dedup()` either.
+- `order()`, `limit()`, and `dedup()` are rejected directly inside `repeat()`, but work in a `local()`
+  there, as in `repeat(local(out().order().by("name").limit(1)))`.
+- Other reductions, such as `fold()`, and side effects, such as `aggregate()`, are rejected.
 
 #### Loops
 

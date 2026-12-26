@@ -42,19 +42,19 @@ branch/Choose.feature	g_injectX1X_chooseXisX1X__constantX10Xfold__foldX	unsuppor
 branch/Choose.feature	g_injectX2X_chooseXisX1X__constantX10Xfold__foldX	unsupported	rejected: 498 Only V() and E() traversals are supported
 branch/Choose.feature	g_unionXV_VXhasLabelXpersonX_barrier_localXchooseXageX_optionXbetweenX26_30X_name_foldX_optionXnone_name_foldXX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1b (PICK)
 branch/Choose.feature	g_unionXV_VXhasLabelXpersonX_barrier_mapXchooseXageX_optionXbetweenX26_30X_name_foldX_optionXnone_name_foldXX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1b (PICK)
-branch/Local.feature	g_VX1X_localXoutEXknowsX_limitX1XX_inV_name	unsupported	rejected: 498 Unsupported traversal step 'local'
-branch/Local.feature	g_VX4X_localXbothEX1_createdX_limitX1XX	unsupported	rejected: 498 Unsupported traversal step 'local'
-branch/Local.feature	g_VX4X_localXbothEXknows_createdX_limitX1XX	unsupported	rejected: 498 Unsupported traversal step 'local'
-branch/Local.feature	g_VX4X_localXbothE_limitX1XX_otherV_name	unsupported	rejected: 498 Unsupported traversal step 'local'
-branch/Local.feature	g_VX4X_localXbothE_limitX2XX_otherV_name	unsupported	rejected: 498 Unsupported traversal step 'local'
-branch/Local.feature	g_V_hasXlabel_personX_asXaX_localXoutXcreatedX_asXbXX_selectXa_bX_byXnameX_byXidX	unsupported	rejected: 498 Unsupported traversal step 'local'
+branch/Local.feature	g_VX1X_localXoutEXknowsX_limitX1XX_inV_name	pass	
+branch/Local.feature	g_VX4X_localXbothEX1_createdX_limitX1XX	pass	
+branch/Local.feature	g_VX4X_localXbothEXknows_createdX_limitX1XX	pass	
+branch/Local.feature	g_VX4X_localXbothE_limitX1XX_otherV_name	pass	
+branch/Local.feature	g_VX4X_localXbothE_limitX2XX_otherV_name	pass	
+branch/Local.feature	g_V_hasXlabel_personX_asXaX_localXoutXcreatedX_asXbXX_selectXa_bX_byXnameX_byXidX	pass	
 branch/Local.feature	g_V_in_barrier_localXcountX	unsupported	rejected: 498 Unsupported traversal step 'barrier'
-branch/Local.feature	g_V_localXbothEXcreatedX_limitX1XX_otherV_name	unsupported	rejected: 498 Unsupported traversal step 'local'
-branch/Local.feature	g_V_localXinEXknowsX_limitX2XX_outV_name	unsupported	rejected: 498 Unsupported traversal step 'local'
-branch/Local.feature	g_V_localXmatchXproject__created_person__person_name_nameX_selectXname_projectX_by_byXnameX	unsupported	rejected: 498 Unsupported traversal step 'local'
-branch/Local.feature	g_V_localXoutE_countX	unsupported	rejected: 498 Unsupported traversal step 'local'
-branch/Local.feature	g_V_localXout_in_simplePathX_path	unsupported	rejected: 498 Unsupported traversal step 'local'
-branch/Local.feature	g_V_localXout_localXcountXX	unsupported	rejected: 498 Unsupported traversal step 'local'
+branch/Local.feature	g_V_localXbothEXcreatedX_limitX1XX_otherV_name	pass	
+branch/Local.feature	g_V_localXinEXknowsX_limitX2XX_outV_name	pass	
+branch/Local.feature	g_V_localXmatchXproject__created_person__person_name_nameX_selectXname_projectX_by_byXnameX	unsupported	rejected: 498 Unsupported step 'match' inside local()
+branch/Local.feature	g_V_localXoutE_countX	pass	
+branch/Local.feature	g_V_localXout_in_simplePathX_path	pass	
+branch/Local.feature	g_V_localXout_localXcountXX	pass	
 branch/Local.feature	g_V_localXpropertiesXlocationX_order_byXvalueX_limitX2XX_value	unsupported	dataset: crew graph: meta-properties are not representable in FalkorDB
 branch/Local.feature	g_V_unionXoutE_count_localXinE_countXX	unsupported	rejected: 498 Unsupported step 'count' inside union()
 branch/Local.feature	g_withSackX0LX_V_in_barrier_localXsackXsumX_byXageXX_sack	unsupported	rejected: 498 Unsupported GraphBinary type 0x19 (OPERATOR)
@@ -70,8 +70,8 @@ branch/Repeat.feature	g_VX1X_repeatXoutX_untilXoutE_count_isX0XX_name	unsupporte
 branch/Repeat.feature	g_VX1X_repeatXrepeatXunionXout_uses_out_traversesXX_whereXloops_isX0X_timesX1X_timeX2X_name	unsupported	dataset: crew graph: meta-properties are not representable in FalkorDB
 branch/Repeat.feature	g_VX1X_timesX2X_repeatXoutX_name	pass	
 branch/Repeat.feature	g_VX1_2_3X_repeatXboth_barrierX_emit_timesX2X_path	unsupported	rejected: 498 Unsupported step 'barrier' inside repeat()
-branch/Repeat.feature	g_VX250X_repeatXout_localXorder_byXperformancesX_tailX1XXX_timesX2X_valuesXnameX	unsupported	rejected: 498 Unsupported step 'local' inside repeat()
-branch/Repeat.feature	g_VX2X_repeatXout_localXorder_byXperformancesX_tailX1XXX_timesX1X_valuesXnameX	unsupported	rejected: 498 Unsupported step 'local' inside repeat()
+branch/Repeat.feature	g_VX250X_repeatXout_localXorder_byXperformancesX_tailX1XXX_timesX2X_valuesXnameX	pass	
+branch/Repeat.feature	g_VX2X_repeatXout_localXorder_byXperformancesX_tailX1XXX_timesX1X_valuesXnameX	pass	
 branch/Repeat.feature	g_VX3X_repeatXbothX_createdXX_untilXloops_is_40XXemit_repeatXin_knowsXX_emit_loopsXisX1Xdedup_values	unsupported	rejected: 498 times() and loops().is() require an integer from 1 to 10
 branch/Repeat.feature	g_VX3X_repeatXoutE_order_byXweightX_tailX2X_inVX_timesX2X_valuesXnameX	unsupported	rejected: 498 Unsupported step 'order' inside repeat()
 branch/Repeat.feature	g_VX3X_repeatXoutE_order_byXweight_descX_limitX2X_inVX_timesX2X_valuesXnameX	unsupported	rejected: 498 Unsupported step 'order' inside repeat()
@@ -85,7 +85,7 @@ branch/Repeat.feature	g_V_emitXhasLabelXpersonXX_repeatXout_order_byXnameXX_time
 branch/Repeat.feature	g_V_emit_repeatXa_outXknows_filterXloops_isX0XX_lang	unsupported	rejected: 498 repeat() requires one anonymous traversal
 branch/Repeat.feature	g_V_emit_repeatXdedupX_timesX1X	unsupported	rejected: 498 Unsupported step 'dedup' inside repeat()
 branch/Repeat.feature	g_V_emit_repeatXdedupX_timesX2X	unsupported	rejected: 498 Unsupported step 'dedup' inside repeat()
-branch/Repeat.feature	g_V_emit_repeatXlocalXout_order_byXnameXXX_timesX2X_valuesXnameX	unsupported	rejected: 498 Unsupported step 'local' inside repeat()
+branch/Repeat.feature	g_V_emit_repeatXlocalXout_order_byXnameXXX_timesX2X_valuesXnameX	pass	
 branch/Repeat.feature	g_V_emit_repeatXoutX_timesX2X_path	pass	
 branch/Repeat.feature	g_V_emit_repeatXout_order_byXnameXX_timesX2X_valuesXnameX	unsupported	rejected: 498 Unsupported step 'order' inside repeat()
 branch/Repeat.feature	g_V_emit_timesX2X_repeatXoutX_path	pass	
@@ -96,11 +96,11 @@ branch/Repeat.feature	g_V_hasXperson_name_markoX_repeatXoutXcreatedXX_timesX0X_n
 branch/Repeat.feature	g_V_hasXperson_name_markoX_repeatXoutXcreatedXX_timesX1X_name	pass	
 branch/Repeat.feature	g_V_hasXperson_name_markoX_timesX0X_repeatXoutXcreatedXX_name	unsupported	rejected: 498 times() and loops().is() require an integer from 1 to 10
 branch/Repeat.feature	g_V_hasXperson_name_markoX_timesX1X_repeatXoutXcreatedXX_name	pass	
-branch/Repeat.feature	g_V_localXemit_repeatXlocalXout_order_byXnameXXX_timesX2X_valuesXnameXX	unsupported	rejected: 498 Unsupported traversal step 'local'
-branch/Repeat.feature	g_V_localXemit_repeatXout_order_byXnameXX_timesX2X_valuesXnameXX	unsupported	rejected: 498 Unsupported traversal step 'local'
-branch/Repeat.feature	g_V_order_byXnameX_repeatXlocalXboth_simplePath_order_byXnameXXX_timesX2X_path	unsupported	rejected: 498 Unsupported step 'local' inside repeat()
+branch/Repeat.feature	g_V_localXemit_repeatXlocalXout_order_byXnameXXX_timesX2X_valuesXnameXX	pass	
+branch/Repeat.feature	g_V_localXemit_repeatXout_order_byXnameXX_timesX2X_valuesXnameXX	unsupported	rejected: 498 Unsupported step 'order' inside repeat()
+branch/Repeat.feature	g_V_order_byXnameX_repeatXlocalXboth_simplePath_order_byXnameXXX_timesX2X_path	unsupported	rejected: 498 local() with a nested traversal cannot follow order(), range(), skip(), or limit()
 branch/Repeat.feature	g_V_order_byXname_descX_repeatXboth_simplePath_order_byXname_descXX_timesX2X_path	unsupported	rejected: 498 both() cannot follow order(), range(), skip(), or limit()
-branch/Repeat.feature	g_V_order_byXname_descX_repeatXlocalXout_order_byXnameXXX_timesX1X	unsupported	rejected: 498 Unsupported step 'local' inside repeat()
+branch/Repeat.feature	g_V_order_byXname_descX_repeatXlocalXout_order_byXnameXXX_timesX1X	unsupported	rejected: 498 local() with a nested traversal cannot follow order(), range(), skip(), or limit()
 branch/Repeat.feature	g_V_repeatXa_outXknows_repeatXb_outXcreatedX_filterXloops_isX0XX_emit_lang	unsupported	rejected: 498 repeat() requires one anonymous traversal
 branch/Repeat.feature	g_V_repeatXaddV_propertyXgenerated_trueXX_timesX2X	unsupported	rejected: 498 Unsupported step 'addV' inside repeat()
 branch/Repeat.feature	g_V_repeatXaggregateXxXX_timesX2X_selectXxX_limitX1X_unfold	unsupported	rejected: 498 Unsupported step 'aggregate' inside repeat()
@@ -127,8 +127,8 @@ branch/Repeat.feature	g_V_untilXloops_isX2XX_repeatXout_order_byXnameXX_valuesXn
 branch/Repeat.feature	g_V_valuesXstrX_repeatXsplitXabcX_conjoinX_timesX2X	unsupported	rejected: 498 Unsupported step 'split' inside repeat()
 branch/Repeat.feature	g_withSackX0X_V_repeatXsackXsumX_byXageX_whereXsack_isXltX59XXXX_timesX2X	unsupported	rejected: 498 Unsupported GraphBinary type 0x19 (OPERATOR)
 branch/Union.feature	g_VX1X_unionXrepeatXoutX_timesX2X__outX_name	pass	
-branch/Union.feature	g_VX1_2X_localXunionXcountXX	unsupported	rejected: 498 Unsupported traversal step 'local'
-branch/Union.feature	g_VX1_2X_localXunionXoutE_count__inE_count__outE_weight_sumXX	unsupported	rejected: 498 Unsupported traversal step 'local'
+branch/Union.feature	g_VX1_2X_localXunionXcountXX	unsupported	rejected: 498 Unsupported step 'count' inside union()
+branch/Union.feature	g_VX1_2X_localXunionXoutE_count__inE_count__outE_weight_sumXX	unsupported	rejected: 498 Unsupported step 'count' inside union()
 branch/Union.feature	g_VX1_2X_unionXoutE_count__inE_count__outE_weight_sumX	unsupported	rejected: 498 Unsupported step 'count' inside union()
 branch/Union.feature	g_VX_hasLabelXpersonX_unionX_whereX_out_count_isXgtX2XXX_valuesXageX_notX_whereX_bothE_count_isXgt2XXX_valusXnameXX	unsupported	rejected: 498 Unsupported step 'count' inside where()
 branch/Union.feature	g_V_chooseXlabel_is_person__unionX__out_lang__out_nameX__in_labelX	pass	
@@ -507,7 +507,7 @@ filter/Range.feature	g_V_asXaX_in_asXbX_in_asXcX_selectXa_b_cX_byXnameX_limitXlo
 filter/Range.feature	g_V_asXaX_out_asXbX_out_asXcX_selectXa_b_cX_byXnameX_rangeXlocal_1_2X	pass	
 filter/Range.feature	g_V_asXaX_out_asXbX_out_asXcX_selectXa_b_cX_byXnameX_rangeXlocal_1_3X	pass	
 filter/Range.feature	g_V_asXaX_out_asXbX_out_asXcX_selectXa_b_cX_byXnameX_rangeXlocal_1var_3varX	pass	
-filter/Range.feature	g_V_chooseXvaluesXageX_isXlteX30XX_localXout_order_byXnameX_limitX1XX_localXout_order_byXnameX_limitX2XXX	unsupported	rejected: 498 Unsupported step 'local' inside choose()
+filter/Range.feature	g_V_chooseXvaluesXageX_isXlteX30XX_localXout_order_byXnameX_limitX1XX_localXout_order_byXnameX_limitX2XXX	pass	
 filter/Range.feature	g_V_chooseXvaluesXageX_isXlteX30XX_out_order_byXnameX_limitX1X_out_order_byXnameX_limitX2XX	unsupported	rejected: 498 Unsupported step 'order' inside choose()
 filter/Range.feature	g_V_foldX_rangeXlocal_6_7X	pass	
 filter/Range.feature	g_V_hasLabelXpersonX_order_byXageX_skipX1X_valuesXnameX	pass	
@@ -519,7 +519,7 @@ filter/Range.feature	g_V_hasXnameXHEY_BO_DIDDLEYXX_repeatXunionXoutXfollowedByX_
 filter/Range.feature	g_V_hasXnameXHEY_BO_DIDDLEYXX_unionXoutXfollowedByX_order_byXnameX_limitX2X_outXsungByX_order_byXnameX_byXnameX_limitX1XX_unionXoutXfollowedByX_order_limitX2X_outXsungByX_order_byXnameX_limitX1XX	unsupported	rejected: 498 Unsupported step 'order' inside union()
 filter/Range.feature	g_V_hasXnameXJAMXX_outXfollowedByX_order_byXnameX_limitX2X_outXfollowedByX_order_byXnameX_limitX2X	unsupported	rejected: 498 out() cannot follow order(), range(), skip(), or limit()
 filter/Range.feature	g_V_hasXnameXJAMXX_repeatXoutXfollowedByX_order_byXnameX_limitX2XX_timesX2X	unsupported	rejected: 498 Unsupported step 'order' inside repeat()
-filter/Range.feature	g_V_localXoutE_limitX1X_inVX_limitX3X	unsupported	rejected: 498 Unsupported traversal step 'local'
+filter/Range.feature	g_V_localXoutE_limitX1X_inVX_limitX3X	pass	
 filter/Range.feature	g_V_mapXin_hasIdX1XX_limitX2X_valuesXnameX	unsupported	rejected: 498 Unsupported traversal step 'map'
 filter/Range.feature	g_V_outE_valuesXweightX_fold_orderXlocalX_skipXlocal_2X	pass	
 filter/Range.feature	g_V_outE_valuesXweightX_fold_orderXlocalX_skipXlocal_2varX	pass	
@@ -539,7 +539,7 @@ filter/Sample.feature	g_E_sampleX2X_byXweightX	unsupported	rejected: 498 Unsuppo
 filter/Sample.feature	g_V3_out_order_byXperformancesX_sampleX2X_aggregateXxX_out_order_byXperformancesX_sampleX2X_aggregateXxX_capXxX_unfold	unsupported	rejected: 498 Unsupported traversal step 'sample'
 filter/Sample.feature	g_V3_repeatXout_order_byXperformancesX_sampleX2X_aggregateXxXX_untilXloops_isX2XX_capXxX_unfold	unsupported	rejected: 498 Unsupported step 'order' inside repeat()
 filter/Sample.feature	g_VX1X_valuesXageX_sampleXlocal_5X	unsupported	rejected: 498 Unsupported traversal step 'sample'
-filter/Sample.feature	g_V_localXoutE_sampleX1X_byXweightXX	unsupported	rejected: 498 Unsupported traversal step 'local'
+filter/Sample.feature	g_V_localXoutE_sampleX1X_byXweightXX	unsupported	rejected: 498 Unsupported step 'sample' inside local()
 filter/Sample.feature	g_V_repeatXsampleX2XX_timesX2X	unsupported	rejected: 498 Unsupported step 'sample' inside repeat()
 filter/Sample.feature	g_V_sampleX1X_byXageX_byXT_idX	pass	client-side: the expected error is raised before any request reaches FalkorGremlin
 filter/Sample.feature	g_V_sampleX2X_sampleX2X	unsupported	rejected: 498 Unsupported traversal step 'sample'
@@ -697,7 +697,7 @@ map/AddVertex.feature	g_withSideEffectXa_markoX_addV_propertyXname_selectXaXX_na
 map/AddVertex.feature	g_withSideEffectXa_nameX_addV_propertyXselectXaX_markoX_name	unsupported	rejected: 498 Unsupported traversal source instruction 'withSideEffect'
 map/AddVertex.feature	g_withSideEffectXa_testX_V_hasLabelXsoftwareX_propertyXtemp_selectXaXX_valueMapXname_tempX	unsupported	rejected: 498 Unsupported traversal source instruction 'withSideEffect'
 map/AddVertex.feature	get_g_addVXpersonX_propertyXsingle_name_stephenX_propertyXsingle_name_stephenm_since_2010X	unsupported	rejected: 498 property() requires a key and a scalar value
-map/AsBool.feature	g_VXX_localX_outE_countX_asBool	unsupported	rejected: 498 Unsupported traversal step 'local'
+map/AsBool.feature	g_VXX_localX_outE_countX_asBool	unsupported	rejected: 498 Unsupported traversal step 'asBool'
 map/AsBool.feature	g_V_sackXassignX_byX_hasLabelXpersonX_count_asBoolX_sackXandX_byX_outE_count_asBoolX_sack_path	unsupported	rejected: 498 Unsupported GraphBinary type 0x19 (OPERATOR)
 map/AsBool.feature	g_injectX0X_asBool	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/AsBool.feature	g_injectX1X_asBool	unsupported	rejected: 498 Only V() and E() traversals are supported
@@ -840,7 +840,7 @@ map/ConnectedComponent.feature	g_V_dedup_connectedComponent_hasXcomponentX	unsup
 map/ConnectedComponent.feature	g_V_hasLabelXsoftwareX_connectedComponent_project_byXnameX_byXcomponentX	unsupported	rejected: 498 Unsupported traversal step 'connectedComponent'
 map/Constant.feature	g_V_chooseXhasLabelXpersonX_valuesXnameX_constantXinhumanXX	pass	
 map/Constant.feature	g_V_constantX123X	mismatch	result: AssertionError Expected: iterable with items [<123>, <123>, <123>, <123>, <123>, <123>] in any order but: not matched: <123L>
-map/Constant.feature	g_V_constantXnullX	unsupported	rejected: 498 constant() requires a non-null scalar value
+map/Constant.feature	g_V_constantXnullX	unsupported	rejected: 498 constant() requires a string, boolean, or finite number
 map/Count.feature	g_E_sampleX1X_count	unsupported	rejected: 498 Unsupported traversal step 'sample'
 map/Count.feature	g_V_both_both_count	pass	
 map/Count.feature	g_V_count	pass	
@@ -852,7 +852,7 @@ map/Count.feature	g_V_order_byXlangX_count	pass
 map/Count.feature	g_V_order_byXnoX_count	pass	
 map/Count.feature	g_V_out_count	pass	
 map/Count.feature	g_V_repeatXoutX_timesX3X_count	pass	
-map/Count.feature	g_V_repeatXoutX_timesX5X_asXaX_outXwrittenByX_asXbX_selectXa_bX_count	mismatch	server error: 500 FalkorDB query failed: Valkey command failed: Query timed out
+map/Count.feature	g_V_repeatXoutX_timesX5X_asXaX_outXwrittenByX_asXbX_selectXa_bX_count	mismatch	server error: 500 Traversal exceeded its timeout
 map/Count.feature	g_V_repeatXoutX_timesX8X_count	mismatch	server error: 500 FalkorDB query failed: Valkey command failed: Query timed out
 map/Count.feature	g_V_sampleX1X_byXageX_count	unsupported	rejected: 498 Unsupported traversal step 'sample'
 map/Count.feature	g_V_whereXinXkknowsX_outXcreatedX_count_is_0XX_name	unsupported	rejected: 498 Unsupported step 'count' inside where()
@@ -937,8 +937,8 @@ map/Element.feature	g_V_propertiesXageX_element	unsupported	rejected: 498 Unsupp
 map/Element.feature	g_V_properties_element	unsupported	rejected: 498 Unsupported traversal step 'element'
 map/Element.feature	g_V_properties_properties_element_element	unsupported	dataset: crew graph: meta-properties are not representable in FalkorDB
 map/ElementMap.feature	g_EX11X_elementMap	pass	
-map/ElementMap.feature	g_V_elementMap	mismatch	known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [<{name=marko, id=0, label=person, age=29}>, <{name=josh, id=2, label=person, age=32...
-map/ElementMap.feature	g_V_elementMapXname_ageX	mismatch	known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [<{name=marko, id=0, label=person, age=29}>, <{name=josh, id=2, label=person, age=32...
+map/ElementMap.feature	g_V_elementMap	mismatch	known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [<{name=marko, label=person, id=0, age=29}>, <{name=josh, label=person, id=2, age=32...
+map/ElementMap.feature	g_V_elementMapXname_ageX	mismatch	known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [<{name=marko, label=person, id=0, age=29}>, <{name=josh, label=person, id=2, age=32...
 map/ElementMap.feature	g_V_elementMapXname_age_nullX	unsupported	rejected: 498 elementMap() property keys must be strings
 map/FlatMap.feature	g_V_asXaX_flatMapXselectXaXX	unsupported	rejected: 498 Unsupported traversal step 'flatMap'
 map/FlatMap.feature	g_V_flatMapXout_outX_path	unsupported	rejected: 498 Unsupported traversal step 'flatMap'
@@ -1061,7 +1061,7 @@ map/Max.feature	g_V_aggregateXaX_byXfooX_capXaX_unfold_max	unsupported	rejected:
 map/Max.feature	g_V_foo_fold_maxXlocalX	unsupported	rejected: 498 Traversal step 'max' cannot follow count(), fold(), group(), groupCount(), sum(), min(), max(), mean(), or drop()
 map/Max.feature	g_V_foo_max	pass	
 map/Max.feature	g_V_hasLabelXsoftwareX_group_byXnameX_byXbothE_weight_maxX	unsupported	rejected: 498 A traversal for the values of group() must end in count() or fold()
-map/Max.feature	g_V_localXunionXvaluesXageX_outE_valuesXweightXX_foldX_maxXlocalX	unsupported	rejected: 498 Unsupported traversal step 'local'
+map/Max.feature	g_V_localXunionXvaluesXageX_outE_valuesXweightXX_foldX_maxXlocalX	unsupported	rejected: 498 Unsupported step 'fold' inside local()
 map/Max.feature	g_V_name_fold_maxXlocalX	unsupported	rejected: 498 Traversal step 'max' cannot follow count(), fold(), group(), groupCount(), sum(), min(), max(), mean(), or drop()
 map/Max.feature	g_V_name_max	pass	
 map/Max.feature	g_V_repeatXbothX_timesX5X_age_max	mismatch	result: AssertionError Expected: iterable with items [<35>] in any order but: not matched: <35L>
@@ -1079,7 +1079,7 @@ map/Mean.feature	g_V_aggregateXaX_byXfooX_meanXlocalX	unsupported	rejected: 498 
 map/Mean.feature	g_V_foo_fold_meanXlocalX	unsupported	rejected: 498 Traversal step 'mean' cannot follow count(), fold(), group(), groupCount(), sum(), min(), max(), mean(), or drop()
 map/Mean.feature	g_V_foo_mean	pass	
 map/Mean.feature	g_V_hasLabelXsoftwareX_group_byXnameX_byXbothE_weight_meanX	unsupported	rejected: 498 A traversal for the values of group() must end in count() or fold()
-map/Mean.feature	g_V_localXunionXvaluesXageX_outE_valuesXweightXX_foldX_meanXlocalX	unsupported	rejected: 498 Unsupported traversal step 'local'
+map/Mean.feature	g_V_localXunionXvaluesXageX_outE_valuesXweightXX_foldX_meanXlocalX	unsupported	rejected: 498 Unsupported step 'fold' inside local()
 map/Mean.feature	g_injectXlistXnull_10_20_nullXX_meanXlocalX	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/Mean.feature	g_injectXnull_10_20_nullX_mean	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/Mean.feature	g_withStrategiesXProductiveByStrategyX_V_aggregateXaX_byXageX_capXaX_unfold_mean	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
@@ -1256,7 +1256,7 @@ map/Min.feature	g_V_foo_fold_minXlocalX	unsupported	rejected: 498 Traversal step
 map/Min.feature	g_V_foo_injectX9999999999X_min	unsupported	rejected: 498 Unsupported traversal step 'inject'
 map/Min.feature	g_V_foo_min	pass	
 map/Min.feature	g_V_hasLabelXsoftwareX_group_byXnameX_byXbothE_weight_minX	unsupported	rejected: 498 A traversal for the values of group() must end in count() or fold()
-map/Min.feature	g_V_localXunionXvaluesXageX_outE_valuesXweightXX_foldX_minXlocalX	unsupported	rejected: 498 Unsupported traversal step 'local'
+map/Min.feature	g_V_localXunionXvaluesXageX_outE_valuesXweightXX_foldX_minXlocalX	unsupported	rejected: 498 Unsupported step 'fold' inside local()
 map/Min.feature	g_V_name_fold_minXlocalX	unsupported	rejected: 498 Traversal step 'min' cannot follow count(), fold(), group(), groupCount(), sum(), min(), max(), mean(), or drop()
 map/Min.feature	g_V_name_min	pass	
 map/Min.feature	g_V_repeatXbothX_timesX5X_age_min	mismatch	result: AssertionError Expected: iterable with items [<27>] in any order but: not matched: <27L>
@@ -1387,7 +1387,7 @@ map/Select.feature	g_V_asXaX_groupXmX_by_byXbothE_countX_barrier_selectXmX_selec
 map/Select.feature	g_V_asXaX_hasXname_markoX_asXbX_asXcX_selectXa_b_cX_by_byXnameX_byXageX	mismatch	result: AssertionError Expected: iterable with items [<{a=v[0], b=marko, c=29}>] in any order but: not matched: <{a=v[0], b=marko, c=29}>
 map/Select.feature	g_V_asXaX_name_order_asXbX_selectXa_bX_byXnameX_by_XitX	unsupported	rejected: 498 as() requires an element traverser
 map/Select.feature	g_V_asXaX_outXknowsX_asXaX_selectXall_constantXaXX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1c (POP)
-map/Select.feature	g_V_asXaX_outXknowsX_asXbX_localXselectXa_bX_byXnameXX	unsupported	rejected: 498 Unsupported traversal step 'local'
+map/Select.feature	g_V_asXaX_outXknowsX_asXbX_localXselectXa_bX_byXnameXX	unsupported	rejected: 498 Unsupported step 'select' inside local()
 map/Select.feature	g_V_asXaX_out_aggregateXxX_asXbX_selectXa_bX_byXnameX	unsupported	rejected: 498 Unsupported traversal step 'aggregate'
 map/Select.feature	g_V_asXaX_out_asXaX_out_asXaX_selectXall_aX_byXunfold_valuesXnameX_foldX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1c (POP)
 map/Select.feature	g_V_asXaX_out_asXaX_out_asXaX_selectXmixed_aX_byXunfold_valuesXnameX_foldX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1c (POP)
@@ -1397,7 +1397,7 @@ map/Select.feature	g_V_asXaX_whereXoutXknowsXX_selectXaX	pass
 map/Select.feature	g_V_asXa_bX_out_asXcX_path_selectXkeysX	unsupported	rejected: 498 select(keys) and select(values) require a map from group(), groupCount(), project(), or select() with several labels
 map/Select.feature	g_V_asXa_nX_selectXa_nX_byXageX_byXnameX	mismatch	result: AssertionError Expected: iterable with items [<{a=29, n=marko}>, <{a=27, n=vadas}>, <{a=32, n=josh}>, <{a=35, n=peter}>] in any order but: not matched: <{a=29, n=marko}>
 map/Select.feature	g_V_asXhereXout_name_selectXhereX	unsupported	rejected: 498 select() requires an element traverser
-map/Select.feature	g_V_asXlabelX_localXaggregateXxX_selectXxX_selectXlabelX	unsupported	rejected: 498 Unsupported traversal step 'local'
+map/Select.feature	g_V_asXlabelX_localXaggregateXxX_selectXxX_selectXlabelX	unsupported	rejected: 498 Unsupported step 'aggregate' inside local()
 map/Select.feature	g_V_chooseXoutE_count_isX0X__asXaX__asXbXX_chooseXselectXaX__selectXaX__selectXbXX	unsupported	rejected: 498 Unsupported step 'count' inside choose()
 map/Select.feature	g_V_hasLabelXpersonX_asXpX_mapXbothE_label_groupCountX_asXrX_selectXp_rX	unsupported	rejected: 498 Unsupported traversal step 'map'
 map/Select.feature	g_V_hasLabelXpersonX_name_asXaX_concatXXX_asXaX_concatXYZX_asXaX_selectXall_aX	unsupported	rejected: 498 Unsupported GraphBinary type 0x1c (POP)
@@ -1496,7 +1496,7 @@ map/Sum.feature	g_V_injectX32767s_1sX_sumXX	unsupported	rejected: 498 Unsupporte
 map/Sum.feature	g_V_injectX_128b__1bX_sumXX	unsupported	rejected: 498 Unsupported GraphBinary type 0x24 (BYTE)
 map/Sum.feature	g_V_injectX_2147483648i__1iX_sumXX	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/Sum.feature	g_V_injectX_32768s__1sX_sumXX	unsupported	rejected: 498 Unsupported GraphBinary type 0x26 (SHORT)
-map/Sum.feature	g_V_localXunionXvaluesXageX_outE_valuesXweightXX_foldX_sumXlocalX	unsupported	rejected: 498 Unsupported traversal step 'local'
+map/Sum.feature	g_V_localXunionXvaluesXageX_outE_valuesXweightXX_foldX_sumXlocalX	unsupported	rejected: 498 Unsupported step 'fold' inside local()
 map/Sum.feature	g_injectX1b_26b_3iX_fold_sumXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x24 (BYTE)
 map/Sum.feature	g_injectX1b_26b_3iX_sum	unsupported	rejected: 498 Unsupported GraphBinary type 0x24 (BYTE)
 map/Sum.feature	g_injectX1b_2b_3bX_fold_sumXlocalX	unsupported	rejected: 498 Unsupported GraphBinary type 0x24 (BYTE)
@@ -1530,7 +1530,7 @@ map/Trim.feature	g_injectXListXa_bXX_trim	unsupported	rejected: 498 Only V() and
 map/Trim.feature	g_injectX__feature___test__nullX_trim	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/Trim.feature	g_injectX__feature___test__nullX_trimXlocalX	unsupported	rejected: 498 Only V() and E() traversals are supported
 map/Unfold.feature	g_VX1X_repeatXboth_simplePathX_untilXhasIdX6XX_path_byXnameX_unfold	unsupported	rejected: 498 until() requires one limit, as in until(or(condition, loops().is(n)))
-map/Unfold.feature	g_V_localXoutE_foldX_unfold	unsupported	rejected: 498 Unsupported traversal step 'local'
+map/Unfold.feature	g_V_localXoutE_foldX_unfold	unsupported	rejected: 498 Unsupported step 'fold' inside local()
 map/Unfold.feature	g_V_valueMap_unfold_mapXselectXkeysXX	unsupported	rejected: 498 unfold() requires elements, values, a list from fold() or group(), or a map from group(), groupCount(), project(), or select() with several labels
 map/ValueMap.feature	g_VX1X_outXcreatedX_valueMap	pass	
 map/ValueMap.feature	g_VX1X_valueMapXname_locationX_byXunfoldX_by	unsupported	dataset: crew graph: meta-properties are not representable in FalkorDB
@@ -1698,7 +1698,7 @@ semantics/Orderability.feature	g_V_properties_order_id	unsupported	rejected: 498
 semantics/Orderability.feature	g_V_values_order	mismatch	result: AssertionError Expected: iterable containing [<27>, <29>, <32>, <35>, "java", "java", "josh", "lop", "marko", "peter", "ripple", "vadas"] but: item 0: was <27L>
 semantics/Orderability.feature	g_inject_order	unsupported	rejected: 498 Unsupported GraphBinary type 0x0c (UUID)
 semantics/Orderability.feature	g_inject_order_byXdescX	unsupported	rejected: 498 Unsupported GraphBinary type 0x0c (UUID)
-sideEffect/Aggregate.feature	g_VX1X_localXaggregateXaX_byXnameXX_out_localXaggregateXaX_byXnameXX_name_capXaX	unsupported	rejected: 498 Unsupported traversal step 'local'
+sideEffect/Aggregate.feature	g_VX1X_localXaggregateXaX_byXnameXX_out_localXaggregateXaX_byXnameXX_name_capXaX	unsupported	rejected: 498 Unsupported step 'aggregate' inside local()
 sideEffect/Aggregate.feature	g_V_aggregateXaX_capXaX_unfold_barrier_both	unsupported	rejected: 498 Unsupported traversal step 'aggregate'
 sideEffect/Aggregate.feature	g_V_aggregateXaX_capXaX_unfold_both	unsupported	rejected: 498 Unsupported traversal step 'aggregate'
 sideEffect/Aggregate.feature	g_V_aggregateXaX_hasXperson_age_gteX30XXX_capXaX_unfold_valuesXnameX	unsupported	rejected: 498 Unsupported traversal step 'aggregate'
@@ -1707,21 +1707,21 @@ sideEffect/Aggregate.feature	g_V_aggregateXxX_byXnameX_capXxX	unsupported	reject
 sideEffect/Aggregate.feature	g_V_aggregateXxX_byXout_order_byXnameXX_capXxX	unsupported	rejected: 498 Unsupported traversal step 'aggregate'
 sideEffect/Aggregate.feature	g_V_aggregateXxX_byXvaluesXageX_isXgtX29XXX_capXxX	unsupported	rejected: 498 Unsupported traversal step 'aggregate'
 sideEffect/Aggregate.feature	g_V_hasLabelXpersonX_aggregateXxX_byXageX_capXxX_asXyX_selectXyX	unsupported	rejected: 498 Unsupported traversal step 'aggregate'
-sideEffect/Aggregate.feature	g_V_hasLabelXpersonX_localXaggregateXaXX_outE_inV_simplePath_localXaggregateXaXX_capXaX_unfold_hasLabelXsoftwareX_count	unsupported	rejected: 498 Unsupported traversal step 'local'
-sideEffect/Aggregate.feature	g_V_hasLabelXpersonX_localXaggregateXaXX_outE_order_byXweightX_limitX1X_inV_localXaggregateXaXX_capXaX	unsupported	rejected: 498 Unsupported traversal step 'local'
-sideEffect/Aggregate.feature	g_V_hasLabelXpersonX_localXaggregateXaXX_outXcreatedX_localXaggregateXaXX_capXaX	unsupported	rejected: 498 Unsupported traversal step 'local'
-sideEffect/Aggregate.feature	g_V_hasLabelXsoftwareX_localXaggregateXaXX_inXcreatedX_localXaggregateXaXX_outXknowsX_localXaggregateXaXX_capXaX	unsupported	rejected: 498 Unsupported traversal step 'local'
-sideEffect/Aggregate.feature	g_V_hasXname_joshX_localXaggregateXaXX_outE_hasXweight_ltX1_0XX_inV_localXaggregateXaXX_outE_inV_localXaggregateXaXX_capXaX	unsupported	rejected: 498 Unsupported traversal step 'local'
-sideEffect/Aggregate.feature	g_V_hasXname_markoX_localXaggregateXaXX_outXknowsX_localXaggregateXaXX_outXcreatedX_localXaggregateXaXX_capXaX	unsupported	rejected: 498 Unsupported traversal step 'local'
-sideEffect/Aggregate.feature	g_V_localX_aggregateXa_byXnameXX_out_capXaX	unsupported	rejected: 498 Unsupported traversal step 'local'
-sideEffect/Aggregate.feature	g_V_localXaggregateXaXX_bothE_sampleX1X_otherV_localXaggregateXaXX_capXaX_unfold_groupCount_byXlabelX	unsupported	rejected: 498 Unsupported traversal step 'local'
-sideEffect/Aggregate.feature	g_V_localXaggregateXaXX_outE_hasXweight_lgtX0_5XX_inV_localXaggregateXaXX_capXaX_unfold_path	unsupported	rejected: 498 Unsupported traversal step 'local'
-sideEffect/Aggregate.feature	g_V_localXaggregateXaXX_outE_inV_localXaggregateXaXX_capXaX_unfold_dedup	unsupported	rejected: 498 Unsupported traversal step 'local'
-sideEffect/Aggregate.feature	g_V_localXaggregateXaXX_repeatXout_localXaggregateXaXXX_timesX2X_capXaX_unfold_groupCount	unsupported	rejected: 498 Unsupported traversal step 'local'
-sideEffect/Aggregate.feature	g_V_localXaggregateXaXX_unionXout_inX_localXaggregateXaXX_capXaX_unfold_dedup_valuesXnameX	unsupported	rejected: 498 Unsupported traversal step 'local'
-sideEffect/Aggregate.feature	g_V_localXaggregateXaX_byXoutEXcreatedX_countXX_out_out_localXaggregateXaX_byXinEXcreatedX_weight_sumXX_capXaX	unsupported	rejected: 498 Unsupported traversal step 'local'
-sideEffect/Aggregate.feature	g_V_localXaggregateXa_nameXX_out_capXaX	unsupported	rejected: 498 Unsupported traversal step 'local'
-sideEffect/Aggregate.feature	g_V_localXaggregateXxX_byXageXX_capXxX	unsupported	rejected: 498 Unsupported traversal step 'local'
+sideEffect/Aggregate.feature	g_V_hasLabelXpersonX_localXaggregateXaXX_outE_inV_simplePath_localXaggregateXaXX_capXaX_unfold_hasLabelXsoftwareX_count	unsupported	rejected: 498 Unsupported step 'aggregate' inside local()
+sideEffect/Aggregate.feature	g_V_hasLabelXpersonX_localXaggregateXaXX_outE_order_byXweightX_limitX1X_inV_localXaggregateXaXX_capXaX	unsupported	rejected: 498 Unsupported step 'aggregate' inside local()
+sideEffect/Aggregate.feature	g_V_hasLabelXpersonX_localXaggregateXaXX_outXcreatedX_localXaggregateXaXX_capXaX	unsupported	rejected: 498 Unsupported step 'aggregate' inside local()
+sideEffect/Aggregate.feature	g_V_hasLabelXsoftwareX_localXaggregateXaXX_inXcreatedX_localXaggregateXaXX_outXknowsX_localXaggregateXaXX_capXaX	unsupported	rejected: 498 Unsupported step 'aggregate' inside local()
+sideEffect/Aggregate.feature	g_V_hasXname_joshX_localXaggregateXaXX_outE_hasXweight_ltX1_0XX_inV_localXaggregateXaXX_outE_inV_localXaggregateXaXX_capXaX	unsupported	rejected: 498 Unsupported step 'aggregate' inside local()
+sideEffect/Aggregate.feature	g_V_hasXname_markoX_localXaggregateXaXX_outXknowsX_localXaggregateXaXX_outXcreatedX_localXaggregateXaXX_capXaX	unsupported	rejected: 498 Unsupported step 'aggregate' inside local()
+sideEffect/Aggregate.feature	g_V_localX_aggregateXa_byXnameXX_out_capXaX	unsupported	rejected: 498 Unsupported step 'aggregate' inside local()
+sideEffect/Aggregate.feature	g_V_localXaggregateXaXX_bothE_sampleX1X_otherV_localXaggregateXaXX_capXaX_unfold_groupCount_byXlabelX	unsupported	rejected: 498 Unsupported step 'aggregate' inside local()
+sideEffect/Aggregate.feature	g_V_localXaggregateXaXX_outE_hasXweight_lgtX0_5XX_inV_localXaggregateXaXX_capXaX_unfold_path	unsupported	rejected: 498 Unsupported step 'aggregate' inside local()
+sideEffect/Aggregate.feature	g_V_localXaggregateXaXX_outE_inV_localXaggregateXaXX_capXaX_unfold_dedup	unsupported	rejected: 498 Unsupported step 'aggregate' inside local()
+sideEffect/Aggregate.feature	g_V_localXaggregateXaXX_repeatXout_localXaggregateXaXXX_timesX2X_capXaX_unfold_groupCount	unsupported	rejected: 498 Unsupported step 'aggregate' inside local()
+sideEffect/Aggregate.feature	g_V_localXaggregateXaXX_unionXout_inX_localXaggregateXaXX_capXaX_unfold_dedup_valuesXnameX	unsupported	rejected: 498 Unsupported step 'aggregate' inside local()
+sideEffect/Aggregate.feature	g_V_localXaggregateXaX_byXoutEXcreatedX_countXX_out_out_localXaggregateXaX_byXinEXcreatedX_weight_sumXX_capXaX	unsupported	rejected: 498 Unsupported step 'aggregate' inside local()
+sideEffect/Aggregate.feature	g_V_localXaggregateXa_nameXX_out_capXaX	unsupported	rejected: 498 Unsupported step 'aggregate' inside local()
+sideEffect/Aggregate.feature	g_V_localXaggregateXxX_byXageXX_capXxX	unsupported	rejected: 498 Unsupported step 'aggregate' inside local()
 sideEffect/Aggregate.feature	g_V_out_aggregateXaX_path	unsupported	rejected: 498 Unsupported traversal step 'aggregate'
 sideEffect/Aggregate.feature	g_V_repeatXaggregateXaXX_timesX2X_capXaX_unfold	unsupported	rejected: 498 Unsupported step 'aggregate' inside repeat()
 sideEffect/Aggregate.feature	g_V_valueXnameX_aggregateXxX_capXxX	unsupported	rejected: 498 Unsupported traversal step 'aggregate'
@@ -1759,13 +1759,13 @@ sideEffect/Fail.feature	g_V_fail	unsupported	rejected: 498 Unsupported traversal
 sideEffect/Fail.feature	g_V_failXmsgX	unsupported	rejected: 498 Unsupported traversal step 'fail'
 sideEffect/Fail.feature	g_V_unionXout_failX	unsupported	rejected: 498 Unsupported step 'fail' inside union()
 sideEffect/Group.feature	g_V_groupXaX_byXnameX_by_selectXaX_countXlocalX	unsupported	rejected: 498 group() with a side-effect key is unsupported
-sideEffect/Group.feature	g_V_group_byXageX	mismatch	result: AssertionError Expected: iterable with items [<{32=[v[2]], 35=[v[3]], 27=[v[1]], 29=[v[0]]}>] in any order but: not matched: <{35=[v[3]], 27=[v[1]], 29=[v[0]], 32=[v[2]]}>
+sideEffect/Group.feature	g_V_group_byXageX	mismatch	result: AssertionError Expected: iterable with items [<{32=[v[2]], 35=[v[3]], 27=[v[1]], 29=[v[0]]}>] in any order but: not matched: <{27=[v[1]], 35=[v[3]], 29=[v[0]], 32=[v[2]]}>
 sideEffect/Group.feature	g_V_group_byXbothE_countX_byXgroup_byXlabelXX	skipped	upstream: AssumptionViolatedException This test is not supported by Gherkin because: The result is [1:[software:[v[5]],person:[v[2],v[6]]],3:[software:[v[3]],person:[v[1],v[4]]]] which is not suppo...
 sideEffect/Group.feature	g_V_group_byXlabelX_byXbothE_groupXaX_byXlabelX_byXweight_sumX_weight_sumX	unsupported	rejected: 498 A traversal for the values of group() must end in count() or fold()
 sideEffect/Group.feature	g_V_group_byXlabelX_byXlabel_countX	pass	
 sideEffect/Group.feature	g_V_group_byXnameX	pass	
 sideEffect/Group.feature	g_V_group_byXnameX_by	pass	
-sideEffect/Group.feature	g_V_group_byXnameX_byXageX	mismatch	result: AssertionError Expected: iterable with items [<{josh=[32], ripple=[], lop=[], peter=[35], vadas=[27], marko=[29]}>] in any order but: not matched: <{ripple=[], josh=[32], marko=[29], peter=...
+sideEffect/Group.feature	g_V_group_byXnameX_byXageX	mismatch	result: AssertionError Expected: iterable with items [<{josh=[32], ripple=[], lop=[], peter=[35], vadas=[27], marko=[29]}>] in any order but: not matched: <{peter=[35], marko=[29], lop=[], josh=[32...
 sideEffect/Group.feature	g_V_group_byXoutE_countX_byXnameX	pass	
 sideEffect/Group.feature	g_V_group_byXvaluesXnameXX_byXboth_countX	pass	
 sideEffect/Group.feature	g_V_group_byXvaluesXnameXX_byXout_fold_countXlocalX_isXgtX0XXX	unsupported	rejected: 498 A traversal for the values of group() must end in count() or fold()
@@ -1784,21 +1784,21 @@ sideEffect/Group.feature	g_V_hasXperson_name_withinXvadas_peterXX_group_by_byXou
 sideEffect/Group.feature	g_V_hasXperson_name_withinXvadas_peterXX_group_by_byXout_order_countX	unsupported	rejected: 498 Unsupported step 'order' inside by()
 sideEffect/Group.feature	g_V_hasXperson_name_withinXvadas_peterXX_group_by_byXout_order_foldX	unsupported	rejected: 498 Unsupported step 'order' inside by()
 sideEffect/Group.feature	g_V_hasXperson_name_withinXvadas_peterXX_group_by_byXout_order_fold_countXlocalXX	unsupported	rejected: 498 count() does not accept arguments
-sideEffect/Group.feature	g_V_localXgroupXaX_byXnameX_by_selectXaX_countXlocalXX	unsupported	rejected: 498 Unsupported traversal step 'local'
+sideEffect/Group.feature	g_V_localXgroupXaX_byXnameX_by_selectXaX_countXlocalXX	unsupported	rejected: 498 count() does not accept arguments
 sideEffect/Group.feature	g_V_outXfollowedByX_group_byXsongTypeX_byXbothE_group_byXlabelX_byXweight_sumXX	unsupported	rejected: 498 A traversal for the values of group() must end in count() or fold()
 sideEffect/Group.feature	g_V_out_group_byXlabelX_selectXpersonX_unfold_outXcreatedX_name_limitX2X	unsupported	rejected: 498 After fold(), group(), or groupCount(), select() supports only Scope.local, or Column.keys and Column.values of a map
 sideEffect/Group.feature	g_V_repeatXbothXfollowedByXX_timesX2X_group_byXsongTypeX_byXcountX	pass	
 sideEffect/Group.feature	g_V_repeatXunionXoutXknowsX_groupXaX_byXageX__outXcreatedX_groupXbX_byXnameX_byXcountXX_groupXaX_byXnameXX_timesX2X_capXa_bX	skipped	upstream: AssumptionViolatedException This test is not supported by Gherkin because: The result is [a:[32:[v[4]],27:[v[2]],josh:[v[4]],ripple:[v[5],v[5]],lop:[v[3],v[3],v[3],v[3]],vadas:[v[2]]],b:[...
 sideEffect/Group.feature	g_withStrategiesXProductiveByStrategyX_V_group_byXageX	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
 sideEffect/GroupCount.feature	g_V_both_groupCountXaX_byXlabelX_asXbX_barrier_whereXselectXaX_selectXsoftwareX_isXgtX2XXX_selectXbX_name	unsupported	rejected: 498 groupCount() with a side-effect key is unsupported
-sideEffect/GroupCount.feature	g_V_both_localXgroupCountXaXX_out_capXaX_selectXkeysX_unfold_both_localXgroupCountXaXX_capXaX	unsupported	rejected: 498 Unsupported traversal step 'local'
+sideEffect/GroupCount.feature	g_V_both_localXgroupCountXaXX_out_capXaX_selectXkeysX_unfold_both_localXgroupCountXaXX_capXaX	unsupported	rejected: 498 Unsupported step 'groupCount' inside local()
 sideEffect/GroupCount.feature	g_V_groupCountXaX_selectXaX_countXlocalX	unsupported	rejected: 498 groupCount() with a side-effect key is unsupported
-sideEffect/GroupCount.feature	g_V_groupCount_byXageX	mismatch	result: AssertionError Expected: iterable with items [<{32=1, 27=1, 35=1, 29=1}>] in any order but: not matched: <{29=1, 27=1, 32=1, 35=1}>
+sideEffect/GroupCount.feature	g_V_groupCount_byXageX	mismatch	result: AssertionError Expected: iterable with items [<{32=1, 27=1, 35=1, 29=1}>] in any order but: not matched: <{27=1, 29=1, 32=1, 35=1}>
 sideEffect/GroupCount.feature	g_V_groupCount_byXbothE_countX	pass	
 sideEffect/GroupCount.feature	g_V_hasXnoX_groupCount	pass	
 sideEffect/GroupCount.feature	g_V_hasXnoX_groupCountXaX_capXaX	unsupported	rejected: 498 groupCount() with a side-effect key is unsupported
 sideEffect/GroupCount.feature	g_V_hasXperson_name_markoX_bothXknowsX_groupCount_byXvaluesXnameX_foldX	pass	
-sideEffect/GroupCount.feature	g_V_localXgroupCountXaX_selectXaX_countXlocalXX	unsupported	rejected: 498 Unsupported traversal step 'local'
+sideEffect/GroupCount.feature	g_V_localXgroupCountXaX_selectXaX_countXlocalXX	unsupported	rejected: 498 count() does not accept arguments
 sideEffect/GroupCount.feature	g_V_outXcreatedX_groupCountXaX_byXnameX_capXaX	unsupported	rejected: 498 groupCount() with a side-effect key is unsupported
 sideEffect/GroupCount.feature	g_V_outXcreatedX_groupCountXxX_byXnameX_byXageX	pass	client-side: the expected error is raised before any request reaches FalkorGremlin
 sideEffect/GroupCount.feature	g_V_outXcreatedX_groupCountXxX_capXxX	unsupported	rejected: 498 groupCount() with a side-effect key is unsupported
@@ -1903,7 +1903,7 @@ sideEffect/Tree.feature	g_VX1X_out_out_treeXaX_byXlabelX_both_both_capXaX	unsupp
 sideEffect/Tree.feature	g_VX1X_out_out_treeXaX_byXnameX_both_both_capXaX	unsupported	rejected: 498 Unsupported traversal step 'tree'
 sideEffect/Tree.feature	g_VX1X_out_out_tree_byXlabelX	unsupported	rejected: 498 Unsupported traversal step 'tree'
 sideEffect/Tree.feature	g_VX1X_out_out_tree_byXnameX	unsupported	rejected: 498 Unsupported traversal step 'tree'
-sideEffect/Tree.feature	g_V_out_order_byXnameX_localXtreeXaX_selectXaX_countXlocalXX	unsupported	rejected: 498 Unsupported traversal step 'local'
+sideEffect/Tree.feature	g_V_out_order_byXnameX_localXtreeXaX_selectXaX_countXlocalXX	unsupported	rejected: 498 count() does not accept arguments
 sideEffect/Tree.feature	g_V_out_treeXaX_selectXaX_countXlocalX	unsupported	rejected: 498 Unsupported traversal step 'tree'
 sideEffect/Tree.feature	g_V_out_tree_byXageX	unsupported	rejected: 498 Unsupported traversal step 'tree'
 sideEffect/Write.feature	g_io_writeXgraphmlX	skipped	upstream: AssumptionViolatedException This test is not supported by Gherkin because: We don't have a nice way to assert the remotely written file with this framework - just testing compilation.
