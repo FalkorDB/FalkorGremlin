@@ -450,6 +450,9 @@ public final class DriverCheck {
         sameSequence("tail second order", g -> g.V().order().by("name").order().by(T.label).tail(2));
         sameSequence("tail missing key", g -> g.V().order().by("age").tail(1));
         rejected("tail after limit without order", g -> g.V().limit(2).tail(1));
+        same("tail ordered entries", g -> g.V().groupCount().by("name").order(local).by(Column.keys).unfold().tail(2));
+        same("tail fold unfold", g -> g.V().order().by("name").fold().unfold().tail(2));
+        rejected("tail after groupCount", g -> g.V().order().by("name").groupCount().by("name").unfold().tail(1));
         rejected("tail without order", g -> g.V().tail(1));
     }
 

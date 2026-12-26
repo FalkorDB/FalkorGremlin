@@ -571,6 +571,7 @@ impl Compiler {
             "{rows} WITH key, key_type, {object} AS object WITH [key, object] AS result"
         ));
         self.order_keys.clear();
+        self.ordered = false;
         self.output = Output::Map;
         self.result_kind = ResultKind::Entry;
     }

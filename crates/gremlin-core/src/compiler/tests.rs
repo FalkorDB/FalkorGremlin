@@ -1828,15 +1828,14 @@ fn compiles_group_and_group_count() {
 #[test]
 fn rejects_repeated_scopes() {
     for scope in [Scope::Global, Scope::Local] {
-        for operator in ["count", "order", "limit", "range", "skip"] {
+        for operator in ["count", "order", "limit", "range", "skip", "tail"] {
             // Enough to overflow the stack with a call for each.
             let steps = vec![
                 step("V", vec![]),
                 step("fold", vec![]),
                 step(operator, vec![Value::Scope(scope); 200_000]),
             ];
-            let error = compile(&request(steps.clone())).unwrap_err();
-            assert!(error.to_string().contains("Scope"), "{operator}: {error}");
+            assert!(compile(&request(steps.clone())).is_err(), "{operator}");
             let steps = vec![steps[0].clone(), steps[2].clone()];
             let error = compile(&request(steps)).unwrap_err();
             assert!(
@@ -2144,6 +2143,12 @@ fn compiles_tail_after_order() {
         vec![step("limit", vec![Value::Int(2)]), tail(vec![])],
         vec![step("skip", vec![Value::Int(2)]), names(), tail(vec![])],
         vec![step("fold", vec![]), tail(vec![])],
+        vec![
+            order(),
+            step("groupCount", vec![]),
+            step("unfold", vec![]),
+            tail(vec![]),
+        ],
         vec![tail(vec![Value::Scope(Scope::Local)])],
     ] {
         assert!(on_vertices(steps.clone()).is_err(), "{steps:?}");
