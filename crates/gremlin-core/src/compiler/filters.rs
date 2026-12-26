@@ -41,9 +41,7 @@ impl Compiler {
             }
             value => {
                 let value = scalar(value).ok_or_else(|| {
-                    QueryError(
-                        "has() supports scalar equality values or eq/neq/within/without/TextP predicates only".into(),
-                    )
+                    QueryError("has() supports scalar equality values or predicates only".into())
                 })?;
                 format!("{expression} = {}", self.parameter(value))
             }
@@ -60,7 +58,7 @@ impl Compiler {
             [Value::Predicate { text, name, args }] => {
                 if *text {
                     return Err(QueryError(
-                        "hasId() supports only eq/neq/within/without predicates".into(),
+                        "hasId() does not support TextP predicates".into(),
                     ));
                 }
                 self.predicate(&expression, false, name, args, integer_id, "hasId()")?
@@ -95,6 +93,63 @@ impl Compiler {
             (false, "within" | "without") => {
                 self.membership(expression, args, name == "without", convert, step)
             }
+            // Comparing values of different types gives null, which filters them out.
+            (false, "gt" | "gte" | "lt" | "lte") => {
+                let [value] = args else {
+                    return Err(QueryError(format!("{name}() requires one value")));
+                };
+                let operator = match name {
+                    "gt" => ">",
+                    "gte" => ">=",
+                    "lt" => "<",
+                    _ => "<=",
+                };
+                self.comparison(expression, operator, value, convert, step)
+            }
+            (false, "between" | "inside" | "outside") => {
+                let [low, high] = args else {
+                    return Err(QueryError(format!("{name}() requires two values")));
+                };
+                let (first, joint, second) = match name {
+                    "between" => (">=", "AND", "<"),
+                    "inside" => (">", "AND", "<"),
+                    _ => ("<", "OR", ">"),
+                };
+                let low = self.comparison(expression, first, low, convert, step)?;
+                let high = self.comparison(expression, second, high, convert, step)?;
+                Ok(format!("({low} {joint} {high})"))
+            }
+            (_, "and" | "or") => {
+                if args.is_empty() || args.len() > MAX_ARGUMENTS {
+                    return Err(QueryError(format!(
+                        "P.{name}() requires between 1 and {MAX_ARGUMENTS} predicates"
+                    )));
+                }
+                let mut parts = Vec::new();
+                for argument in args {
+                    parts.push(self.nested_predicate(expression, argument, name, convert, step)?);
+                }
+                let joint = if name == "and" { " AND " } else { " OR " };
+                Ok(format!("({})", parts.join(joint)))
+            }
+            (_, "not") => {
+                let [argument] = args else {
+                    return Err(QueryError("P.not() requires one predicate".into()));
+                };
+                let negated = self.nested_predicate(expression, argument, name, convert, step)?;
+                // Gremlin has no unknown result: a comparison across types is false, so its negation
+                // is true for every element that has the property.
+                Ok(format!("({expression} IS NOT NULL AND NOT coalesce({negated}, false))"))
+            }
+            (true, "notStartingWith" | "notEndingWith" | "notContaining") => {
+                let positive = match name {
+                    "notStartingWith" => "startingWith",
+                    "notEndingWith" => "endingWith",
+                    _ => "containing",
+                };
+                let positive = self.predicate(expression, true, positive, args, convert, step)?;
+                Ok(format!("NOT ({positive})"))
+            }
             (true, "startingWith" | "endingWith" | "containing") => {
                 let [Value::String(value)] = args else {
                     return Err(QueryError(format!(
@@ -110,12 +165,42 @@ impl Compiler {
                 Ok(format!("{expression} {operator} {value}"))
             }
             (true, name) => Err(QueryError(format!(
-                "Unsupported text predicate '{name}'; only startingWith, endingWith, and containing are supported"
+                "Unsupported text predicate '{name}'; only startingWith, endingWith, containing, and their negations are supported"
             ))),
             (false, name) => Err(QueryError(format!(
-                "Unsupported predicate '{name}'; only eq, neq, within, and without are supported"
+                "Unsupported predicate '{name}'"
             ))),
         }
+    }
+
+    fn comparison(
+        &mut self,
+        expression: &str,
+        operator: &str,
+        value: &Value,
+        convert: fn(&Value) -> Option<Scalar>,
+        step: &str,
+    ) -> Result<String, QueryError> {
+        let value = convert(value).ok_or_else(|| {
+            QueryError(format!(
+                "{step} comparisons require supported non-null values"
+            ))
+        })?;
+        Ok(format!("{expression} {operator} {}", self.parameter(value)))
+    }
+
+    fn nested_predicate(
+        &mut self,
+        expression: &str,
+        argument: &Value,
+        name: &str,
+        convert: fn(&Value) -> Option<Scalar>,
+        step: &str,
+    ) -> Result<String, QueryError> {
+        let Value::Predicate { text, name, args } = argument else {
+            return Err(QueryError(format!("P.{name}() requires predicates")));
+        };
+        self.predicate(expression, *text, name, args, convert, step)
     }
 
     pub(super) fn membership(

@@ -41,7 +41,7 @@ TRAVERSALS = [
     g.V().as_("a").out().where(P.eq("a")).select(Pop.last, "a"),
     g.V().out().out().path().by("name"),
     g.V().as_("a").both().where(P.neq("a")).path(),
-    g.V().where(__.out("KNOWS").has("age", P.neq(9))).not_(__.in_()),
+    g.V().where(__.out("KNOWS").has("age", P.not_(P.gt(9).or_(P.between(1, 2))))).not_(__.in_()),
     g.V().union(__.out(), __.in_("A"), __.identity()).values("name"),
     g.V().choose(__.has_label("A"), __.out(), __.in_()).id_(),
     g.V().coalesce(__.values("a"), __.constant("b")),

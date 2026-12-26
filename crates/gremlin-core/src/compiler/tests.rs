@@ -1175,12 +1175,77 @@ fn compiles_supported_predicates_with_parameters() {
 }
 
 #[test]
+fn compiles_comparison_and_combined_predicates() {
+    let one = || predicate(false, "gt", vec![Value::Int(1)]);
+    let text = |name| predicate(true, name, vec![string("a")]);
+    for (filter, expected) in [
+        (one(), "v0.`age` > $p0 WITH"),
+        (
+            predicate(false, "between", vec![Value::Int(1), Value::Int(2)]),
+            "(v0.`age` >= $p0 AND v0.`age` < $p1) WITH",
+        ),
+        (
+            predicate(false, "outside", vec![Value::Int(1), Value::Int(2)]),
+            "(v0.`age` < $p0 OR v0.`age` > $p1) WITH",
+        ),
+        (
+            predicate(false, "or", vec![one(), text("notContaining")]),
+            "(v0.`age` > $p0 OR NOT (v0.`age` CONTAINS $p1)) WITH",
+        ),
+        (
+            predicate(false, "not", vec![one()]),
+            "(v0.`age` IS NOT NULL AND NOT coalesce(v0.`age` > $p0, false)) WITH",
+        ),
+    ] {
+        let steps = vec![step("V", vec![]), step("has", vec![string("age"), filter])];
+        let query = compile(&request(steps)).unwrap();
+        assert!(
+            query.text.contains(&format!("WHERE {expected}")),
+            "{}",
+            query.text
+        );
+    }
+}
+
+#[test]
 fn rejects_unsupported_predicate_arguments() {
     let too_many = Value::List((0..129).map(Value::Int).collect());
     for (args, error) in [
         (
-            vec![string("age"), predicate(false, "gt", vec![Value::Int(1)])],
+            vec![
+                string("age"),
+                predicate(false, "typeOf", vec![Value::Int(1)]),
+            ],
             "Unsupported predicate",
+        ),
+        (
+            vec![string("age"), predicate(false, "gt", vec![Value::Null])],
+            "non-null",
+        ),
+        (
+            vec![
+                string("age"),
+                predicate(false, "between", vec![Value::Int(1)]),
+            ],
+            "two values",
+        ),
+        (
+            vec![string("age"), predicate(false, "not", vec![Value::Int(1)])],
+            "requires predicates",
+        ),
+        (
+            vec![
+                string("age"),
+                predicate(false, "neq", vec![Value::Double(f64::NAN)]),
+            ],
+            "non-null",
+        ),
+        (
+            vec![
+                string("age"),
+                predicate(false, "without", vec![Value::Float(f32::INFINITY)]),
+            ],
+            "non-null",
         ),
         (
             vec![string("age"), predicate(false, "eq", vec![Value::Null])],
@@ -1203,7 +1268,7 @@ fn rejects_unsupported_predicate_arguments() {
         ),
         (
             vec![string("age"), predicate(false, "and", vec![])],
-            "Unsupported predicate",
+            "between 1 and 128",
         ),
     ] {
         let message = compile(&request(vec![step("V", vec![]), step("has", args)]))

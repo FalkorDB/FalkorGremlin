@@ -29,7 +29,7 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 
 | Scenarios | pass | unsupported | mismatch | skipped | error |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2095 | 163 | 1907 | 11 | 14 | 0 |
+| 2095 | 181 | 1889 | 11 | 14 | 0 |
 
 ## By feature
 
@@ -64,15 +64,15 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `filter/Discard.feature` | 9 | 4 | 5 | 0 | 0 | 0 |
 | `filter/Drop.feature` | 5 | 2 | 3 | 0 | 0 | 0 |
 | `filter/Filter.feature` | 9 | 0 | 9 | 0 | 0 | 0 |
-| `filter/Has.feature` | 51 | 14 | 37 | 0 | 0 | 0 |
+| `filter/Has.feature` | 51 | 27 | 24 | 0 | 0 | 0 |
 | `filter/HasId.feature` | 21 | 14 | 7 | 0 | 0 | 0 |
 | `filter/HasKey.feature` | 10 | 0 | 10 | 0 | 0 | 0 |
-| `filter/HasLabel.feature` | 16 | 5 | 11 | 0 | 0 | 0 |
+| `filter/HasLabel.feature` | 16 | 6 | 10 | 0 | 0 | 0 |
 | `filter/HasNot.feature` | 1 | 0 | 1 | 0 | 0 | 0 |
 | `filter/HasValue.feature` | 5 | 0 | 5 | 0 | 0 | 0 |
 | `filter/Is.feature` | 8 | 0 | 8 | 0 | 0 | 0 |
 | `filter/None.feature` | 13 | 0 | 13 | 0 | 0 | 0 |
-| `filter/Not.feature` | 3 | 0 | 3 | 0 | 0 | 0 |
+| `filter/Not.feature` | 3 | 3 | 0 | 0 | 0 | 0 |
 | `filter/Or.feature` | 3 | 0 | 3 | 0 | 0 | 0 |
 | `filter/Range.feature` | 51 | 12 | 39 | 0 | 0 | 0 |
 | `filter/Sample.feature` | 12 | 1 | 11 | 0 | 0 | 0 |
@@ -99,7 +99,7 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `map/DateDiff.feature` | 5 | 0 | 5 | 0 | 0 | 0 |
 | `map/Difference.feature` | 19 | 0 | 19 | 0 | 0 | 0 |
 | `map/Disjunct.feature` | 17 | 0 | 17 | 0 | 0 | 0 |
-| `map/Edge.feature` | 26 | 11 | 12 | 0 | 3 | 0 |
+| `map/Edge.feature` | 26 | 12 | 11 | 0 | 3 | 0 |
 | `map/Element.feature` | 7 | 0 | 7 | 0 | 0 | 0 |
 | `map/ElementMap.feature` | 4 | 1 | 1 | 2 | 0 | 0 |
 | `map/FlatMap.feature` | 3 | 0 | 3 | 0 | 0 | 0 |
@@ -231,7 +231,6 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | 10 | rejected: 498 has() property keys must be strings |
 | 9 | dataset: initializer graph: multi-properties are not representable in FalkorDB |
 | 9 | rejected: 498 Unsupported mutation traversal |
-| 9 | rejected: 498 Unsupported predicate 'gt'; only eq, neq, within, and without are supported |
 | 9 | rejected: 498 Unsupported traversal step 'groupCount' |
 | 9 | rejected: 498 Unsupported traversal step 'is' |
 | 8 | rejected: 498 Unsupported traversal step 'map' |
@@ -239,11 +238,12 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | 8 | rejected: 498 Unsupported traversal step 'project' |
 | 7 | dataset: initializer graph: property value type UUID is not representable in FalkorDB |
 | 7 | rejected: 498 Unsupported GraphBinary type 0x0b (SET) |
+| 7 | rejected: 498 Unsupported GraphBinary type 0x26 (SHORT) |
 
-## Passing scenarios (163)
+## Passing scenarios (181)
 
 <details>
-<summary>Show 163 scenarios</summary>
+<summary>Show 181 scenarios</summary>
 
 | Feature | Scenario | Reason |
 | --- | --- | --- |
@@ -262,9 +262,18 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `filter/Discard.feature` | `g_V_hasLabelXpersonX_discard` |  |
 | `filter/Drop.feature` | `g_V_drop` |  |
 | `filter/Drop.feature` | `g_V_outE_drop` |  |
+| `filter/Has.feature` | `g_VX1X_hasXage_gt_30X` |  |
 | `filter/Has.feature` | `g_VX1X_hasXname_markoX` |  |
 | `filter/Has.feature` | `g_VX1X_hasXname_markovarX` |  |
+| `filter/Has.feature` | `g_VX1X_outE_hasXweight_inside_0_06X_inV` |  |
+| `filter/Has.feature` | `g_VX1X_out_hasXid_2X` |  |
 | `filter/Has.feature` | `g_VX2X_hasXname_markoX` |  |
+| `filter/Has.feature` | `g_VX4X_hasXage_gt_30X` |  |
+| `filter/Has.feature` | `g_VXv1X_hasXage_gt_30X` |  |
+| `filter/Has.feature` | `g_VXv4X_hasXage_gt_30X` |  |
+| `filter/Has.feature` | `g_V_hasXage_gtX18X_andXltX30XXorXgtx35XXX` |  |
+| `filter/Has.feature` | `g_V_hasXage_gtX18X_andXltX30XXorXltx35XXX` |  |
+| `filter/Has.feature` | `g_V_hasXage_gt_30X` |  |
 | `filter/Has.feature` | `g_V_hasXage_withinX27X_count` |  |
 | `filter/Has.feature` | `g_V_hasXage_withinX27_29X_count` |  |
 | `filter/Has.feature` | `g_V_hasXage_withoutX27X_count` |  |
@@ -273,7 +282,11 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `filter/Has.feature` | `g_V_hasXname_blahX` |  |
 | `filter/Has.feature` | `g_V_hasXname_containingXarkXX` |  |
 | `filter/Has.feature` | `g_V_hasXname_endingWithXasXX` |  |
+| `filter/Has.feature` | `g_V_hasXname_gtXmX_andXcontainingXoXXX` |  |
 | `filter/Has.feature` | `g_V_hasXname_markoX` |  |
+| `filter/Has.feature` | `g_V_hasXname_not_containingXarkXX` |  |
+| `filter/Has.feature` | `g_V_hasXname_not_endingWithXasXX` |  |
+| `filter/Has.feature` | `g_V_hasXname_not_startingWithXmarXX` |  |
 | `filter/Has.feature` | `g_V_hasXname_startingWithXmarXX` |  |
 | `filter/Has.feature` | `g_V_hasXp_neqXvXX` |  |
 | `filter/HasId.feature` | `g_VX1AsStringX_out_hasXid_2AsStringX` |  |
@@ -291,10 +304,14 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `filter/HasId.feature` | `g_V_in_hasIdXneqX1XX` |  |
 | `filter/HasId.feature` | `g_V_notXhasIdXwithinXemptyXXX_count` |  |
 | `filter/HasLabel.feature` | `g_V_hasLabelXpersonX_hasLabelXsoftwareX` |  |
+| `filter/HasLabel.feature` | `g_V_hasLabelXpersonX_hasXage_notXlteX10X_andXnotXbetweenX11_20XXXX_andXltX29X_orXeqX35XXXX_name` |  |
 | `filter/HasLabel.feature` | `g_V_hasLabelXperson_software_blahX` |  |
 | `filter/HasLabel.feature` | `g_V_hasLabelXperson_softwarevarX` |  |
 | `filter/HasLabel.feature` | `g_V_hasLabelXpersonvarX_hasLabelXsoftwareX` |  |
 | `filter/HasLabel.feature` | `g_V_hasLabelXpersonvar_softwarevarX` |  |
+| `filter/Not.feature` | `g_V_notXhasXage_gt_27XX_name` |  |
+| `filter/Not.feature` | `g_V_notXhasXname_gt_27XX_name` |  |
+| `filter/Not.feature` | `g_V_notXnotXhasXage_gt_27XXX_name` |  |
 | `filter/Range.feature` | `g_VX1X_outXcreatedX_inEXcreatedX_rangeX1_3X_outV` |  |
 | `filter/Range.feature` | `g_VX1X_outXcreatedX_inXcreatedX_rangeX1_3X` |  |
 | `filter/Range.feature` | `g_VX1X_outXcreatedX_inXcreatedX_rangeX1var_3varX` |  |
@@ -327,6 +344,7 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `map/Edge.feature` | `g_VX1X_outE_inV` |  |
 | `map/Edge.feature` | `g_VX1X_outE_otherV` |  |
 | `map/Edge.feature` | `g_VX2X_inE_outV` |  |
+| `map/Edge.feature` | `g_VX4X_bothE_hasXweight_lt_1X_otherV` |  |
 | `map/Edge.feature` | `g_VX4X_bothE_otherV` |  |
 | `map/Edge.feature` | `g_V_outE_hasXweight_1X_outV` |  |
 | `map/Edge.feature` | `get_g_VX1X_outE_otherV` |  |

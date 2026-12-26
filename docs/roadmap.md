@@ -12,9 +12,9 @@ standard Java and Python 3.8 drivers. Each traversal becomes one FalkorDB query.
 
 | Area | Status |
 | --- | --- |
-| Reads | Traversal, equality and membership filters, ordering, paging, labels, paths, `union()`, and `choose()` work. Range predicates such as `P.gt()`, aggregation, and `repeat()` do not |
+| Reads | Traversal, filters with comparisons and combined predicates, ordering, paging, labels, paths, `union()`, and `choose()` work. Aggregation and `repeat()` do not |
 | Writes | Create, update, merge, and delete work when `allow-writes` is on. Transactions and property deletion do not |
-| Compatibility | 163 of 2,095 TinkerPop 3.8.3 scenarios pass, 1,907 are rejected, 14 are skipped, and 11 differ |
+| Compatibility | 181 of 2,095 TinkerPop 3.8.3 scenarios pass, 1,889 are rejected, 14 are skipped, and 11 differ |
 | Correctness | The 11 differences all come from FalkorDB storing every integer as 64 bits. Unsupported steps are meant to fail with an error, not return a wrong result |
 | Operations | Loopback by default, remote access with TLS, one graph per module, no metrics |
 | Releases | 0.1.0 is tagged but not published, so users must build from source. The full test suites run on x86-64 Linux with FalkorDB 6.4.0 on Valkey and Redis |
@@ -62,7 +62,7 @@ host over TLS, and run the README examples.
 
 ### 2. Everyday filters (0.2)
 
-- `P.gt`, `gte`, `lt`, `lte`, `between`, `inside`, `outside`, and combined or
+- Done: `P.gt`, `gte`, `lt`, `lte`, `between`, `inside`, `outside`, and combined or
   negated predicates.
 - `hasNot(key)`, `has(key)`, `has(label, key, value)`, `is()`, `and()`, `or()`,
   and `filter()`.

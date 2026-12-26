@@ -355,20 +355,20 @@ filter/Filter.feature	g_V_filterXisX0XX	unsupported	rejected: 498 Unsupported tr
 filter/Has.feature	g_EX11X_outV_outE_hasXid_10AsStringX	unsupported	rejected: 498 has() property keys must be strings
 filter/Has.feature	g_EX11X_outV_outE_hasXid_10X	unsupported	rejected: 498 has() property keys must be strings
 filter/Has.feature	g_E_hasXnullX	unsupported	rejected: 498 has() supports exactly a property key and a scalar value or predicate
-filter/Has.feature	g_VX1X_hasXage_gt_30X	unsupported	rejected: 498 Unsupported predicate 'gt'; only eq, neq, within, and without are supported
+filter/Has.feature	g_VX1X_hasXage_gt_30X	pass	
 filter/Has.feature	g_VX1X_hasXcircumferenceX	unsupported	rejected: 498 has() supports exactly a property key and a scalar value or predicate
 filter/Has.feature	g_VX1X_hasXnameX	unsupported	rejected: 498 has() supports exactly a property key and a scalar value or predicate
 filter/Has.feature	g_VX1X_hasXname_markoX	pass	
 filter/Has.feature	g_VX1X_hasXname_markovarX	pass	
-filter/Has.feature	g_VX1X_outE_hasXweight_inside_0_06X_inV	unsupported	rejected: 498 Unsupported predicate 'and'; only eq, neq, within, and without are supported
-filter/Has.feature	g_VX1X_out_hasXid_2X	unsupported	rejected: 498 Unsupported predicate 'gt'; only eq, neq, within, and without are supported
+filter/Has.feature	g_VX1X_outE_hasXweight_inside_0_06X_inV	pass	
+filter/Has.feature	g_VX1X_out_hasXid_2X	pass	
 filter/Has.feature	g_VX2X_hasXname_markoX	pass	
-filter/Has.feature	g_VX4X_hasXage_gt_30X	unsupported	rejected: 498 Unsupported predicate 'gt'; only eq, neq, within, and without are supported
-filter/Has.feature	g_VXv1X_hasXage_gt_30X	unsupported	rejected: 498 Unsupported predicate 'gt'; only eq, neq, within, and without are supported
-filter/Has.feature	g_VXv4X_hasXage_gt_30X	unsupported	rejected: 498 Unsupported predicate 'gt'; only eq, neq, within, and without are supported
-filter/Has.feature	g_V_hasXage_gtX18X_andXltX30XXorXgtx35XXX	unsupported	rejected: 498 Unsupported predicate 'or'; only eq, neq, within, and without are supported
-filter/Has.feature	g_V_hasXage_gtX18X_andXltX30XXorXltx35XXX	unsupported	rejected: 498 Unsupported predicate 'and'; only eq, neq, within, and without are supported
-filter/Has.feature	g_V_hasXage_gt_30X	unsupported	rejected: 498 Unsupported predicate 'gt'; only eq, neq, within, and without are supported
+filter/Has.feature	g_VX4X_hasXage_gt_30X	pass	
+filter/Has.feature	g_VXv1X_hasXage_gt_30X	pass	
+filter/Has.feature	g_VXv4X_hasXage_gt_30X	pass	
+filter/Has.feature	g_V_hasXage_gtX18X_andXltX30XXorXgtx35XXX	pass	
+filter/Has.feature	g_V_hasXage_gtX18X_andXltX30XXorXltx35XXX	pass	
+filter/Has.feature	g_V_hasXage_gt_30X	pass	
 filter/Has.feature	g_V_hasXage_withinX27X_count	pass	
 filter/Has.feature	g_V_hasXage_withinX27_29X_count	pass	
 filter/Has.feature	g_V_hasXage_withinX27_nullX_count	unsupported	rejected: 498 has() requires supported non-null values
@@ -382,16 +382,16 @@ filter/Has.feature	g_V_hasXlocationX	unsupported	dataset: crew graph: meta-prope
 filter/Has.feature	g_V_hasXname_blahX	pass	
 filter/Has.feature	g_V_hasXname_containingXarkXX	pass	
 filter/Has.feature	g_V_hasXname_endingWithXasXX	pass	
-filter/Has.feature	g_V_hasXname_gtXmX_andXcontainingXoXXX	unsupported	rejected: 498 Unsupported predicate 'and'; only eq, neq, within, and without are supported
+filter/Has.feature	g_V_hasXname_gtXmX_andXcontainingXoXXX	pass	
 filter/Has.feature	g_V_hasXname_markoX	pass	
-filter/Has.feature	g_V_hasXname_notRegexXrMarXX	unsupported	rejected: 498 Unsupported text predicate 'notRegex'; only startingWith, endingWith, and containing are supported
-filter/Has.feature	g_V_hasXname_not_containingXarkXX	unsupported	rejected: 498 Unsupported text predicate 'notContaining'; only startingWith, endingWith, and containing are supported
-filter/Has.feature	g_V_hasXname_not_endingWithXasXX	unsupported	rejected: 498 Unsupported text predicate 'notEndingWith'; only startingWith, endingWith, and containing are supported
-filter/Has.feature	g_V_hasXname_not_startingWithXmarXX	unsupported	rejected: 498 Unsupported text predicate 'notStartingWith'; only startingWith, endingWith, and containing are supported
-filter/Has.feature	g_V_hasXname_nullX	unsupported	rejected: 498 has() supports scalar equality values or eq/neq/within/without/TextP predicates only
-filter/Has.feature	g_V_hasXname_regexXTinkerUnicodeXX	unsupported	rejected: 498 Unsupported text predicate 'regex'; only startingWith, endingWith, and containing are supported
-filter/Has.feature	g_V_hasXname_regexXTinkerXX	unsupported	rejected: 498 Unsupported text predicate 'regex'; only startingWith, endingWith, and containing are supported
-filter/Has.feature	g_V_hasXname_regexXrMarXX	unsupported	rejected: 498 Unsupported text predicate 'regex'; only startingWith, endingWith, and containing are supported
+filter/Has.feature	g_V_hasXname_notRegexXrMarXX	unsupported	rejected: 498 Unsupported text predicate 'notRegex'; only startingWith, endingWith, containing, and their negations are supported
+filter/Has.feature	g_V_hasXname_not_containingXarkXX	pass	
+filter/Has.feature	g_V_hasXname_not_endingWithXasXX	pass	
+filter/Has.feature	g_V_hasXname_not_startingWithXmarXX	pass	
+filter/Has.feature	g_V_hasXname_nullX	unsupported	rejected: 498 has() supports scalar equality values or predicates only
+filter/Has.feature	g_V_hasXname_regexXTinkerUnicodeXX	unsupported	rejected: 498 Unsupported text predicate 'regex'; only startingWith, endingWith, containing, and their negations are supported
+filter/Has.feature	g_V_hasXname_regexXTinkerXX	unsupported	rejected: 498 Unsupported text predicate 'regex'; only startingWith, endingWith, containing, and their negations are supported
+filter/Has.feature	g_V_hasXname_regexXrMarXX	unsupported	rejected: 498 Unsupported text predicate 'regex'; only startingWith, endingWith, containing, and their negations are supported
 filter/Has.feature	g_V_hasXname_startingWithXmarXX	pass	
 filter/Has.feature	g_V_hasXnullX	unsupported	rejected: 498 has() supports exactly a property key and a scalar value or predicate
 filter/Has.feature	g_V_hasXnull_testnullkeyX	unsupported	rejected: 498 has() property keys must be strings
@@ -443,7 +443,7 @@ filter/HasLabel.feature	g_V_hasLabelXnullX	unsupported	rejected: 498 hasLabel() 
 filter/HasLabel.feature	g_V_hasLabelXnull_nullX	unsupported	rejected: 498 hasLabel() arguments must be strings
 filter/HasLabel.feature	g_V_hasLabelXnull_personX	unsupported	rejected: 498 hasLabel() arguments must be strings
 filter/HasLabel.feature	g_V_hasLabelXpersonX_hasLabelXsoftwareX	pass	
-filter/HasLabel.feature	g_V_hasLabelXpersonX_hasXage_notXlteX10X_andXnotXbetweenX11_20XXXX_andXltX29X_orXeqX35XXXX_name	unsupported	rejected: 498 Unsupported predicate 'and'; only eq, neq, within, and without are supported
+filter/HasLabel.feature	g_V_hasLabelXpersonX_hasXage_notXlteX10X_andXnotXbetweenX11_20XXXX_andXltX29X_orXeqX35XXXX_name	pass	
 filter/HasLabel.feature	g_V_hasLabelXperson_software_blahX	pass	
 filter/HasLabel.feature	g_V_hasLabelXperson_softwarevarX	pass	
 filter/HasLabel.feature	g_V_hasLabelXpersonvarX_hasLabelXsoftwareX	pass	
@@ -477,9 +477,9 @@ filter/None.feature	g_injectXnullX_noneXeqXnullXX	unsupported	rejected: 498 Only
 filter/None.feature	g_injectXnull_1_emptyX_noneXeqXnullXX	unsupported	rejected: 498 Only V() and E() traversals are supported
 filter/None.feature	g_injectXnull_bcdX_noneXP_eqXabcXX	unsupported	rejected: 498 Only V() and E() traversals are supported
 filter/None.feature	g_injectXnull_nullX_noneXnotXnullXX	unsupported	rejected: 498 Only V() and E() traversals are supported
-filter/Not.feature	g_V_notXhasXage_gt_27XX_name	unsupported	rejected: 498 Unsupported predicate 'gt'; only eq, neq, within, and without are supported
-filter/Not.feature	g_V_notXhasXname_gt_27XX_name	unsupported	rejected: 498 Unsupported predicate 'gt'; only eq, neq, within, and without are supported
-filter/Not.feature	g_V_notXnotXhasXage_gt_27XXX_name	unsupported	rejected: 498 Unsupported predicate 'gt'; only eq, neq, within, and without are supported
+filter/Not.feature	g_V_notXhasXage_gt_27XX_name	pass	
+filter/Not.feature	g_V_notXhasXname_gt_27XX_name	pass	
+filter/Not.feature	g_V_notXnotXhasXage_gt_27XXX_name	pass	
 filter/Or.feature	g_V_asXaX_orXselectXaX_selectXaXX	unsupported	rejected: 498 Unsupported traversal step 'or'
 filter/Or.feature	g_V_orXhasXage_gt_27X__outE_count_gte_2X_name	unsupported	rejected: 498 Unsupported traversal step 'or'
 filter/Or.feature	g_V_orXoutEXknowsX__hasXlabel_softwareX_or_hasXage_gte_35XX_name	unsupported	rejected: 498 Unsupported traversal step 'or'
@@ -920,7 +920,7 @@ map/Edge.feature	g_VX1X_outEXknows_createdX_inV	pass
 map/Edge.feature	g_VX1X_outE_inV	pass	
 map/Edge.feature	g_VX1X_outE_otherV	pass	
 map/Edge.feature	g_VX2X_inE_outV	pass	
-map/Edge.feature	g_VX4X_bothE_hasXweight_lt_1X_otherV	unsupported	rejected: 498 Unsupported predicate 'lt'; only eq, neq, within, and without are supported
+map/Edge.feature	g_VX4X_bothE_hasXweight_lt_1X_otherV	pass	
 map/Edge.feature	g_VX4X_bothE_otherV	pass	
 map/Edge.feature	g_V_EX11X	unsupported	rejected: 498 Unsupported traversal step 'E'
 map/Edge.feature	g_V_EXlistXnullXX	unsupported	rejected: 498 Unsupported traversal step 'E'

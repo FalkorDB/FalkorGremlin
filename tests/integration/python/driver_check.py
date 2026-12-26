@@ -33,6 +33,22 @@ try:
     assert g.V().hasId(P.within([alice_id])).values("name").toList() == ["Alice"]
     assert sorted(g.V().has("name", P.without(["Alice"])).values("name").toList()) == ["Bob", "Carol"]
     assert g.V().has("name", TextP.startingWith("Ca")).values("name").toList() == ["Carol"]
+    # Python sends these by name, while Java sends and() and or().
+    for predicate, expected in [
+        (P.gt(36), 1), (P.gte(37), 1), (P.lt(37), 0), (P.lte(37.0), 1),
+        (P.between(37, 38), 1), (P.between(30, 37), 0),
+        (P.inside(36, 38), 1), (P.inside(37, 38), 0),
+        (P.outside(38, 40), 1), (P.outside(37, 40), 0),
+        (P.not_(P.between(38, 40)), 1), (P.gt(1).and_(P.lt(38)), 1), (P.gt(40).or_(P.lt(38)), 1),
+        (P.not_(P.gt("a")), 1), (P.not_(P.within([])), 1), (TextP.not_containing("9"), 0),
+    ]:
+        assert g.V().has("age", predicate).count().next() == expected, predicate
+    try:
+        g.V().has("age", P.gt(float("-inf"))).to_list()
+    except GremlinServerError as error:
+        assert error.status_code == 498 and "non-null" in str(error), error
+    else:
+        raise AssertionError("a comparison with infinity must be rejected")
     assert sorted(g.V().has("name", "Carol").both("LIKES").values("name").toList()) == ["Alice", "Carol", "Carol"]
     assert sorted(g.V().values("name", "age").toList(), key=str) == [37, "Alice", "Bob", "Carol"]
     value_map = g.V().has("name", "Alice").valueMap("score", "samples", "missing").next()
