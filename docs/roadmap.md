@@ -1,6 +1,6 @@
 # Roadmap
 
-Status on 2026-12-26, version 0.2.0 (not published). This page orders the work on
+Status on 2026-12-26, version 0.2.0. This page orders the work on
 traversals, operations, and releases. [Protocol compatibility](protocol-roadmap.md)
 has its own page, and the [compatibility matrix](compatibility-matrix.md) lists
 every TinkerPop scenario.
@@ -17,7 +17,7 @@ standard Java and Python 3.8 drivers. Each traversal becomes one FalkorDB query.
 | Compatibility | 355 of 2,095 TinkerPop 3.8.3 scenarios pass, 1,688 are rejected, 14 are skipped, and 38 differ |
 | Correctness | 36 of the 38 differences come from FalkorDB storing every integer as 64 bits. The other two count so many walks that they reach the query timeout. Unsupported steps are meant to fail with an error, not return a wrong result |
 | Operations | Loopback by default, remote access with TLS, several graphs per server, Valkey Cluster, no metrics |
-| Releases | 0.2.0 is not published, so users must build from source. The full test suites run on x86-64 Linux with FalkorDB 6.4.0 on Valkey and Redis |
+| Releases | 0.2.0 is published as modules and a container image for x86-64 and arm64 Linux. The full test suites run on x86-64 Linux with FalkorDB 6.4.0 on Valkey and Redis |
 
 The pass rate understates everyday use: the suite also covers graph algorithms,
 date and string functions, and data types that FalkorDB cannot store. Progress is
@@ -48,7 +48,7 @@ unsupported.
   writes as a whole (#21).
 - **Network access.** Done: an opt-in bind address, which requires TLS for remote
   connections.
-- **Packages.** Ready: pushing a version tag publishes modules for x86-64 and arm64 Linux
+- **Packages.** Done: pushing a version tag publishes modules for x86-64 and arm64 Linux
   with checksums, and a container image that includes FalkorDB.
 - **Supported versions.** Done: FalkorDB 6.4 and later only. CI tests 6.4.0 on
   Valkey and Redis, with TinkerPop 3.8.3 and a pinned Rust version.
