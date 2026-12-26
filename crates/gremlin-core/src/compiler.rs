@@ -615,6 +615,13 @@ impl Compiler {
             [Value::Scope(scope), args @ ..],
         ) = (instruction.operator.as_str(), instruction.args.as_slice())
         {
+            // Every one of them would add a level of recursion.
+            if matches!(args.first(), Some(Value::Scope(_))) {
+                return Err(QueryError(format!(
+                    "{}() accepts one Scope",
+                    instruction.operator
+                )));
+            }
             let instruction = Instruction {
                 operator: instruction.operator.clone(),
                 args: args.to_vec(),

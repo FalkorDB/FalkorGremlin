@@ -1826,6 +1826,28 @@ fn compiles_group_and_group_count() {
 }
 
 #[test]
+fn rejects_repeated_scopes() {
+    for scope in [Scope::Global, Scope::Local] {
+        for operator in ["count", "order", "limit", "range", "skip"] {
+            // Enough to overflow the stack with a call for each.
+            let steps = vec![
+                step("V", vec![]),
+                step("fold", vec![]),
+                step(operator, vec![Value::Scope(scope); 200_000]),
+            ];
+            let error = compile(&request(steps.clone())).unwrap_err();
+            assert!(error.to_string().contains("Scope"), "{operator}: {error}");
+            let steps = vec![steps[0].clone(), steps[2].clone()];
+            let error = compile(&request(steps)).unwrap_err();
+            assert!(
+                error.to_string().contains("one Scope"),
+                "{operator}: {error}"
+            );
+        }
+    }
+}
+
+#[test]
 fn compiles_steps_on_collections() {
     let local = |operator, args: Vec<Value>| {
         step(operator, [vec![Value::Scope(Scope::Local)], args].concat())
