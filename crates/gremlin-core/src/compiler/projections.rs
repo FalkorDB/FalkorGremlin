@@ -80,6 +80,21 @@ impl Compiler {
         }
     }
 
+    pub(super) fn go_to_element(&mut self, binding: Binding) {
+        self.result_kind = match binding.kind {
+            Element::Edge => ResultKind::Edge,
+            _ => ResultKind::Vertex,
+        };
+        self.current = binding.variable;
+        self.kind = binding.kind;
+        // otherV() depends on how the path reached the edge, which this changes.
+        self.edge = binding.edge.map(|edge| EdgeContext {
+            other: None,
+            ..edge
+        });
+        self.visit();
+    }
+
     pub(super) fn select(
         &mut self,
         instruction: &Instruction,
@@ -103,18 +118,7 @@ impl Compiler {
         }
         if let [(_, binding)] = selected.as_slice() {
             let binding = binding.clone();
-            self.result_kind = match binding.kind {
-                Element::Edge => ResultKind::Edge,
-                _ => ResultKind::Vertex,
-            };
-            self.current = binding.variable;
-            self.kind = binding.kind;
-            // otherV() depends on how the path reached the edge, which select() changes.
-            self.edge = binding.edge.map(|edge| EdgeContext {
-                other: None,
-                ..edge
-            });
-            self.visit();
+            self.go_to_element(binding);
             // A single modulated label is the plain value, exactly like values(), id(), or label().
             let (operator, args) =
                 match modulators.first().map(|by| by.args.as_slice()) {

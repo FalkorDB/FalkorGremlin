@@ -62,6 +62,7 @@ public final class DriverCheck {
             checkTail();
             checkRepeat();
             checkEmitAndUntil();
+            checkMatch();
             checkRequestOptions();
             checkProjections();
             checkOrderAndRange();
@@ -264,16 +265,16 @@ public final class DriverCheck {
         same("fold unfold edges", g -> g.E().fold().unfold().inV());
         same("fold unfold label", g -> g.V().fold().unfold().as("a").out().select("a"));
         same("fold unfold nothing", g -> g.V().hasLabel("Nobody").fold().unfold());
-        same("fold count", g -> g.V().out().fold().count(local));
-        same("fold count nothing", g -> g.V().hasLabel("Nobody").fold().count(local));
-        same("fold dedup count", g -> g.V().out().dedup().fold().count(local));
+        same("fold count", g -> g.V().out().fold().count(Scope.local));
+        same("fold count nothing", g -> g.V().hasLabel("Nobody").fold().count(Scope.local));
+        same("fold dedup count", g -> g.V().out().dedup().fold().count(Scope.local));
         for (int n = 0; n < 3; n++) {
             final int count = n;
             same("fold limit " + n, g -> g.V().order().by("name").values("name").fold().limit(local, count));
             same("fold skip " + n, g -> g.V().order().by("name").values("name").fold().skip(local, count));
             same("fold range " + n, g -> g.V().order().by("name").values("name").fold().range(local, count, 2));
             same("project limit " + n, g -> g.V().project("a", "b").by("name").by("name").limit(local, count));
-            same("groupCount limit count " + n, g -> g.V().groupCount().by("name").limit(local, count).count(local));
+            same("groupCount limit count " + n, g -> g.V().groupCount().by("name").limit(local, count).count(Scope.local));
         }
         same("fold limit nothing", g -> g.V().hasLabel("Nobody").fold().limit(local, 1));
         same("fold order", g -> g.V().out().values("name").fold().order(local));
@@ -295,8 +296,8 @@ public final class DriverCheck {
         same("groupCount values unfold dedup", g -> g.V().groupCount().by("name").select(Column.values).unfold().dedup());
         same("groupCount unfold keys", g -> g.V().groupCount().by("name").unfold().select(Column.keys));
         same("groupCount unfold values is", g -> g.V().out().groupCount().unfold().select(Column.values).is(P.gt(1)));
-        same("groupCount count", g -> g.V().out().groupCount().count(local));
-        same("groupCount count nothing", g -> g.V().hasLabel("Nobody").groupCount().count(local));
+        same("groupCount count", g -> g.V().out().groupCount().count(Scope.local));
+        same("groupCount count nothing", g -> g.V().hasLabel("Nobody").groupCount().count(Scope.local));
         same("groupCount unfold fold", g -> g.V().hasLabel("Person").limit(1).groupCount().by(T.label).unfold().fold());
         same("groupCount of groupCount", g -> g.V().out().groupCount().unfold().select(Column.values).groupCount());
         same("groupCount order limit", g -> g.V().out().groupCount().by("name")
@@ -313,7 +314,7 @@ public final class DriverCheck {
         same("group unfold elements", g -> g.V().out().group().by("name").unfold().select(Column.values).unfold());
         same("group values unfold twice", g -> g.V().group().by("name").by("age").select(Column.values).unfold().unfold().sum());
         same("group values unfold count", g -> g.V().out().group().by(T.label).select(Column.values).unfold().unfold().count());
-        same("group values count", g -> g.V().out().group().by("name").unfold().select(Column.values).count(local));
+        same("group values count", g -> g.V().out().group().by("name").unfold().select(Column.values).count(Scope.local));
         same("group traversal values", g -> g.V().out().group().by("name").by(__.out("LIKES").values("name").fold())
                 .unfold().select(Column.values));
 
@@ -325,7 +326,7 @@ public final class DriverCheck {
         same("project keys", g -> g.V().project("a", "b").by("name").by("age").select(Column.keys));
         same("project values", g -> g.V().project("a", "b").by("name").by("age").select(Column.values));
         same("project values limit", g -> g.V().project("a", "b").by("name").by().select(Column.values).limit(local, 1));
-        same("project count", g -> g.V().project("a", "b").by("name").by("age").count(local));
+        same("project count", g -> g.V().project("a", "b").by("name").by("age").count(Scope.local));
         same("project skip missing", g -> g.V().project("a", "b").by("age").by("name").skip(local, 1));
         same("select range", g -> g.V().as("a").out().as("b").select("a", "b").by("name").range(local, 1, 2));
         same("project values sum", g -> g.V().project("age").by("age").select(Column.values).unfold().sum());
@@ -334,13 +335,13 @@ public final class DriverCheck {
         same("project unfold ages", g -> g.V().project("a", "b").by("age").by(__.out().count()).unfold().select(Column.values).sum());
         same("select values unfold", g -> g.V().as("a").out().as("b").select("a", "b").by("name").select(Column.values).unfold().groupCount());
         same("groupCount list keys count", g -> g.V().groupCount().by(__.out("LIKES").values("name").fold())
-                .unfold().select(Column.keys).count(local));
+                .unfold().select(Column.keys).count(Scope.local));
         same("group folded values sum", g -> g.V().group().by(T.label).by(__.values("age").fold())
                 .unfold().select(Column.values).unfold().sum());
-        same("project folded count", g -> g.V().project("x").by(__.out().values("name").fold()).select(Column.values).unfold().count(local));
+        same("project folded count", g -> g.V().project("x").by(__.out().values("name").fold()).select(Column.values).unfold().count(Scope.local));
         same("project folded limit", g -> g.V().order().by("name").project("x").by(__.values("name").fold()).select(Column.values).unfold().limit(local, 1));
-        same("project values count", g -> g.V().project("x", "all").by("name").by(__.out().fold()).unfold().select(Column.values).count(local));
-        rejected("count local of elements", g -> g.V().count(local));
+        same("project values count", g -> g.V().project("x", "all").by("name").by(__.out().fold()).unfold().select(Column.values).count(Scope.local));
+        rejected("count local of elements", g -> g.V().count(Scope.local));
         rejected("order local of a map", g -> g.V().groupCount().by("name").order(local));
         rejected("unfold valueMap", g -> g.V().valueMap().unfold());
         rejected("fold unfold path", g -> g.V().fold().unfold().path());
@@ -447,7 +448,7 @@ public final class DriverCheck {
         same("select values tail local", g -> g.V().project("a", "b").by("name").by(T.id).select(Column.values).tail(local));
         same("fold tail local one", g -> g.V().hasLabel("Person").values("age").fold().tail(local, 5));
         same("fold tail local nothing", g -> g.V().hasLabel("Nobody").fold().tail(local));
-        same("groupCount tail local count", g -> g.V().groupCount().by("name").tail(local, 2).count(local));
+        same("groupCount tail local count", g -> g.V().groupCount().by("name").tail(local, 2).count(Scope.local));
         sameSequence("tail several keys", g -> g.V().out().order().by(T.label).by("name", Order.desc).tail(3));
         sameSequence("tail second order", g -> g.V().order().by("name").order().by(T.label).tail(2));
         sameSequence("tail missing key", g -> g.V().order().by("age").tail(1));
@@ -559,6 +560,59 @@ public final class DriverCheck {
         rejected("emit without limit", g -> g.V().repeat(__.out()).emit());
         rejected("until without limit", g -> g.V().repeat(__.out()).until(__.has("name", "Carol")));
         rejected("emit label inside", g -> g.V().repeat(__.out().as("a")).emit().times(2).select("a"));
+    }
+
+    private static void checkMatch() {
+        same("match", g -> g.V().match(__.as("a").out().as("b")));
+        same("match same pattern twice", g -> g.V().match(__.as("a").out().as("b"), __.as("a").out().as("b")));
+        same("match chain", g -> g.V().match(__.as("a").out().as("b"), __.as("b").out().as("c")));
+        same("match reversed chain", g -> g.V().match(__.as("b").out("LIKES").as("c"), __.as("a").out("KNOWS").as("b"), __.as("b").in().as("d")));
+        same("match cycle", g -> g.V().match(__.as("a").out("KNOWS").as("b"), __.as("b").out("KNOWS").as("a")));
+        for (String name : new String[] {"Alice", "Bob", "Carol"}) {
+            same("match cycle starts at first " + name, g -> g.V().has("name", name).match(__.as("a").out().as("b"), __.as("b").out("KNOWS").as("a")));
+            same("match cycle starts at second " + name, g -> g.V().has("name", name).match(__.as("b").out("KNOWS").as("a"), __.as("a").out().as("b")));
+            same("match triangle " + name, g -> g.V().has("name", name).match(__.as("c").in().as("a"), __.as("a").out().as("b"), __.as("b").out().as("c")));
+            same("match root " + name, g -> g.V().has("name", name).match(__.as("b").out().as("c"), __.as("c").both().as("b"), __.as("a").both().as("b")));
+        }
+        same("match self-loop", g -> g.V().match(__.as("a").out().as("a")));
+        same("match without end", g -> g.V().match(__.as("a").out()));
+        same("match filter", g -> g.V().match(__.as("a").has("name", "Alice"), __.as("a").out().as("b")));
+        same("match without end twice", g -> g.V().match(__.as("a").out().as("b"), __.as("b").out()));
+        same("match compare", g -> g.V().match(__.as("a").out().as("b"), __.as("b").out().as("c"), __.where("a", P.neq("c"))));
+        same("match compare first", g -> g.V().match(__.where("a", P.eq("c")), __.as("a").out().as("b"), __.as("b").out().as("c")));
+        same("match not", g -> g.V().match(__.as("a").both().as("b"), __.not(__.as("a").out("KNOWS").as("b"))));
+        same("match not without end", g -> g.V().match(__.as("a").both().as("b"), __.not(__.as("b").out("LIKES"))));
+        same("match where", g -> g.V().match(__.as("a").out().as("b"), __.where(__.as("b").out("KNOWS").as("a"))));
+        same("match where without end", g -> g.V().match(__.as("a").out().as("b"), __.where(__.as("b").out())));
+        same("match and", g -> g.V().match(__.as("a").out().as("b"), __.and(__.as("b").out().as("c"), __.as("c").out().as("d"))));
+        same("match edges", g -> g.V().match(__.as("a").outE().as("e"), __.as("e").inV().as("b")));
+        same("match from edges", g -> g.E().match(__.as("e").outV().as("a"), __.as("e").inV().as("b"), __.as("b").out().as("a")));
+        same("match long pattern", g -> g.V().match(__.as("a").out().has("name", P.neq("Alice")).in().as("b")));
+        same("match repeat", g -> g.V().match(__.<Vertex>as("a").repeat(__.out()).times(2).as("b"), __.as("b").out("LIKES").as("c")));
+        same("match emit", g -> g.V().match(__.<Vertex>as("a").repeat(__.out()).emit().times(3).as("b")));
+        same("match union", g -> g.V().match(__.as("a").union(__.out(), __.in()).as("b")));
+        same("match where step inside", g -> g.V().match(__.as("a").out().where(__.out("LIKES")).as("b")));
+        same("match labels before", g -> g.V().as("a").out().as("b").match(__.as("a").out().as("c"), __.as("b").out().as("c")));
+        same("match label before", g -> g.V().as("b").out().match(__.as("a").out().as("b")));
+        same("match other label before", g -> g.V().as("z").out().match(__.as("a").out().as("b")).select("z", "a"));
+        same("match select one", g -> g.V().match(__.as("a").out().as("b")).select("b"));
+        same("match select by", g -> g.V().match(__.as("a").out().as("b"), __.as("b").out().as("c")).select("a", "c").by("name"));
+        same("match select out", g -> g.V().match(__.as("a").out().as("b")).select("b").out().values("name"));
+        same("match select match", g -> g.V().match(__.as("a").out().as("b")).select("b").match(__.as("b").out().as("c")));
+        same("match select as", g -> g.V().match(__.as("a").out().as("b")).select("b").out().as("c").select("a", "c"));
+        same("match where after", g -> g.V().match(__.as("a").out().as("b"), __.as("b").out().as("c")).where("a", P.eq("c")));
+        same("match where after select", g -> g.V().match(__.as("a").out().as("b"), __.as("b").out().as("c")).where("a", P.neq("c")).select("a", "c"));
+        same("match count", g -> g.V().match(__.as("a").out().as("b"), __.as("b").out().as("c")).count());
+        same("match count local", g -> g.V().match(__.as("a").out().as("b")).count(Scope.local));
+        same("match dedup", g -> g.V().match(__.as("a").out().as("b")).dedup());
+        same("match values", g -> g.V().match(__.as("a").out().as("b")).select(Column.values).unfold());
+        same("match fold", g -> g.V().match(__.as("a").out().as("b")).fold().count(Scope.local));
+        same("match groupCount", g -> g.V().match(__.as("a").out().as("b")).select("b").groupCount().by("name"));
+        same("match nothing", g -> g.V().hasLabel("Nobody").match(__.as("a").out().as("b")));
+        same("match no results", g -> g.V().match(__.as("a").out("NONE").as("b"), __.as("b").out().as("c")));
+        rejected("match two roots", g -> g.V().match(__.as("a").out().as("c"), __.as("b").out().as("c")));
+        rejected("match value", g -> g.V().match(__.as("a").values("name").as("b")));
+        rejected("match or", g -> g.V().match(__.as("a").out().as("b"), __.or(__.as("b").out("LIKES"), __.as("b").has("name", "Carol"))));
     }
 
     private static void checkReductions() {

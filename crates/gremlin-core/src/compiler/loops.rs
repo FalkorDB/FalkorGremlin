@@ -78,11 +78,11 @@ impl Compiler {
         Ok(())
     }
 
-    fn count_steps(&mut self, steps: &[Instruction]) -> Result<(), QueryError> {
+    pub(super) fn count_steps(&mut self, steps: &[Instruction]) -> Result<(), QueryError> {
         self.nested_steps += steps.len() + 1;
         if self.nested_steps > MAX_NESTED_STEPS {
             return Err(QueryError(format!(
-                "Nested traversals are limited to {MAX_NESTED_STEPS} steps in total, and repeat() counts its steps once per loop"
+                "Nested traversals are limited to {MAX_NESTED_STEPS} steps in total, where repeat() counts its steps once per loop"
             )));
         }
         Ok(())

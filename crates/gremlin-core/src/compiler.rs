@@ -4,6 +4,7 @@ mod branches;
 mod collections;
 mod filters;
 mod loops;
+mod matching;
 mod projections;
 mod results;
 #[cfg(test)]
@@ -17,6 +18,7 @@ use crate::{Direction, Token};
 use branches::identity;
 use collections::Shape;
 use results::reduce_clause;
+use std::collections::VecDeque;
 use std::fmt;
 use writes::{drops_all, reject_edge_cardinality, single_element_update};
 
@@ -205,6 +207,9 @@ struct Compiler {
     /// Branches visit different elements, so the path after them is not known statically.
     path_lost: bool,
     nested_steps: usize,
+    /// The variables of a `match()` whose map of them is not compiled yet, because the next steps
+    /// may use only some of them.
+    matched: Option<Vec<String>>,
     /// Loops that can end early: where the path continues after them, and how many elements each
     /// loop adds.
     shifts: Vec<(usize, usize)>,
@@ -266,6 +271,7 @@ impl Compiler {
             simple: 0,
             path_lost: false,
             nested_steps: 0,
+            matched: None,
             shifts: Vec::new(),
             ended_early: false,
             can_end_early: false,
@@ -434,6 +440,7 @@ impl Compiler {
         let mut remaining = instructions[1..].iter().peekable();
         while let Some(instruction) = remaining.next() {
             let operator = instruction.operator.as_str();
+            self.finish_match(instruction)?;
             // Steps on the one list or map from fold() or group().
             let collected = self.terminal
                 && self.output != Output::Rows
@@ -498,6 +505,7 @@ impl Compiler {
                 self.apply(instruction, &modulators)?;
             }
         }
+        self.materialize_match()?;
 
         if self.sort.is_some() {
             if self.count {
@@ -685,6 +693,7 @@ impl Compiler {
             "unfold" => self.unfold(instruction)?,
             "path" => self.path(instruction, modulators)?,
             "simplePath" => self.simple_path(instruction)?,
+            "match" => self.match_step(instruction)?,
             "cyclicPath" => self.cyclic_path(instruction)?,
             "project" => self.project_step(instruction, modulators)?,
             "where" => self.where_step(instruction)?,
