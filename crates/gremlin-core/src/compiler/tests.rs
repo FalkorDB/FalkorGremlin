@@ -1533,7 +1533,7 @@ fn compiles_label_predicates_tokens_and_both_vertices() {
                     ],
                 )],
             )],
-            "WHERE coalesce(any(label IN labels(v0) + [null] WHERE (label > $p0 AND label < $p1 AND NOT any(other IN labels(v0) WHERE other = $p2))), false) WITH",
+            "WHERE (any(label IN labels(v0) WHERE (label > $p0 AND label < $p1)) AND NOT any(label IN labels(v0) WHERE label = $p2)) WITH",
         ),
         (
             // The Java driver sends not(a and b) this way.
@@ -1575,4 +1575,20 @@ fn compiles_label_predicates_tokens_and_both_vertices() {
         let query = compile(&request(traversal)).unwrap();
         assert!(query.text.contains(expected), "{}", query.text);
     }
+}
+
+#[test]
+fn deeply_nested_label_predicates_compile_quickly() {
+    // Each level must not double the work.
+    let mut nested = predicate(false, "eq", vec![string("A")]);
+    for level in 0..50 {
+        let joint = if level % 2 == 0 { "and" } else { "or" };
+        let other = predicate(false, "eq", vec![string("B")]);
+        nested = predicate(false, joint, vec![nested, other]);
+    }
+    let query = compile(&request(vec![
+        step("V", vec![]),
+        step("hasLabel", vec![nested]),
+    ]));
+    assert!(query.is_ok(), "{query:?}");
 }
