@@ -203,8 +203,8 @@ the cluster: FalkorGremlin follows `MOVED` and `ASK` redirects to the node that 
   valid for the address that the cluster announces, and for `127.0.0.1`. To use host names, set
   `cluster-announce-hostname` and `cluster-preferred-endpoint-type hostname` in Valkey.
 - On a trusted network without TLS, set `cluster-plaintext true` instead.
-- Each client keeps at most one connection per node, to at most eight nodes, so a node gets no
-  more than `max-connections` from each of the others.
+- Each client keeps at most eight connections open, normally one per node. While a slot moves to
+  the node that a client uses, it can have a second one to that node.
 
 See the [protocol compatibility roadmap](docs/protocol-roadmap.md) for supported
 clients, serializers, and request forms, and for planned extensions.
