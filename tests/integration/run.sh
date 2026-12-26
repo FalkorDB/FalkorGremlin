@@ -15,6 +15,8 @@ TEMP_DIR=$(mktemp -d)
 
 cleanup() {
   docker stop "$CONTAINER" "$CONTAINER-tls" >/dev/null 2>&1 || true
+  # The cluster check uses the files below and cleans up after itself.
+  [[ -z ${CLUSTER_CHECK:-} ]] || wait "$CLUSTER_CHECK" 2>/dev/null || true
   rm -rf "$TEMP_DIR" "$TLS_DIR"
 }
 trap cleanup EXIT
