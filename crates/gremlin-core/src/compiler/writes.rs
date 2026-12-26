@@ -369,7 +369,7 @@ pub(super) fn drops_all(steps: &[Instruction]) -> bool {
                 }
                 // Only repeat() itself moves on, so its modulators can come in any order.
                 ("times" | "until", _) => true,
-                ("repeat", _) => emitted,
+                ("repeat", _) => std::mem::take(&mut emitted),
                 // Without keys, this removes every property of every element.
                 ("properties", []) => true,
                 // Ordering by a property key drops the elements that lack it.

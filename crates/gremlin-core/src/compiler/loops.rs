@@ -78,6 +78,21 @@ impl Compiler {
         Ok(())
     }
 
+    /// Returns an error if the condition is not supported, and changes nothing else.
+    fn check_condition(&mut self, condition: &Value) -> Result<(), QueryError> {
+        let clauses = self.clauses.clone();
+        let predicates = self.predicates.clone();
+        let bound = self.bound.clone();
+        let (params, project_edges) = (self.params.len(), self.project_edges);
+        self.condition(condition, "repeat()")?;
+        self.clauses = clauses;
+        self.predicates = predicates;
+        self.bound = bound;
+        self.params.truncate(params);
+        self.project_edges = project_edges;
+        Ok(())
+    }
+
     pub(super) fn count_steps(&mut self, steps: &[Instruction]) -> Result<(), QueryError> {
         self.nested_steps += steps.len() + 1;
         if self.nested_steps > MAX_NESTED_STEPS {
@@ -128,7 +143,8 @@ impl Compiler {
         let emit_first = emit.filter(|emit| emit.first);
         let emit_after = emit.filter(|emit| !emit.first);
         // Traversers can also end before the first loop.
-        let from = i64::from(!(until.first || emit_first.is_some()));
+        let ends_at_start = emit_first.is_some() || (until.first && !until.conditions.is_empty());
+        let from = i64::from(!ends_at_start);
         let mut lists: Vec<String> = Vec::new();
         let mut kind = None;
         let mut has_other = true;
@@ -161,6 +177,16 @@ impl Compiler {
 
             let columns = inner.bound[self.bound.len()..].join(", ");
             let last = depth == times;
+            if last && from == times {
+                // No other loop compiles these conditions, so check them here.
+                for condition in until
+                    .conditions
+                    .iter()
+                    .chain(emit.and_then(|emit| emit.condition.as_ref()))
+                {
+                    inner.check_condition(condition)?;
+                }
+            }
             let ended = match (last, until.conditions.as_slice()) {
                 (true, _) => "true".to_owned(),
                 (false, []) => "false".into(),

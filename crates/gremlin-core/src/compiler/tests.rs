@@ -808,6 +808,21 @@ fn detects_drops_of_every_element() {
     assert!(from_all(vec![times(), emit(), repeat()]));
     assert!(!from_all(vec![repeat(), emit(), times()]));
     assert!(!from_all(vec![repeat(), times()]));
+    assert!(!from_all(vec![
+        emit(),
+        repeat(),
+        times(),
+        repeat(),
+        times()
+    ]));
+    assert!(from_all(vec![
+        emit(),
+        repeat(),
+        times(),
+        emit(),
+        repeat(),
+        times()
+    ]));
     assert!(
         !compile(&request(vec![step("V", vec![])]))
             .unwrap()
@@ -2311,6 +2326,16 @@ fn compiles_emit_and_until() {
             until(vec![or(vec![vec![has()], limit(3)])])
         ])
     );
+    for steps in [
+        vec![times(1), repeat(vec![step("outE", vec![])]), emit()],
+        vec![
+            repeat(vec![out()]),
+            step("emit", vec![nested(vec![has()])]),
+            times(1),
+        ],
+    ] {
+        assert!(on_vertices(steps.clone()).is_ok(), "{steps:?}");
+    }
     // Every loop is compiled once, and starts from the results of the one before.
     let query = text(vec![repeat(vec![out()]), emit(), times(4)]);
     assert_eq!(query.matches("]->(").count(), 4);
@@ -2394,6 +2419,15 @@ fn compiles_emit_and_until() {
             times(2),
         ],
         vec![emit(), repeat(vec![out()]), emit(), times(2)],
+        vec![
+            repeat(vec![out()]),
+            step("emit", vec![nested(limit(1))]),
+            times(1),
+        ],
+        vec![
+            repeat(vec![out()]),
+            until(vec![or(vec![vec![step("order", vec![])], limit(1)])]),
+        ],
         vec![repeat(vec![out(), label()]), emit(), times(2)],
         vec![repeat(vec![out()]), emit(), times(2), label(), path()],
         vec![
