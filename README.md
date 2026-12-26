@@ -7,13 +7,19 @@ parameterized Cypher. It is read-only by default.
 
 ## Quick start
 
-The container image is FalkorDB 6.4.0 with the module added. Start it on Linux, add
-some data, and run an example from [Driver connection](#driver-connection):
+No version is published yet. Until then, build the image yourself:
+
+```sh
+docker build -f packaging/Dockerfile -t falkorgremlin .
+```
+
+The image is FalkorDB 6.4.0 with the module added. Start it on Linux, add some data,
+and run an example from [Driver connection](#driver-connection):
 
 ```sh
 docker run -d --name falkorgremlin --network host -e BROWSER=0 \
   -e VALKEY_ARGS="--bind 127.0.0.1 --requirepass secret" \
-  -e GREMLIN_GRAPH=social ghcr.io/falkordb/falkorgremlin:0.1.0
+  -e GREMLIN_GRAPH=social falkorgremlin
 until docker exec falkorgremlin redis-cli -a secret PING 2>/dev/null | grep -q PONG; do sleep 1; done
 docker exec falkorgremlin redis-cli -a secret GRAPH.QUERY social \
   "CREATE (:Person {name: 'Alice'})-[:KNOWS]->(:Person {name: 'Bob'})"
@@ -25,9 +31,6 @@ Valkey local too, and turns off the FalkorDB browser, which would accept remote
 connections. Choose a strong password if you change that. Host networking is needed
 because the module accepts only local connections by default. To publish port
 8182 instead, set up [TLS](#remote-connections).
-
-To add the module to your own FalkorDB 6.4 server, download it for x86-64 or arm64
-Linux from the [releases page](https://github.com/FalkorDB/FalkorGremlin/releases).
 
 ## Build and load
 
@@ -151,7 +154,7 @@ docker run -p 8182:8182 \
   -v /path/to/certificates:/tls:ro \
   -e VALKEY_ARGS="--requirepass <password>" -e GREMLIN_GRAPH=social \
   -e GREMLIN_ARGS="bind 0.0.0.0 tls-cert-file /tls/server.pem tls-key-file /tls/server.key" \
-  ghcr.io/falkordb/falkorgremlin:0.1.0
+  falkorgremlin
 ```
 
 - The key must be readable by the user that runs the server (user ID 999 in this image).
@@ -432,6 +435,23 @@ mkdir -p fuzz/corpus/request
 cargo +nightly fuzz run request fuzz/corpus/request fuzz/seeds -- \
   -dict=fuzz/seeds.dict -timeout=5 -max_total_time=60
 ```
+
+## Releases
+
+A version tag builds and tests the module and image for x86-64 and arm64 Linux, but
+publishes nothing. Publishing is a separate manual step, which creates a GitHub release
+with checksums and `ghcr.io/falkordb/falkorgremlin`. To release a version:
+
+1. Set `version` in `Cargo.toml`, run `cargo check`, and date its section in
+   `CHANGELOG.md`.
+2. Merge that change once CI passes, then push the tag, for example `v0.1.0`. A tag
+   such as `v0.2.0-rc.1` makes a prerelease.
+3. To publish, run the Release workflow on that tag with `publish` selected:
+   `gh workflow run release.yml --ref v0.1.0 -f publish=true`.
+4. After the first release only, make the container package public in its settings, and
+   update [Quick start](#quick-start) to use the published image.
+
+The packaged module needs glibc 2.34 or later.
 
 ## Security
 
