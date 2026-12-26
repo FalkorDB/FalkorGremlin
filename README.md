@@ -324,7 +324,7 @@ paths. Steps that would need state across rows in the module are rejected.
 | Step | Works on |
 | --- | --- |
 | `unfold()` | All of these. The entries of a map become maps with one entry, which is how TinkerPop sends them. Also splits list properties |
-| `select(Column.keys)`, `select(Column.values)` | All maps, and the entries after `unfold()`. Return a set and a list |
+| `select(Column.keys)`, `select(Column.values)` | All maps, for a set of the keys and a list of the values. After `unfold()`, the key or value of each entry |
 | `count(Scope.local)`, `limit(Scope.local, n)`, `range(Scope.local, low, high)`, `skip(Scope.local, n)` | All of these, and the lists from `select()` |
 | `order(Scope.local)` | The one list or map after `fold()`, `group()`, or `groupCount()`. A map needs `by(Column.keys)` or `by(Column.values)`, and these must be single values, not elements or lists |
 
