@@ -5,6 +5,33 @@ one existing FalkorDB graph. It accepts sessionless TinkerPop 3.8 bytecode over
 WebSocket using GraphBinary v1 and compiles supported traversals to
 parameterized Cypher. It is read-only by default.
 
+## Quick start
+
+No version is published yet. Until then, build the image yourself:
+
+```sh
+docker build -f packaging/Dockerfile -t falkorgremlin .
+```
+
+The image is FalkorDB 6.4.0 with the module added. Start it on Linux, add some data,
+and run an example from [Driver connection](#driver-connection):
+
+```sh
+docker run -d --name falkorgremlin --network host -e BROWSER=0 \
+  -e VALKEY_ARGS="--bind 127.0.0.1 --requirepass secret" \
+  -e GREMLIN_GRAPH=social falkorgremlin
+until docker exec falkorgremlin redis-cli -a secret PING 2>/dev/null | grep -q PONG; do sleep 1; done
+docker exec falkorgremlin redis-cli -a secret GRAPH.QUERY social \
+  "CREATE (:Person {name: 'Alice'})-[:KNOWS]->(:Person {name: 'Bob'})"
+```
+
+`GREMLIN_GRAPH` is the graph to serve, `g` by default. `GREMLIN_ARGS` adds
+[module options](#build-and-load), such as `allow-writes true`. The example keeps
+Valkey local too, and turns off the FalkorDB browser, which would accept remote
+connections. Choose a strong password if you change that. Host networking is needed
+because the module accepts only local connections by default. To publish port
+8182 instead, set up [TLS](#remote-connections).
+
 ## Build and load
 
 Build the module with libclang (for the Valkey bindings) and the Rust version in
@@ -124,11 +151,10 @@ address and TLS is not configured, because clients send passwords.
 
 ```sh
 docker run -p 8182:8182 \
-  -v /path/to/libfalkorgremlin_module.so:/modules/falkorgremlin.so:ro \
   -v /path/to/certificates:/tls:ro \
-  -e VALKEY_ARGS="--requirepass <password>" \
-  -e FALKORDB_ARGS="--loadmodule /modules/falkorgremlin.so graph social bind 0.0.0.0 tls-cert-file /tls/server.pem tls-key-file /tls/server.key" \
-  falkordb/falkordb:6.4.0
+  -e VALKEY_ARGS="--requirepass <password>" -e GREMLIN_GRAPH=social \
+  -e GREMLIN_ARGS="bind 0.0.0.0 tls-cert-file /tls/server.pem tls-key-file /tls/server.key" \
+  falkorgremlin
 ```
 
 - The key must be readable by the user that runs the server (user ID 999 in this image).

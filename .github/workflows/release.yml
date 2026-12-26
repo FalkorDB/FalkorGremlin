@@ -1,0 +1,109 @@
+name: Release
+
+# Pull requests and manual runs build and test the packages. Only a version tag publishes them.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/falkordb/falkorgremlin
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        env:
+          GIT_DEFAULT_HASH: sha256
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check the tag and changelog
+        if: github.ref_type == 'tag'
+        run: packaging/release-notes.sh "$GITHUB_REF_NAME"
+      - run: docker build -f packaging/Dockerfile -t falkorgremlin .
+      - run: docker build -f packaging/Dockerfile --target module --output dist .
+      - run: pip install -r tests/integration/requirements.txt
+      - run: packaging/test-image.sh falkorgremlin
+      - name: Package the module
+        env:
+          NAME: falkorgremlin-linux-${{ matrix.arch }}
+        run: |
+          mkdir "$NAME"
+          cp dist/libfalkorgremlin_module.so LICENSE README.md CHANGELOG.md "$NAME"
+          tar czf "$NAME.tar.gz" "$NAME"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: falkorgremlin-linux-${{ matrix.arch }}
+          path: falkorgremlin-linux-${{ matrix.arch }}.tar.gz
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    # A manual run on a tag must not publish.
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # One at a time, so that two releases cannot both decide that they are the latest.
+    concurrency:
+      group: publish-release
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        env:
+          GIT_DEFAULT_HASH: sha256
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Publish the image and the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          packaging/release-notes.sh "$GITHUB_REF_NAME" > notes.md
+          (cd packages && sha256sum -- *.tar.gz > SHA256SUMS && cat SHA256SUMS)
+          tags=(-t "$IMAGE:${GITHUB_REF_NAME#v}")
+          # A patch for an older version must not become the latest one.
+          released=$(gh release list --limit 200 --exclude-drafts --exclude-pre-releases --json tagName --jq '.[].tagName')
+          newest=$(printf '%s\n' "$released" "$GITHUB_REF_NAME" | sort -V | tail -1)
+          if [[ $GITHUB_REF_NAME == *-* ]]; then
+            options=(--prerelease)
+          elif [[ $newest == "$GITHUB_REF_NAME" ]]; then
+            options=(--latest)
+            tags+=(-t "$IMAGE:latest")
+          else
+            options=(--latest=false)
+          fi
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          # The images contain the module files that were tested. Nothing is compiled here.
+          for arch in amd64 arm64; do
+            tar xzf "packages/falkorgremlin-linux-$arch.tar.gz"
+            docker buildx build -f packaging/Dockerfile --platform "linux/$arch" \
+              --build-context "module=falkorgremlin-linux-$arch" \
+              -t "$IMAGE:$GITHUB_REF_NAME-$arch" --push .
+          done
+          docker buildx imagetools create "${tags[@]}" \
+            "$IMAGE:$GITHUB_REF_NAME-amd64" "$IMAGE:$GITHUB_REF_NAME-arm64"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "FalkorGremlin ${GITHUB_REF_NAME#v}" \
+            --notes-file notes.md "${options[@]}" packages/*

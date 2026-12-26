@@ -48,8 +48,8 @@ unsupported.
   a whole, beyond the per-change reviews they already had.
 - **Network access.** Done: an opt-in bind address, which requires TLS for remote
   connections.
-- **Packages.** Publish modules for x86-64 and arm64 Linux with checksums, and a
-  container image that includes FalkorDB.
+- **Packages.** Ready: a version tag publishes modules for x86-64 and arm64 Linux
+  with checksums, and a container image that includes FalkorDB.
 - **Supported versions.** Done: FalkorDB 6.4 and later only. CI tests 6.4.0 on
   Valkey and Redis, with TinkerPop 3.8.3 and a pinned Rust version.
 - **Security.** Done: CI fuzzes the GraphBinary decoder, which reads input before
