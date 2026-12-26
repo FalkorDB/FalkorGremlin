@@ -92,6 +92,12 @@ with Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="sec
         redis.execute_command("GRAPH.QUERY", "social", "UNWIND [9007199254740993, 1, 0.0] AS x CREATE (:Sum {value: x})")
         assert g.V().has_label("Sum").values("value").sum_().next() == 9007199254740994.0
         g.V().has_label("Sum").drop().iterate()
+        # Doubles can add up to infinity.
+        for sign in (1, -1):
+            redis.execute_command("GRAPH.QUERY", "social", f"UNWIND [{sign}e308, {sign}e308, 1] AS x CREATE (:Sum {{value: x}})")
+            for step in ("sum_", "mean"):
+                assert getattr(g.V().has_label("Sum").values("value"), step)().next() == sign * float("inf")
+            g.V().has_label("Sum").drop().iterate()
         # Partial sums of the digits must also stay exact for many large values.
         redis.execute_command(
             "GRAPH.QUERY", "social",

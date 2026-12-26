@@ -48,8 +48,8 @@ pub enum ResultKind {
     /// `path()` as `[[labels, object], ...]` with tagged objects.
     Path,
     /// `sum()`, `min()`, `max()`, or `mean()`. One row with the value types, the number of values, and
-    /// then for `min()` and `max()` the value and its JSON. The others return JSON numbers: the sum
-    /// of the doubles, and the sums of the high, middle, and low digits of the integers in base
+    /// then for `min()` and `max()` the value and its JSON. The others return numbers as text: the
+    /// sum of the doubles, which can be `inf` and is not JSON then, and the sums of the high, middle, and low digits of the integers in base
     /// `2^22`. FalkorDB adds integers as doubles, so only sums of small numbers are exact.
     Reduce(Reduce),
     /// The traversal yields no results, whatever rows the query returns.
