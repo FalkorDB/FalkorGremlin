@@ -50,6 +50,7 @@ public final class DriverCheck {
             checkElementForms();
             checkReductions();
             checkProject();
+            checkGroups();
             checkRequestOptions();
             checkProjections();
             checkOrderAndRange();
@@ -204,6 +205,41 @@ public final class DriverCheck {
         rejected("project values", g -> g.V().values("name").project("a"));
         rejected("project nested sum", g -> g.V().project("a").by(__.values("age").sum()));
         rejected("project nested order", g -> g.V().project("a").by(__.out().order().values("name")));
+    }
+
+    private static void checkGroups() {
+        same("groupCount elements", g -> g.V().out().groupCount());
+        same("groupCount edges", g -> g.E().groupCount());
+        same("groupCount label", g -> g.E().groupCount().by(T.label));
+        same("groupCount id", g -> g.V().out().groupCount().by(T.id));
+        same("groupCount key", g -> g.V().out().groupCount().by("name"));
+        same("groupCount missing key", g -> g.V().groupCount().by("age"));
+        same("groupCount values", g -> g.V().out().values("name").groupCount());
+        same("groupCount mixed values", g -> g.V().values().is(P.neq("x")).groupCount().by());
+        same("groupCount traversal", g -> g.V().groupCount().by(__.out().count()));
+        same("groupCount first result", g -> g.V().groupCount().by(__.out("LIKES").values("name")));
+        same("groupCount list key", g -> g.V().groupCount().by(__.out("LIKES").values("name").fold()));
+        same("groupCount element key", g -> g.E().groupCount().by(__.outV()));
+        same("groupCount nothing", g -> g.V().hasLabel("Nobody").groupCount().by("name"));
+        same("groupCount limit", g -> g.V().order().by("name").limit(2).groupCount().by("name"));
+        same("group", g -> g.V().group());
+        same("group nothing", g -> g.V().hasLabel("Nobody").group().by("name").by(__.count()));
+        same("group elements", g -> g.V().out("LIKES").group().by("name"));
+        same("group missing values", g -> g.V().group().by("name").by("age"));
+        same("group ids", g -> g.V().out().group().by("name").by(T.id));
+        same("group count", g -> g.E().group().by(T.label).by(__.count()));
+        same("group traversal count", g -> g.E().group().by(T.label).by(__.inV().out().count()));
+        same("group fold", g -> g.V().out().group().by("name").by(__.fold()));
+        same("group traversal fold", g -> g.V().out().group().by("name").by(__.out("LIKES").values("name").fold()));
+        same("group values", g -> g.V().out().values("name").group());
+        same("group values count", g -> g.V().out().values("name").group().by().by(__.count()));
+        rejected("group and count", g -> g.V().group().by("name").count());
+        sameSequence("group keeps the order", g -> g.V().order().by("name", Order.desc).group().by(T.label).by("name"));
+        sameSequence("group keeps the order of a page", g -> g.V().order().by("name").skip(1).limit(2)
+                .group().by(T.label).by(__.values("name").fold()));
+        rejected("group arbitrary value", g -> g.V().group().by("name").by(__.out()));
+        rejected("group side effect", g -> g.V().group("x").by("name"));
+        rejected("group nested sum", g -> g.V().group().by(T.label).by(__.values("age").sum()));
     }
 
     private static void checkReductions() {

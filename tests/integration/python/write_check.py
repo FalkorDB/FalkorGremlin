@@ -105,6 +105,15 @@ with Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="sec
         )
         assert g.V().has_label("Sum").values("value").sum_().next() == -50000
         g.V().has_label("Sum").drop().iterate()
+        # FalkorDB treats 1 and 1.0 as equal, but they are different keys in Gremlin. In Python they
+        # are one key again, with the count of one of them: 2 or 1, but not 3.
+        redis.execute_command(
+            "GRAPH.QUERY", "social", "UNWIND [1, 1.0, 1, '1'] AS x CREATE (:Sum {value: x, name: toString(x)})"
+        )
+        for counts in (g.V().has_label("Sum").group_count().by("value"), g.V().has_label("Sum").values("value").group_count()):
+            counts = counts.next()
+            assert counts["1"] == 1 and counts[1] in (1, 2), counts
+        g.V().has_label("Sum").drop().iterate()
         # Only Cypher creates a vertex without labels. It has none that could match or exclude it.
         redis.execute_command("GRAPH.QUERY", "social", "CREATE ({bare: 1})")
         for predicate, expected in [
@@ -220,6 +229,13 @@ with Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="sec
             mixed.clone().values("l"),
         ):
             assert nested.dedup().count().next() == 3, nested
+        # Python treats the keys [1] and [1.0] as one, so a count of 2 means that FalkorDB did not.
+        for keys in (
+            mixed.clone().group_count().by("l"),
+            mixed.clone().group_count().by(__.values("x").fold()),
+            mixed.clone().values("l").group_count(),
+        ):
+            assert sorted(keys.next().values()) == [2, 2], keys
         ordered = g.V().has_label("Dedup").has("x", P.within(1, 1.0)).values("x").order().dedup()
         assert ordered.count().next() == 2
         g.V().has_label("Dedup").drop().iterate()

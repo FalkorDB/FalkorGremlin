@@ -115,6 +115,15 @@ fn parse_query_response(
     Ok(match compiled.output {
         Output::Rows => values,
         Output::List => vec![GraphValue::List(values)],
+        Output::Map => {
+            let entries = values.into_iter().map(|entry| match entry {
+                GraphValue::List(entry) => <[GraphValue; 2]>::try_from(entry)
+                    .map(|[key, value]| (key, value))
+                    .map_err(|_| "FalkorDB returned an invalid group".to_owned()),
+                _ => Err("FalkorDB returned an invalid group".to_owned()),
+            });
+            vec![GraphValue::Map(entries.collect::<Result<_, _>>()?)]
+        }
         Output::Nothing => Vec::new(),
     })
 }
@@ -415,6 +424,16 @@ fn parse_row(
             .map(|(label, object)| Ok((label, tagged_object(object, folded)?)))
             .collect::<Result<Vec<_>, String>>()
             .map(GraphValue::Map),
+        (ResultKind::Group, [value, json]) => {
+            let GraphValue::List(entry) = exact_value(value, json)? else {
+                return Err("FalkorDB returned an invalid group".into());
+            };
+            entry
+                .into_iter()
+                .map(|object| tagged_object(object, folded))
+                .collect::<Result<_, _>>()
+                .map(GraphValue::List)
+        }
         (ResultKind::Path, [value, json]) => pairs(exact_value(value, json)?)?
             .into_iter()
             .map(|(labels, object)| {
@@ -772,6 +791,56 @@ mod tests {
         }
         compiled.kind = ResultKind::Scalar;
         assert!(parse_query_response(RedisValue::Array(vec![statistics()]), &compiled).is_err());
+    }
+
+    #[test]
+    fn group_limits_keys_and_all_values_separately() {
+        // Each entry has the key and a list with that many values.
+        let respond = |sizes: &[usize]| {
+            let mut rows = Vec::new();
+            for (key, size) in sizes.iter().enumerate() {
+                let number = |value: usize| {
+                    list(vec![
+                        tagged(3, RedisValue::Int(2)),
+                        tagged(3, RedisValue::Int(value as i64)),
+                    ])
+                };
+                let values = list((0..*size).map(number).collect());
+                let object = list(vec![tagged(3, RedisValue::Int(3)), values]);
+                let values = (0..*size).map(|value| format!("[2,{value}]"));
+                let json = format!("[[2,{key}],[3,[{}]]]", values.collect::<Vec<_>>().join(","));
+                rows.push(RedisValue::Array(vec![
+                    list(vec![number(key), object]),
+                    tagged(2, text(&json)),
+                ]));
+            }
+            let compiled = CompiledQuery {
+                text: String::new(),
+                kind: ResultKind::Group,
+                max_results: 4,
+                is_write: false,
+                drops_all: false,
+                has_end_marker: false,
+                output: Output::Map,
+            };
+            let response = RedisValue::Array(vec![
+                RedisValue::Array(vec![]),
+                RedisValue::Array(rows),
+                RedisValue::Array(vec![]),
+            ]);
+            parse_query_response(response, &compiled)
+        };
+        for sizes in [&[4][..], &[2, 2], &[1, 1, 1, 1], &[0, 4, 0, 0]] {
+            let values = respond(sizes).unwrap();
+            let [GraphValue::Map(entries)] = values.as_slice() else {
+                panic!("expected one map");
+            };
+            assert_eq!(entries.len(), sizes.len());
+        }
+        for sizes in [&[5][..], &[2, 3], &[2, 1, 2], &[0, 0, 0, 0, 0]] {
+            let error = respond(sizes).unwrap_err();
+            assert!(error.contains("4 result limit"), "{sizes:?}: {error}");
+        }
     }
 
     #[test]
