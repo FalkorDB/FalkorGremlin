@@ -145,14 +145,20 @@ impl Compiler {
         let context = self.edge.take().expect("edge endpoints exist");
         self.flush_predicates();
         self.project_edges = false;
+        let side = self.fresh('d');
+        self.bound.push(side.clone());
         let vertex = self.fresh_vertex();
-        self.bound.push(vertex.clone());
         self.clauses.push_str(&format!(
-            "UNWIND [{}, {}] AS {vertex} WITH {} ",
+            "UNWIND [0, 1] AS {side} WITH {}, CASE {side} WHEN 0 THEN {} ELSE {} END AS {vertex} ",
+            self.bound.join(", "),
             context.out_vertex,
-            context.in_vertex,
-            self.bound.join(", ")
+            context.in_vertex
         ));
+        self.bound.push(vertex.clone());
+        if !self.order_keys.is_empty() {
+            // Keeps the out-vertex first when a later order() has ties.
+            self.order_keys.push(side);
+        }
         self.current = vertex;
         self.kind = Element::Vertex;
         self.result_kind = ResultKind::Vertex;
