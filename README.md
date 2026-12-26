@@ -187,7 +187,7 @@ FalkorDB query. Read traversals always use `GRAPH.RO_QUERY`.
 | `has(key)`, `hasNot(key)` | Element traversers that have, or do not have, the property |
 | `has(T.label, ...)`, `has(T.id, ...)` | Same as `hasLabel()` and `hasId()` with one value or predicate |
 | `has(label, key, value)`, `has(label, key, predicate)` | Element traversers; `hasLabel(label)` and `has(key, ...)` in one step |
-| `is(value)`, `is(predicate)` | Filters the values from `id()`, `label()`, `values()`, or `select().by(key)` |
+| `is(value)`, `is(predicate)` | Filters the values from `id()`, `label()`, `values()`, or `select().by(key)`; one scalar, as in `has(key, value)`, or one predicate below |
 | `hasId(ids...)`, `hasId(predicate)` | Vertex or edge traversers; integer IDs, or any predicate below except `TextP` over integer IDs |
 | `out(labels...)`, `in(labels...)`, `both(labels...)` | Vertex traversers; optional relationship labels |
 | `outE(labels...)`, `inE(labels...)`, `bothE(labels...)` | Vertex traversers; optional relationship labels; returns native edge references |
