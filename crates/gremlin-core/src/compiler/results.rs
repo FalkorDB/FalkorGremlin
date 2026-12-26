@@ -8,6 +8,11 @@ impl Compiler {
         if !instruction.args.is_empty() {
             return Err(QueryError("dedup() does not accept arguments".into()));
         }
+        if matches!(self.result_kind, ResultKind::Entry | ResultKind::Object) {
+            return Err(QueryError(
+                "dedup() supports only single values after unfold() or select(keys)".into(),
+            ));
+        }
         self.dedup = true;
         self.dedup_dropped_keys = !self.order_keys.is_empty();
         let columns = self.result_columns();
@@ -130,10 +135,11 @@ impl Compiler {
             ResultKind::ValueMap { .. }
                 | ResultKind::ElementMap { .. }
                 | ResultKind::Select
+                | ResultKind::Object
                 | ResultKind::Path
         ) {
             return Err(QueryError(
-                "order() cannot follow valueMap(), elementMap(), path(), or select() with several labels".into(),
+                "order() requires elements, single values, or map entries".into(),
             ));
         }
         if self.dedup_dropped_keys && self.kind != Element::Value {
@@ -154,7 +160,7 @@ impl Compiler {
         for modulator in modulators {
             self.order_key(&variable, &modulator.args, &mut keys, &mut required)?;
         }
-        if self.kind == Element::Value {
+        if self.kind == Element::Value && self.result_kind != ResultKind::Entry {
             // Element sort keys are out of scope after a projection, and equal values are ties.
             self.order_keys.clear();
         }
@@ -208,6 +214,14 @@ impl Compiler {
         };
         let is_value = self.kind == Element::Value;
         let expression = match projection {
+            Some(Value::Column(column)) if self.result_kind == ResultKind::Entry => {
+                self.entry_value(*column)?
+            }
+            None if self.result_kind == ResultKind::Entry => {
+                return Err(QueryError(
+                    "order() of map entries requires by(keys) or by(values)".into(),
+                ))
+            }
             None if is_value => variable.to_owned(),
             Some(_) if is_value => {
                 return Err(QueryError(
@@ -247,57 +261,47 @@ impl Compiler {
         Ok(())
     }
 
-    pub(super) fn limit(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
-        let [limit] = instruction.args.as_slice() else {
-            return Err(QueryError(
-                "limit() requires one non-negative integer".into(),
-            ));
-        };
-        let limit = window_bound(limit)
-            .ok_or_else(|| QueryError("limit() requires one non-negative integer".into()))?;
-        if !self.is_write && limit > self.max_results as i64 {
-            return Err(QueryError(format!(
-                "limit({limit}) exceeds the configured maximum of {} results",
-                self.max_results
-            )));
-        }
-        self.window(0, Some(limit))
-    }
-
-    pub(super) fn skip(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
-        let [skip] = instruction.args.as_slice() else {
-            return Err(QueryError(
-                "skip() requires one non-negative integer".into(),
-            ));
-        };
-        let skip = window_bound(skip)
-            .ok_or_else(|| QueryError("skip() requires one non-negative integer".into()))?;
-        self.window(skip, None)
-    }
-
-    pub(super) fn range(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+    /// The number of skipped traversers and the limit of `limit()`, `range()`, or `skip()`.
+    pub(super) fn window_bounds(
+        &self,
+        instruction: &Instruction,
+    ) -> Result<(i64, Option<i64>), QueryError> {
+        let step = instruction.operator.as_str();
         let invalid = || {
-            QueryError(
-                "range() requires integers low and high with 0 <= low <= high, or high -1 for no upper bound".into(),
-            )
+            QueryError(if step == "range" {
+                "range() requires integers low and high with 0 <= low <= high, or high -1 for no upper bound".into()
+            } else {
+                format!("{step}() requires one non-negative integer")
+            })
         };
-        let [low, high] = instruction.args.as_slice() else {
-            return Err(invalid());
+        let bound = |value| window_bound(value).ok_or_else(invalid);
+        let (skip, limit) = match (step, instruction.args.as_slice()) {
+            ("limit", [limit]) => (0, Some(bound(limit)?)),
+            ("skip", [skip]) => (bound(skip)?, None),
+            ("range", [low, Value::Int(-1) | Value::Long(-1)]) => (bound(low)?, None),
+            ("range", [low, high]) => {
+                let (low, high) = (bound(low)?, bound(high)?);
+                (low, Some(high - low))
+            }
+            _ => return Err(invalid()),
         };
-        let low = window_bound(low).ok_or_else(invalid)?;
-        if matches!(high, Value::Int(-1) | Value::Long(-1)) {
-            return self.window(low, None);
+        if let Some(limit) = limit {
+            if limit < 0 {
+                return Err(invalid());
+            }
+            if !self.is_write && limit > self.max_results as i64 {
+                let arguments = if step == "range" {
+                    format!("{skip}, {}", skip + limit)
+                } else {
+                    limit.to_string()
+                };
+                return Err(QueryError(format!(
+                    "{step}({arguments}) exceeds the configured maximum of {} results",
+                    self.max_results
+                )));
+            }
         }
-        let high = window_bound(high).ok_or_else(invalid)?;
-        let limit = high.checked_sub(low).filter(|limit| *limit >= 0);
-        let limit = limit.ok_or_else(invalid)?;
-        if !self.is_write && limit > self.max_results as i64 {
-            return Err(QueryError(format!(
-                "range({low}, {high}) exceeds the configured maximum of {} results",
-                self.max_results
-            )));
-        }
-        self.window(low, Some(limit))
+        Ok((skip, limit))
     }
 
     /// Narrows the pending window; consecutive range steps apply to each other's output.
@@ -333,7 +337,7 @@ impl Compiler {
         if !instruction.args.is_empty() {
             return Err(QueryError("fold() does not accept arguments".into()));
         }
-        self.fold = true;
+        self.output = Output::List;
         self.terminal = true;
         Ok(())
     }
@@ -393,14 +397,15 @@ impl Compiler {
                     "{step}() of values supports no by() except by(count()) for the values of a group"
                 )));
             }
-            self.grouping = Some(if counts || count {
-                Grouping::Count
-            } else {
-                Grouping::Collect
-            });
             self.tail
                 .push_str(" WITH [[2, result], [2, result]] AS result");
-            self.result_kind = ResultKind::Group;
+            if counts || count {
+                self.entry = (Shape::Value, Shape::Value);
+                self.combine_entries(Grouping::Count);
+            } else {
+                self.entry = (Shape::Value, Shape::ValueList);
+                self.combine_entries(Grouping::Collect);
+            }
             return Ok(());
         }
 
@@ -410,32 +415,33 @@ impl Compiler {
             edge: self.edge.clone(),
         };
         let mut nested = false;
-        let key = match key {
+        let (key, key_shape) = match key {
             [Value::Bytecode { steps, sources }] if sources.is_empty() => {
                 nested = true;
-                let key = self.by_traversal(steps)?;
+                let (key, shape) = self.by_traversal(steps)?;
                 self.predicates.push(format!("{key} IS NOT NULL"));
-                key
+                (key, shape)
             }
             // Leaves out elements without the property.
-            key => self.modulated(&binding, key)?,
+            key => (self.modulated(&binding, key)?, Shape::of_modulator(key)),
         };
-        let (value, grouping) =
+        let (value, grouping, value_shape) =
             match value {
-                _ if counts || count => ("null".to_owned(), Grouping::Count),
+                _ if counts || count => ("null".to_owned(), Grouping::Count, Shape::Value),
                 [Value::Bytecode { steps, sources }] if sources.is_empty() => {
                     match steps.split_last() {
                         Some((last, [])) if last.operator == "fold" && last.args.is_empty() => {
-                            (self.modulated(&binding, &[])?, Grouping::Collect)
+                            let object = self.modulated(&binding, &[])?;
+                            (object, Grouping::Collect, Shape::ObjectList)
                         }
-                        Some((last, _)) if matches!(last.operator.as_str(), "count" | "fold") => {
+                        Some((last, _)) if last.operator == "count" => {
                             nested = true;
-                            let grouping = if last.operator == "count" {
-                                Grouping::Sum
-                            } else {
-                                Grouping::Concatenate
-                            };
-                            (self.by_traversal(steps)?, grouping)
+                            (self.by_traversal(steps)?.0, Grouping::Sum, Shape::Value)
+                        }
+                        Some((last, _)) if last.operator == "fold" => {
+                            nested = true;
+                            let (lists, shape) = self.by_traversal(steps)?;
+                            (lists, Grouping::Concatenate, shape)
                         }
                         _ => return Err(QueryError(
                             "A traversal for the values of group() must end in count() or fold()"
@@ -447,22 +453,29 @@ impl Compiler {
                     let expression = format!("{}.{}", binding.variable, cypher_identifier(key)?);
                     let object =
                         format!("CASE WHEN {expression} IS NOT NULL THEN [2, {expression}] END");
-                    (object, Grouping::Collect)
+                    (object, Grouping::Collect, Shape::ValueList)
                 }
-                value => (self.modulated(&binding, value)?, Grouping::Collect),
+                value => {
+                    let shape = match Shape::of_modulator(value) {
+                        Shape::Value => Shape::ValueList,
+                        _ => Shape::ObjectList,
+                    };
+                    (self.modulated(&binding, value)?, Grouping::Collect, shape)
+                }
             };
         if nested && !self.order_keys.is_empty() {
             let sort = format!(" ORDER BY {}", self.order_keys.join(", "));
             self.sequence(&sort);
         }
-        self.composite(vec![key, value], ResultKind::Group);
-        self.grouping = Some(grouping);
+        self.composite(vec![key, value], ResultKind::Entry);
+        self.entry = (key_shape, value_shape);
+        self.combine_entries(grouping);
         Ok(())
     }
 
     /// Combines `[key, value]` rows. The type separates keys such as 1 and 1.0, which FalkorDB treats
     /// as equal.
-    pub(super) fn group_clause(&mut self, grouping: Grouping) -> String {
+    fn combine_entries(&mut self, grouping: Grouping) {
         let key_type = object_types("result[0]");
         let value = match grouping {
             Grouping::Concatenate => {
@@ -473,20 +486,21 @@ impl Compiler {
         };
         let rows = format!("{value} WITH result[0] AS key, {key_type} AS key_type, value");
         let object = match grouping {
-            Grouping::Count => "[2, count(*)]".to_owned(),
-            Grouping::Sum => "[2, toInteger(sum(value[1]))]".to_owned(),
-            // One more than allowed, so that the reader of the result notices.
-            Grouping::Collect | Grouping::Concatenate => {
-                let limit = self.parameter(Scalar::Long(self.max_results as i64 + 1));
-                format!("[3, collect(value)[0..{limit}]]")
-            }
+            Grouping::Count => "[2, count(*)]",
+            Grouping::Sum => "[2, toInteger(sum(value[1]))]",
+            Grouping::Collect | Grouping::Concatenate => "[3, collect(value)]",
         };
-        format!("{rows} WITH key, key_type, {object} AS object WITH [key, object] AS result")
+        self.tail.push_str(&format!(
+            "{rows} WITH key, key_type, {object} AS object WITH [key, object] AS result"
+        ));
+        self.order_keys.clear();
+        self.output = Output::Map;
+        self.result_kind = ResultKind::Entry;
     }
 }
 
 #[derive(Clone, Copy, Debug)]
-pub(super) enum Grouping {
+enum Grouping {
     /// The number of traversers.
     Count,
     /// The sum of the counts from a `by()` traversal.

@@ -120,16 +120,19 @@ impl Compiler {
             return self.apply(&projection, &[]);
         }
         let mut pairs = Vec::with_capacity(selected.len());
+        let mut shapes = Vec::with_capacity(selected.len());
         for (index, (label, binding)) in selected.iter().enumerate() {
             let args = match modulators {
                 [] => &[],
                 modulators => modulators[index % modulators.len()].args.as_slice(),
             };
+            shapes.push(Shape::of_modulator(args));
             let object = self.modulated(binding, args)?;
             let label = self.parameter(Scalar::String((*label).clone()));
             pairs.push(format!("[{label}, {object}]"));
         }
         self.composite(pairs, ResultKind::Select);
+        self.entry = (Shape::Value, Shape::common(&shapes));
         Ok(())
     }
 
@@ -151,6 +154,7 @@ impl Compiler {
             edge: self.edge.clone(),
         };
         let mut pairs = Vec::with_capacity(keys.len());
+        let mut shapes = Vec::with_capacity(keys.len());
         let mut nested = false;
         for (index, key) in keys.iter().enumerate() {
             let Some(name @ Scalar::String(_)) = label_name(key) else {
@@ -166,13 +170,19 @@ impl Compiler {
             let object = match args {
                 [Value::Bytecode { steps, sources }] if sources.is_empty() => {
                     nested = true;
-                    self.by_traversal(steps)?
+                    let (object, shape) = self.by_traversal(steps)?;
+                    shapes.push(shape);
+                    object
                 }
                 [Value::String(key)] => {
                     let expression = format!("{}.{}", binding.variable, cypher_identifier(key)?);
+                    shapes.push(Shape::Value);
                     format!("CASE WHEN {expression} IS NOT NULL THEN [2, {expression}] END")
                 }
-                [] | [Value::Token(Token::Id | Token::Label)] => self.modulated(&binding, args)?,
+                [] | [Value::Token(Token::Id | Token::Label)] => {
+                    shapes.push(Shape::of_modulator(args));
+                    self.modulated(&binding, args)?
+                }
                 _ => return Err(QueryError(
                     "by() after project() supports a property key, T.id, T.label, or a traversal"
                         .into(),
@@ -187,12 +197,16 @@ impl Compiler {
             self.sequence(&sort);
         }
         self.composite(pairs, ResultKind::Select);
+        self.entry = (Shape::Value, Shape::common(&shapes));
         Ok(())
     }
 
     /// Runs a `by()` traversal for each traverser. Returns the tagged object of its first result, or
     /// null if there is none.
-    pub(super) fn by_traversal(&mut self, steps: &[Instruction]) -> Result<String, QueryError> {
+    pub(super) fn by_traversal(
+        &mut self,
+        steps: &[Instruction],
+    ) -> Result<(String, Shape), QueryError> {
         let (steps, reducer) = match steps.split_last() {
             Some((last, rest)) if matches!(last.operator.as_str(), "count" | "fold") => {
                 if !last.args.is_empty() {
@@ -213,6 +227,12 @@ impl Compiler {
         let value = self.fresh('u');
         let mut branch = self.branch(&traversal, "by()", None)?;
         let rows = branch.branch_rows(&value);
+        let shape = match (reducer, branch.kind) {
+            (Some("count"), _) | (None, Element::Value) => Shape::Value,
+            (Some(_), Element::Value) => Shape::ValueList,
+            (Some(_), _) => Shape::ObjectList,
+            _ => Shape::Object,
+        };
         let object = if branch.kind == Element::Value {
             format!("[2, {value}]")
         } else {
@@ -247,7 +267,7 @@ impl Compiler {
             self.bound.join(", ")
         ));
         self.bound.push(output);
-        Ok(object)
+        Ok((object, shape))
     }
 
     pub(super) fn path(
@@ -261,7 +281,7 @@ impl Compiler {
         }
         if self.path_lost {
             return Err(QueryError(
-                "path() cannot follow union() or choose()".into(),
+                "path() cannot follow union(), choose(), or fold()".into(),
             ));
         }
         let mut pairs = Vec::with_capacity(self.history.len());
@@ -279,18 +299,6 @@ impl Compiler {
         }
         self.composite(pairs, ResultKind::Path);
         Ok(())
-    }
-
-    /// Cuts the lists in `project()` to one more element than allowed, so that the reader of the
-    /// result notices. Earlier steps, such as `dedup()`, need the whole lists.
-    pub(super) fn cap_lists(&mut self) -> String {
-        if !self.nested_lists || self.result_kind != ResultKind::Select {
-            return String::new();
-        }
-        let limit = self.parameter(Scalar::Long(self.max_results as i64 + 1));
-        format!(
-            " WITH [entry IN result | [entry[0], CASE entry[1][0] WHEN 3 THEN [3, entry[1][1][0..{limit}]] ELSE entry[1] END]] AS result"
-        )
     }
 
     pub(super) fn composite(&mut self, pairs: Vec<String>, result_kind: ResultKind) {

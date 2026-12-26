@@ -1,6 +1,7 @@
 //! Compiles Gremlin bytecode to one parameterized Cypher query.
 
 mod branches;
+mod collections;
 mod filters;
 mod projections;
 mod results;
@@ -10,9 +11,10 @@ mod traverse;
 mod writes;
 
 use crate::options::{graph_name, request_options};
-use crate::protocol::{Instruction, Merge, Order, Request, Value};
+use crate::protocol::{Column, Instruction, Merge, Order, Request, Scope, Value};
 use crate::{Direction, Token};
-use results::{reduce_clause, Grouping};
+use collections::Shape;
+use results::reduce_clause;
 use std::fmt;
 use writes::{drops_all, reject_edge_cardinality, single_element_update};
 
@@ -46,8 +48,10 @@ pub enum ResultKind {
     /// `project()`, or `select()` with several labels, as `[[label, object], ...]` with tagged
     /// objects. Entries without an object are left out.
     Select,
-    /// An entry of the map from `group()` or `groupCount()`, as `[key, value]` with tagged objects.
-    Group,
+    /// An entry of a map, such as the one from `group()`, as `[key, value]` with tagged objects.
+    Entry,
+    /// One tagged object: an element, a value, or a collection.
+    Object,
     /// `path()` as `[[labels, object], ...]` with tagged objects.
     Path,
     /// `sum()`, `min()`, `max()`, or `mean()`. One row with the value types, the number of values, and
@@ -67,6 +71,8 @@ pub enum Output {
     List,
     /// `group()` and `groupCount()`: all rows together are one map.
     Map,
+    /// `select(keys)` after `group()`: all rows together are one set.
+    Set,
     /// `discard()`: nothing, once the rows have been checked.
     Nothing,
 }
@@ -185,9 +191,12 @@ struct Compiler {
     path_lost: bool,
     nested_steps: usize,
     count: bool,
-    fold: bool,
-    /// How the last step combines the values of a group.
-    grouping: Option<Grouping>,
+    /// After `fold()` or `group()`, all rows together are the only traverser.
+    output: Output,
+    /// The key and the value of rows of kind `Entry`.
+    entry: (Shape, Shape),
+    /// The rows of kind `Object`.
+    object: Shape,
     /// A `by()` traversal ends in `fold()`.
     nested_lists: bool,
     drop: bool,
@@ -228,8 +237,9 @@ impl Compiler {
             path_lost: false,
             nested_steps: 0,
             count: false,
-            fold: false,
-            grouping: None,
+            output: Output::Rows,
+            entry: (Shape::Object, Shape::Object),
+            object: Shape::Object,
             nested_lists: false,
             drop: false,
             is_write: false,
@@ -387,13 +397,20 @@ impl Compiler {
 
         let mut remaining = instructions[1..].iter().peekable();
         while let Some(instruction) = remaining.next() {
-            if self.terminal {
+            let operator = instruction.operator.as_str();
+            // Steps on the one list or map from fold() or group().
+            let collected = self.terminal
+                && self.output != Output::Rows
+                && matches!(
+                    operator,
+                    "unfold" | "select" | "count" | "order" | "limit" | "range" | "skip"
+                );
+            if self.terminal && !collected {
                 return Err(QueryError(format!(
                     "Traversal step '{}' cannot follow count(), fold(), group(), groupCount(), sum(), min(), max(), mean(), or drop()",
                     instruction.operator
                 )));
             }
-            let operator = instruction.operator.as_str();
             if !self.updates.is_empty() && operator != "property" {
                 return Err(QueryError(
                     "Only property() steps may follow a mutation".into(),
@@ -401,6 +418,7 @@ impl Compiler {
             }
             let window_step = matches!(operator, "limit" | "range" | "skip");
             if self.dedup
+                && !collected
                 && !window_step
                 && !matches!(
                     operator,
@@ -433,7 +451,11 @@ impl Compiler {
                     modulators.push(modulator);
                 }
             }
-            self.apply(instruction, &modulators)?;
+            if collected {
+                self.collected_step(instruction, &modulators)?;
+            } else {
+                self.apply(instruction, &modulators)?;
+            }
         }
 
         if self.sort.is_some() {
@@ -499,10 +521,6 @@ impl Compiler {
         } else if let ResultKind::Reduce(reduce) = self.result_kind {
             query.push_str(&reduce_clause(reduce));
         } else {
-            if let Some(grouping) = self.grouping {
-                let clause = self.group_clause(grouping);
-                query.push_str(&clause);
-            }
             let clause = self.cap_lists();
             query.push_str(&clause);
             let cap = self.max_results as i64 + 1;
@@ -528,7 +546,8 @@ impl Compiler {
                 | ResultKind::ValueMap { .. }
                 | ResultKind::ElementMap { .. }
                 | ResultKind::Select
-                | ResultKind::Group
+                | ResultKind::Entry
+                | ResultKind::Object
                 | ResultKind::Path => &["result", "toJSON(result)"],
                 ResultKind::Scalar | ResultKind::Empty | ResultKind::Reduce(_) => &["result"],
             };
@@ -564,6 +583,19 @@ impl Compiler {
         instruction: &Instruction,
         modulators: &[&Instruction],
     ) -> Result<(), QueryError> {
+        if let ("count" | "order" | "limit" | "range" | "skip", [Value::Scope(scope), args @ ..]) =
+            (instruction.operator.as_str(), instruction.args.as_slice())
+        {
+            collections::one_scope(&instruction.operator, args)?;
+            let instruction = Instruction {
+                operator: instruction.operator.clone(),
+                args: args.to_vec(),
+            };
+            return match scope {
+                Scope::Global => self.apply(&instruction, modulators),
+                Scope::Local => self.local_step(&instruction),
+            };
+        }
         match instruction.operator.as_str() {
             "hasLabel" => self.has_label(instruction)?,
             "has" => self.has(instruction)?,
@@ -585,7 +617,11 @@ impl Compiler {
             "order" => self.order(instruction, modulators)?,
             "identity" => {}
             "as" => self.label_step(instruction)?,
-            "select" => self.select(instruction, modulators)?,
+            "select" => match instruction.args.as_slice() {
+                [Value::Column(column)] => self.select_column(*column)?,
+                _ => self.select(instruction, modulators)?,
+            },
+            "unfold" => self.unfold(instruction)?,
             "path" => self.path(instruction, modulators)?,
             "project" => self.project_step(instruction, modulators)?,
             "where" => self.where_step(instruction)?,
@@ -595,9 +631,10 @@ impl Compiler {
             "or" => self.or(instruction)?,
             "union" => self.union(instruction)?,
             "choose" => self.choose(instruction)?,
-            "limit" => self.limit(instruction)?,
-            "range" => self.range(instruction)?,
-            "skip" => self.skip(instruction)?,
+            "limit" | "range" | "skip" => {
+                let (skip, limit) = self.window_bounds(instruction)?;
+                self.window(skip, limit)?;
+            }
             "count" => self.count(instruction)?,
             "fold" => self.fold(instruction)?,
             "group" | "groupCount" => self.group(instruction, modulators)?,
@@ -654,11 +691,7 @@ impl Compiler {
             is_write,
             drops_all: false,
             has_end_marker: false,
-            output: match self.grouping {
-                Some(_) => Output::Map,
-                None if self.fold => Output::List,
-                None => Output::Rows,
-            },
+            output: self.output,
         }
     }
 }

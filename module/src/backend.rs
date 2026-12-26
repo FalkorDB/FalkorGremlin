@@ -111,19 +111,31 @@ fn parse_query_response(
         let value = reduced(reduce, columns)?.filter(|_| compiled.output == Output::Rows);
         return Ok(value.into_iter().collect());
     }
-    let values = parse_rows(rows, compiled)?;
+    let mut values = parse_rows(rows, compiled)?;
+    if compiled.kind == ResultKind::Entry {
+        let entries = values
+            .into_iter()
+            .map(|entry| match entry {
+                GraphValue::List(entry) => <[GraphValue; 2]>::try_from(entry)
+                    .map(|[key, value]| (key, value))
+                    .map_err(|_| "FalkorDB returned an invalid map entry".to_owned()),
+                _ => Err("FalkorDB returned an invalid map entry".to_owned()),
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        if compiled.output == Output::Map {
+            return Ok(vec![GraphValue::Map(entries)]);
+        }
+        // GraphBinary has no type for a single entry, so TinkerPop sends it as a map as well.
+        values = entries
+            .into_iter()
+            .map(|entry| GraphValue::Map(vec![entry]))
+            .collect();
+    }
     Ok(match compiled.output {
         Output::Rows => values,
         Output::List => vec![GraphValue::List(values)],
-        Output::Map => {
-            let entries = values.into_iter().map(|entry| match entry {
-                GraphValue::List(entry) => <[GraphValue; 2]>::try_from(entry)
-                    .map(|[key, value]| (key, value))
-                    .map_err(|_| "FalkorDB returned an invalid group".to_owned()),
-                _ => Err("FalkorDB returned an invalid group".to_owned()),
-            });
-            vec![GraphValue::Map(entries.collect::<Result<_, _>>()?)]
-        }
+        Output::Set => vec![GraphValue::Set(values)],
+        Output::Map => return Err("FalkorDB returned an invalid group".into()),
         Output::Nothing => Vec::new(),
     })
 }
@@ -368,7 +380,7 @@ fn parse_rows(rows: Vec<RedisValue>, compiled: &CompiledQuery) -> Result<Vec<Gra
     let mut values = Vec::with_capacity(rows.len());
     let mut estimated_bytes = 0usize;
     // Elements of all lists that fold() has made, including the one around all results.
-    let mut folded = if compiled.output == Output::List {
+    let mut folded = if matches!(compiled.output, Output::List | Output::Set) {
         rows.len()
     } else {
         0
@@ -424,9 +436,9 @@ fn parse_row(
             .map(|(label, object)| Ok((label, tagged_object(object, folded)?)))
             .collect::<Result<Vec<_>, String>>()
             .map(GraphValue::Map),
-        (ResultKind::Group, [value, json]) => {
+        (ResultKind::Entry, [value, json]) => {
             let GraphValue::List(entry) = exact_value(value, json)? else {
-                return Err("FalkorDB returned an invalid group".into());
+                return Err("FalkorDB returned an invalid map entry".into());
             };
             entry
                 .into_iter()
@@ -434,6 +446,7 @@ fn parse_row(
                 .collect::<Result<_, _>>()
                 .map(GraphValue::List)
         }
+        (ResultKind::Object, [value, json]) => tagged_object(exact_value(value, json)?, folded),
         (ResultKind::Path, [value, json]) => pairs(exact_value(value, json)?)?
             .into_iter()
             .map(|(labels, object)| {
@@ -491,7 +504,7 @@ fn pairs(value: GraphValue) -> Result<Vec<(GraphValue, GraphValue)>, String> {
 /// Converts a vertex `[0, id, label]`, an edge `[1, id, label, in id, in label, out id,
 /// out label]`, a value `[2, value]`, or a list `[3, [object, ...]]` into its Gremlin object.
 fn tagged_object(value: GraphValue, folded: &mut usize) -> Result<GraphValue, String> {
-    use GraphValue::{List, Long, String as Text};
+    use GraphValue::{List, Long, Set, String as Text};
     let List(columns) = value else {
         return Err("FalkorDB returned an invalid object".into());
     };
@@ -515,13 +528,13 @@ fn tagged_object(value: GraphValue, folded: &mut usize) -> Result<GraphValue, St
             })
         }
         [Long(2), value] => Ok(value.clone()),
-        [Long(3), List(objects)] => {
+        [Long(tag @ (3 | 4)), List(objects)] => {
             *folded += objects.len();
             objects
                 .iter()
                 .map(|object| tagged_object(object.clone(), folded))
                 .collect::<Result<_, _>>()
-                .map(List)
+                .map(if *tag == 3 { List } else { Set })
         }
         _ => Err("FalkorDB returned an invalid object".into()),
     }
@@ -656,9 +669,11 @@ fn estimate_size(value: &GraphValue) -> usize {
         GraphValue::Int(_) | GraphValue::Float(_) => 10,
         GraphValue::Long(_) | GraphValue::Double(_) => 14,
         GraphValue::String(value) => value.len().saturating_add(8),
-        GraphValue::List(values) => values.iter().fold(8usize, |size, value| {
-            size.saturating_add(estimate_size(value))
-        }),
+        GraphValue::List(values) | GraphValue::Set(values) => {
+            values.iter().fold(8usize, |size, value| {
+                size.saturating_add(estimate_size(value))
+            })
+        }
         GraphValue::Map(values) => values.iter().fold(8usize, |size, (key, value)| {
             size.saturating_add(estimate_size(key))
                 .saturating_add(estimate_size(value))
@@ -816,7 +831,7 @@ mod tests {
             }
             let compiled = CompiledQuery {
                 text: String::new(),
-                kind: ResultKind::Group,
+                kind: ResultKind::Entry,
                 max_results: 4,
                 is_write: false,
                 drops_all: false,

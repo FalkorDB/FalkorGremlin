@@ -236,7 +236,7 @@ FalkorDB query. Read traversals always use `GRAPH.RO_QUERY`.
 | `otherV()` | Edges reached with `outE()`, `inE()`, or `bothE()`; not directly after `E()` |
 | `as(labels...)`, `select(labels...)` | Names vertex or edge traversers and returns to them. One label selects the element itself; several return a map |
 | `project(keys...)` | Element traversers; returns one map each. Each key takes a `by()`: nothing for the element, a property key, `T.id`, `T.label`, or a traversal. A traversal returns its first result, and may end in `count()` or `fold()`. Keys without a value are left out of the map. All lists from `fold()` together count toward `max-results` |
-| `group()` | Returns one map. The first `by()` makes the key: nothing for the element, a property key, `T.id`, `T.label`, or a traversal; elements without a key are left out. The second makes the values: the same choices, but a traversal must end in `count()` or `fold()`. After a step that returns values, only `by(count())` for the values is supported. No side-effect key; no step can follow. `max-results` limits the number of keys, and separately the number of values in all lists together |
+| `group()` | Returns one map. The first `by()` makes the key: nothing for the element, a property key, `T.id`, `T.label`, or a traversal; elements without a key are left out. The second makes the values: the same choices, but a traversal must end in `count()` or `fold()`. After a step that returns values, only `by(count())` for the values is supported. No side-effect key. See [lists and maps](#lists-and-maps) for the steps that can follow. `max-results` limits the number of keys, and separately the number of values in all lists together |
 | `groupCount()` | Returns one map with the number of traversers for each key. Takes one `by()` for the key, as in `group()`; none after a step that returns values |
 | `path()` | Visited vertices and edges with their labels |
 | `where(traversal)`, `filter(traversal)`, `not(traversal)` | Keeps element traversers for which the nested traversal has, or has no, results |
@@ -255,7 +255,8 @@ FalkorDB query. Read traversals always use `GRAPH.RO_QUERY`.
 | `skip(n)` | One non-negative integer; same as `range(n, -1)` |
 | `limit(n)` | One non-negative integer, at most `max-results`; same as `range(0, n)` |
 | `count()` | Terminal step; counts traversers, including duplicates unless preceded by `dedup()` |
-| `fold()` | Final step only; returns all results as one list, `[]` if there are none. Its elements count toward `max-results` |
+| `fold()` | Returns all results as one list, `[]` if there are none. See [lists and maps](#lists-and-maps) for the steps that can follow. Its elements count toward `max-results` |
+| `unfold()` | Splits lists and maps; elements and single values stay the same. See [lists and maps](#lists-and-maps) |
 | `sum()`, `mean()` | Final step only, after values. Requires numbers and returns nothing without values. An integer sum outside the 64-bit range is an error |
 | `min()`, `max()` | Final step only, after values, which must be all numbers, all strings, or all booleans. Return nothing without values |
 | `discard()` | Final step only; runs the traversal and returns nothing. Drivers add it for `iterate()` |
@@ -315,6 +316,27 @@ paths. Steps that would need state across rows in the module are rejected.
   predicate, and nested traversals after `order()` or a range step.
 - `repeat()` and other loops are unsupported.
 
+#### Lists and maps
+
+`fold()` returns one list, `group()` and `groupCount()` return one map, and `project()` and
+`select()` with several labels return one map per traverser.
+
+| Step | Works on |
+| --- | --- |
+| `unfold()` | All of these. The entries of a map become maps with one entry, which is how TinkerPop sends them. Also splits list properties |
+| `select(Column.keys)`, `select(Column.values)` | All maps, for a set of the keys and a list of the values. After `unfold()`, the key or value of each entry |
+| `count(Scope.local)`, `limit(Scope.local, n)`, `range(Scope.local, low, high)`, `skip(Scope.local, n)` | All of these, and the lists from `select()` |
+| `order(Scope.local)` | The one list or map after `fold()`, `group()`, or `groupCount()`. A map needs `by(Column.keys)` or `by(Column.values)`, and these must be single values, not elements or lists |
+
+For example, the ten most common names are
+`g.V().groupCount().by("name").order(Scope.local).by(Column.values, Order.desc).limit(Scope.local, 10)`.
+
+- Apart from these, no step can follow `fold()`, `group()`, or `groupCount()`.
+- After `fold().unfold()`, traversal continues as before, but without the earlier path and `as()`
+  labels. After `unfold()` on a map, or on a list from `select()`, elements can only be returned,
+  counted, or folded; single values also support the steps that follow `values()`.
+- `Scope.local` on `valueMap()`, `elementMap()`, and `path()` results is unsupported.
+
 #### Ordering and pagination
 
 `order()`, `range()`, `skip()`, and `limit()` apply where they appear in the
@@ -333,7 +355,7 @@ traversal, so `limit(2).has(...)` and `has(...).limit(2)` differ. Filters,
 - Elements that tie on every key are returned in ascending ID order, so
   consecutive pages of an unchanged graph neither overlap nor skip elements. A
   later `order()` uses earlier ones to break ties.
-- `Order.shuffle`, traversals and lambdas in `by()`, `Scope.local`, and
+- `Order.shuffle`, traversals and lambdas in `by()`, and
   `order()` after `valueMap()` or `elementMap()` are rejected with an error.
   Without `order()`, the elements that a range selects are unspecified.
 
@@ -390,8 +412,8 @@ element. `max-results` does not limit `drop()`.
 
 `g.V().drop()` and `g.E().drop()` are rejected unless the module is loaded with
 `allow-drop-all true`. The same applies when the only steps between are
-`identity()`, `as()`, `dedup()`, `order()` without a property key, `skip(0)`, or
-`range(0, -1)`. Other traversals that happen to keep every element are not detected. This prevents accidents and is not an access control:
+`identity()`, `as()`, `dedup()`, `fold()`, `unfold()`, `order()` without a property key,
+`skip(0)`, or `range(0, -1)`. Other traversals that happen to keep every element are not detected. This prevents accidents and is not an access control:
 **a filter that matches every element still deletes every element.** `drop()` after `values()` or another projection is unsupported.
 
 Creation can end with `property(key, value)` steps, and updates can set

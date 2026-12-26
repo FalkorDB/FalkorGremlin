@@ -20,6 +20,8 @@ const TYPE_DIRECTION: u8 = 0x18;
 const TYPE_SET: u8 = 0x0b;
 const TYPE_PATH: u8 = 0x0e;
 const TYPE_CARDINALITY: u8 = 0x16;
+const TYPE_COLUMN: u8 = 0x17;
+const TYPE_SCOPE: u8 = 0x1f;
 const TYPE_ORDER: u8 = 0x1a;
 const TYPE_MERGE: u8 = 0x2e;
 const TYPE_P: u8 = 0x1e;
@@ -68,6 +70,20 @@ pub enum Value {
     SingleCardinality,
     /// `Order.asc` or `Order.desc`.
     Order(Order),
+    Scope(Scope),
+    Column(Column),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Scope {
+    Global,
+    Local,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Column {
+    Keys,
+    Values,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -237,8 +253,9 @@ fn write_graph_value(value: &GraphValue, out: &mut Vec<u8>) -> Result<(), String
             out.extend_from_slice(&value.to_bits().to_be_bytes());
         }
         GraphValue::String(value) => write_string(value, out, true)?,
-        GraphValue::List(values) => {
-            out.extend_from_slice(&[TYPE_LIST, 0]);
+        GraphValue::List(values) | GraphValue::Set(values) => {
+            let set = matches!(value, GraphValue::Set(_));
+            out.extend_from_slice(&[if set { TYPE_SET } else { TYPE_LIST }, 0]);
             write_length(values.len(), out)?;
             for value in values {
                 write_graph_value(value, out)?;
@@ -554,6 +571,16 @@ impl<'a> Reader<'a> {
                 "desc" => Ok(Value::Order(Order::Desc)),
                 name => Err(format!("Unsupported comparator 'Order.{name}'")),
             },
+            TYPE_SCOPE => match self.enum_name()?.as_str() {
+                "global" => Ok(Value::Scope(Scope::Global)),
+                "local" => Ok(Value::Scope(Scope::Local)),
+                name => Err(format!("Unsupported scope 'Scope.{name}'")),
+            },
+            TYPE_COLUMN => match self.enum_name()?.as_str() {
+                "keys" => Ok(Value::Column(Column::Keys)),
+                "values" => Ok(Value::Column(Column::Values)),
+                name => Err(format!("Unsupported column 'Column.{name}'")),
+            },
             unsupported => Err(format!("Unsupported GraphBinary type 0x{unsupported:02x}")),
         }
     }
@@ -832,6 +859,13 @@ mod tests {
             decode(TYPE_CARDINALITY, "single"),
             Ok(Value::SingleCardinality)
         );
+        assert_eq!(decode(TYPE_SCOPE, "local"), Ok(Value::Scope(Scope::Local)));
+        assert_eq!(
+            decode(TYPE_COLUMN, "values"),
+            Ok(Value::Column(Column::Values))
+        );
+        assert!(decode(TYPE_SCOPE, "keys").is_err());
+        assert!(decode(TYPE_COLUMN, "local").is_err());
         assert!(decode(TYPE_MERGE, "outV").is_err());
         assert!(decode(TYPE_CARDINALITY, "list").is_err());
         assert!(decode(TYPE_T, "key").unwrap_err().contains("T.key"));
