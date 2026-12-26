@@ -205,6 +205,21 @@ with Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="sec
         distinct = g.V().has_label("Dedup").values("x").dedup()
         assert sorted(map(repr, distinct.clone().to_list())) == ["'a'", "1", "1.0"]
         assert distinct.clone().count().next() == 3
+        # The same inside of maps, paths, and lists.
+        redis.execute_command("GRAPH.QUERY", "social", "MATCH (n:Dedup) SET n.l = [n.x]")
+        mixed = g.V().has_label("Dedup")
+        for nested in (
+            mixed.clone().project("x").by("x"),
+            mixed.clone().project("l").by("l"),
+            mixed.clone().project("x").by(__.values("x").fold()),
+            mixed.clone().project("l").by(__.values("l").fold()),
+            mixed.clone().as_("a").as_("b").select("a", "b").by("x"),
+            mixed.clone().value_map("x"),
+            mixed.clone().value_map("l"),
+            mixed.clone().path().by("x"),
+            mixed.clone().values("l"),
+        ):
+            assert nested.dedup().count().next() == 3, nested
         ordered = g.V().has_label("Dedup").has("x", P.within(1, 1.0)).values("x").order().dedup()
         assert ordered.count().next() == 2
         g.V().has_label("Dedup").drop().iterate()
@@ -244,6 +259,20 @@ with Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="sec
                     raise AssertionError("a truncated result must be rejected")
         finally:
             redis.execute_command("GRAPH.CONFIG", "SET", "RESULTSET_SIZE", size)
+        # Steps inside FalkorDB compare whole lists, even those that are too long to return.
+        redis.execute_command(
+            "GRAPH.QUERY", "social",
+            "CREATE (t:Cap) WITH t UNWIND [10002, 10003] AS n CREATE (s:Many) WITH s, t, n UNWIND range(1, n) AS i CREATE (s)-[:CAP]->(t)",
+        )
+        lists = g.V().has_label("Many").project("all").by(__.out().fold())
+        assert lists.clone().dedup().count().next() == 2
+        try:
+            lists.clone().limit(1).to_list()
+        except GremlinServerError as error:
+            assert error.status_code == 500 and "result limit" in str(error), error
+        else:
+            raise AssertionError("a list with more than max-results elements must be rejected")
+        g.V().has_label("Many").drop().iterate()
         g.V().has_label("Cap").drop().iterate()
 
     for user in ("reader", "wrongwriter"):

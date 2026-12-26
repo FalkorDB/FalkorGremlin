@@ -1019,9 +1019,9 @@ fn supports_value_dedup_and_count() {
         step("count", vec![]),
     ]))
     .unwrap();
-    assert!(query.text.contains(
-        "WITH DISTINCT result, typeOf(result) AS result_type WITH result RETURN count(result)"
-    ));
+    assert!(query
+        .text
+        .contains("ELSE typeOf(result) END AS result_type WITH result RETURN count(result)"));
 }
 
 fn predicate(text: bool, name: &str, args: Vec<Value>) -> Value {
@@ -1680,4 +1680,65 @@ fn compiles_fold_and_reductions() {
         (discarded.kind, discarded.output),
         (ResultKind::Empty, Output::Nothing)
     );
+}
+
+#[test]
+fn compiles_project_with_nested_traversals() {
+    let nested = |steps| Value::Bytecode {
+        steps,
+        sources: vec![],
+    };
+    let by = |value: Value| step("by", vec![value]);
+    let project = |keys: &[&str]| step("project", keys.iter().map(|key| string(key)).collect());
+    let query = compile(&request(vec![
+        step("V", vec![]),
+        step("order", vec![]),
+        step("limit", vec![Value::Long(5)]),
+        project(&["name", "friends", "first"]),
+        by(string("name")),
+        by(nested(vec![step("out", vec![]), step("count", vec![])])),
+        by(nested(vec![step("out", vec![])])),
+    ]))
+    .unwrap();
+    assert_eq!(query.kind, ResultKind::Select);
+    for part in [
+        "CASE WHEN v0.`name` IS NOT NULL THEN [2, v0.`name`] END",
+        "RETURN count(object) AS ",
+        "LIMIT 1 RETURN collect(object) AS ",
+        // The subqueries come after the limit, and the order is restored after them.
+        "ORDER BY id(v0) WITH v0",
+    ] {
+        assert!(query.text.contains(part), "{part}: {}", query.text);
+    }
+
+    let fold = nested(vec![step("out", vec![]), step("fold", vec![])]);
+    let lists = vec![
+        step("V", vec![]),
+        project(&["a"]),
+        by(fold),
+        step("dedup", vec![]),
+    ];
+    let query = compile(&request(lists.clone())).unwrap();
+    // The lists are cut only after dedup() has compared them.
+    let (compared, returned) = query.text.split_once("DISTINCT result").unwrap();
+    assert!(!compared.contains("LIMIT") && returned.contains("[3, entry[1][1][0..$p1]]"));
+    assert!(
+        query.text.starts_with("CYPHER p0=\"a\" p1=10001 "),
+        "{}",
+        query.text
+    );
+    let count = compile(&request([lists, vec![step("count", vec![])]].concat())).unwrap();
+    assert!(!count.text.contains("[0..$p"));
+
+    for steps in [
+        vec![project(&[])],
+        vec![project(&["a", "a"])],
+        vec![step("project", vec![Value::Long(1)])],
+        vec![project(&["a"]), by(string("x")), by(string("y"))],
+        vec![project(&["a"]), by(nested(vec![step("order", vec![])]))],
+        vec![step("id", vec![]), project(&["a"])],
+    ] {
+        let steps = [vec![step("V", vec![])], steps].concat();
+        assert!(compile(&request(steps.clone())).is_err(), "{steps:?}");
+    }
 }

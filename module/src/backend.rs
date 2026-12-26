@@ -358,11 +358,23 @@ where
 fn parse_rows(rows: Vec<RedisValue>, compiled: &CompiledQuery) -> Result<Vec<GraphValue>, String> {
     let mut values = Vec::with_capacity(rows.len());
     let mut estimated_bytes = 0usize;
+    // Elements of all lists that fold() has made, including the one around all results.
+    let mut folded = if compiled.output == Output::List {
+        rows.len()
+    } else {
+        0
+    };
     for row in rows {
         let RedisValue::Array(columns) = row else {
             return Err("FalkorDB returned a malformed row".into());
         };
-        let value = parse_row(&columns, compiled.kind)?;
+        let value = parse_row(&columns, compiled.kind, &mut folded)?;
+        if !compiled.is_write && folded > compiled.max_results {
+            return Err(format!(
+                "Lists in the traversal result exceed the {} result limit",
+                compiled.max_results
+            ));
+        }
         estimated_bytes = estimated_bytes
             .checked_add(16usize.saturating_add(estimate_size(&value)))
             .ok_or("Traversal result is too large")?;
@@ -374,7 +386,11 @@ fn parse_rows(rows: Vec<RedisValue>, compiled: &CompiledQuery) -> Result<Vec<Gra
     Ok(values)
 }
 
-fn parse_row(columns: &[RedisValue], kind: ResultKind) -> Result<GraphValue, String> {
+fn parse_row(
+    columns: &[RedisValue],
+    kind: ResultKind,
+    folded: &mut usize,
+) -> Result<GraphValue, String> {
     let vertex = |id, label| -> Result<Vertex, String> {
         let (3, RedisValue::Int(id)) = compact(id)? else {
             return Err("FalkorDB returned an invalid element id".into());
@@ -395,7 +411,8 @@ fn parse_row(columns: &[RedisValue], kind: ResultKind) -> Result<GraphValue, Str
         }
         (ResultKind::Select, [value, json]) => pairs(exact_value(value, json)?)?
             .into_iter()
-            .map(|(label, object)| Ok((label, tagged_object(object)?)))
+            .filter(|(_, object)| *object != GraphValue::Null)
+            .map(|(label, object)| Ok((label, tagged_object(object, folded)?)))
             .collect::<Result<Vec<_>, String>>()
             .map(GraphValue::Map),
         (ResultKind::Path, [value, json]) => pairs(exact_value(value, json)?)?
@@ -411,7 +428,7 @@ fn parse_row(columns: &[RedisValue], kind: ResultKind) -> Result<GraphValue, Str
                         _ => Err("FalkorDB returned invalid path labels".to_owned()),
                     })
                     .collect::<Result<Vec<_>, _>>()?;
-                Ok((labels, tagged_object(object)?))
+                Ok((labels, tagged_object(object, folded)?))
             })
             .collect::<Result<Vec<_>, String>>()
             .map(GraphValue::Path),
@@ -453,8 +470,8 @@ fn pairs(value: GraphValue) -> Result<Vec<(GraphValue, GraphValue)>, String> {
 }
 
 /// Converts a vertex `[0, id, label]`, an edge `[1, id, label, in id, in label, out id,
-/// out label]`, or a value `[2, value]` into its Gremlin object.
-fn tagged_object(value: GraphValue) -> Result<GraphValue, String> {
+/// out label]`, a value `[2, value]`, or a list `[3, [object, ...]]` into its Gremlin object.
+fn tagged_object(value: GraphValue, folded: &mut usize) -> Result<GraphValue, String> {
     use GraphValue::{List, Long, String as Text};
     let List(columns) = value else {
         return Err("FalkorDB returned an invalid object".into());
@@ -479,6 +496,14 @@ fn tagged_object(value: GraphValue) -> Result<GraphValue, String> {
             })
         }
         [Long(2), value] => Ok(value.clone()),
+        [Long(3), List(objects)] => {
+            *folded += objects.len();
+            objects
+                .iter()
+                .map(|object| tagged_object(object.clone(), folded))
+                .collect::<Result<_, _>>()
+                .map(List)
+        }
         _ => Err("FalkorDB returned an invalid object".into()),
     }
 }
@@ -750,6 +775,53 @@ mod tests {
     }
 
     #[test]
+    fn result_limit_covers_all_folded_lists() {
+        let vertex = |id| {
+            let id = RedisValue::Int(id);
+            list(vec![
+                tagged(3, RedisValue::Int(0)),
+                tagged(3, id),
+                tagged(2, text("A")),
+            ])
+        };
+        let folded = list(vec![vertex(1), vertex(2)]);
+        let object = list(vec![tagged(3, RedisValue::Int(3)), folded]);
+        let row = || {
+            let json = r#"[["a",[3,[[0,1,"A"],[0,2,"A"]]]],["b",null]]"#;
+            let missing = list(vec![tagged(2, text("b")), tagged(1, RedisValue::Nil)]);
+            let pairs = list(vec![
+                list(vec![tagged(2, text("a")), object.clone()]),
+                missing,
+            ]);
+            RedisValue::Array(vec![pairs, tagged(2, text(json))])
+        };
+        let mut compiled = CompiledQuery {
+            text: String::new(),
+            kind: ResultKind::Select,
+            max_results: 4,
+            is_write: false,
+            drops_all: false,
+            has_end_marker: false,
+            output: Output::Rows,
+        };
+        let values = parse_rows(vec![row(), row()], &compiled).unwrap();
+        // A key without an object is left out.
+        let GraphValue::Map(entries) = &values[0] else {
+            panic!("expected a map");
+        };
+        assert!(matches!(entries.as_slice(), [(_, GraphValue::List(list))] if list.len() == 2));
+        compiled.max_results = 3;
+        assert!(parse_rows(vec![row(), row()], &compiled)
+            .unwrap_err()
+            .contains("3 result limit"));
+        // A final fold() adds a list of two rows to the four elements.
+        compiled.max_results = 5;
+        assert!(parse_rows(vec![row(), row()], &compiled).is_ok());
+        compiled.output = Output::List;
+        assert!(parse_rows(vec![row(), row()], &compiled).is_err());
+    }
+
+    #[test]
     fn result_limit_does_not_fail_applied_writes() {
         let mut compiled = CompiledQuery {
             text: String::new(),
@@ -825,7 +897,7 @@ mod tests {
             tagged(2, text("Person")),
         ];
         assert_eq!(
-            parse_row(&edge, ResultKind::Edge).unwrap(),
+            parse_row(&edge, ResultKind::Edge, &mut 0).unwrap(),
             GraphValue::Edge {
                 id: 7,
                 label: "KNOWS".into(),
@@ -859,7 +931,8 @@ mod tests {
                     value,
                     tagged(2, text(r#"[1,1.0000000000000002,true,"true"]"#))
                 ],
-                ResultKind::Property
+                ResultKind::Property,
+                &mut 0
             )
             .unwrap(),
             GraphValue::List(vec![
@@ -894,7 +967,8 @@ mod tests {
         assert_eq!(
             parse_row(
                 &[pairs.clone(), json.clone()],
-                ResultKind::ValueMap { edge: false }
+                ResultKind::ValueMap { edge: false },
+                &mut 0
             )
             .unwrap(),
             GraphValue::Map(vec![
@@ -906,7 +980,7 @@ mod tests {
             ])
         );
         assert_eq!(
-            parse_row(&[pairs, json], ResultKind::ValueMap { edge: true }).unwrap(),
+            parse_row(&[pairs, json], ResultKind::ValueMap { edge: true }, &mut 0).unwrap(),
             GraphValue::Map(vec![
                 score.clone(),
                 (GraphValue::String("tags".into()), tags),
@@ -938,7 +1012,8 @@ mod tests {
         assert_eq!(
             parse_row(
                 &[element.clone(), json.clone()],
-                ResultKind::ElementMap { edge: true }
+                ResultKind::ElementMap { edge: true },
+                &mut 0
             )
             .unwrap(),
             GraphValue::Map(vec![
@@ -952,7 +1027,12 @@ mod tests {
                 score,
             ])
         );
-        assert!(parse_row(&[element, json], ResultKind::ElementMap { edge: false }).is_err());
+        assert!(parse_row(
+            &[element, json],
+            ResultKind::ElementMap { edge: false },
+            &mut 0
+        )
+        .is_err());
     }
 
     #[tokio::test]

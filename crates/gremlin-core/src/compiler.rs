@@ -43,7 +43,8 @@ pub enum ResultKind {
     ElementMap {
         edge: bool,
     },
-    /// `select()` with several labels, as `[[label, object], ...]` with tagged objects.
+    /// `project()`, or `select()` with several labels, as `[[label, object], ...]` with tagged
+    /// objects. Entries without an object are left out.
     Select,
     /// `path()` as `[[labels, object], ...]` with tagged objects.
     Path,
@@ -181,6 +182,8 @@ struct Compiler {
     nested_steps: usize,
     count: bool,
     fold: bool,
+    /// A `by()` traversal ends in `fold()`.
+    nested_lists: bool,
     drop: bool,
     /// Writes are exempt from the result limit, so their windows are too.
     is_write: bool,
@@ -220,6 +223,7 @@ impl Compiler {
             nested_steps: 0,
             count: false,
             fold: false,
+            nested_lists: false,
             drop: false,
             is_write: false,
             updates: Vec::new(),
@@ -414,7 +418,7 @@ impl Compiler {
             }
 
             let mut modulators = Vec::new();
-            if matches!(operator, "order" | "select" | "path") {
+            if matches!(operator, "order" | "select" | "path" | "project") {
                 while let Some(modulator) = remaining.next_if(|next| next.operator == "by") {
                     modulators.push(modulator);
                 }
@@ -485,6 +489,8 @@ impl Compiler {
         } else if let ResultKind::Reduce(reduce) = self.result_kind {
             query.push_str(&reduce_clause(reduce));
         } else {
+            let clause = self.cap_lists();
+            query.push_str(&clause);
             let cap = self.max_results as i64 + 1;
             let window = self.window.unwrap_or(Window {
                 skip: 0,
@@ -566,6 +572,7 @@ impl Compiler {
             "as" => self.label_step(instruction)?,
             "select" => self.select(instruction, modulators)?,
             "path" => self.path(instruction, modulators)?,
+            "project" => self.project_step(instruction, modulators)?,
             "where" => self.where_step(instruction)?,
             "not" => self.not(instruction)?,
             "filter" => self.filter(instruction)?,

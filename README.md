@@ -86,6 +86,9 @@ FalkorGremlin returns an error instead of a partial result. A write that returns
 elements cannot detect this and may return only some of them, although the write
 itself is complete.
 
+`max-results` limits what a traversal returns, not what FalkorDB reads or collects to get
+there. To bound the memory of each query, set FalkorDB's `QUERY_MEM_CAPACITY`.
+
 Requests are limited to 1 MiB; larger WebSocket messages are closed without a
 GraphBinary error because their request ID is not decoded. Authentication
 credentials are limited to 4 KiB, and backend RESP replies are capped at 16 MiB
@@ -232,6 +235,7 @@ FalkorDB query. Read traversals always use `GRAPH.RO_QUERY`.
 | `bothV()` | Edge traversers only; the out-vertex, then the in-vertex |
 | `otherV()` | Edges reached with `outE()`, `inE()`, or `bothE()`; not directly after `E()` |
 | `as(labels...)`, `select(labels...)` | Names vertex or edge traversers and returns to them. One label selects the element itself; several return a map |
+| `project(keys...)` | Element traversers; returns one map each. Each key takes a `by()`: nothing for the element, a property key, `T.id`, `T.label`, or a traversal. A traversal returns its first result, and may end in `count()` or `fold()`. Keys without a value are left out of the map. All lists from `fold()` together count toward `max-results` |
 | `path()` | Visited vertices and edges with their labels |
 | `where(traversal)`, `filter(traversal)`, `not(traversal)` | Keeps element traversers for which the nested traversal has, or has no, results |
 | `and(traversals...)`, `or(traversals...)` | Keeps element traversers for which every, or any, nested traversal has results. The infix form, such as `has('a').or().has('b')`, is rejected |
@@ -244,7 +248,7 @@ FalkorDB query. Read traversals always use `GRAPH.RO_QUERY`.
 | `valueMap(keys...)` | Element traversers; all properties when no key is given. Vertex values are single-element lists; edge values are not |
 | `elementMap(keys...)` | Element traversers; includes `T.id` and `T.label`, plus `Direction.IN`/`Direction.OUT` vertex references for edges |
 | `order()`, `order().by(...)` | Orders elements by ID, or values by themselves. `by()` takes a property key, `T.id`, or `T.label` on elements, each with an optional `Order.asc` (default) or `Order.desc`; `by(Order)` keeps the default key. See [ordering](#ordering-and-pagination) |
-| `dedup()` | May appear once after traversal/projection steps and before only `order()`, `range()`, `skip()`, `limit()`, `count()`, `fold()`, `sum()`, `min()`, `max()`, or `mean()`. Integers and doubles such as `1` and `1.0` stay distinct, except inside lists and maps, where FalkorDB treats them as equal |
+| `dedup()` | May appear once after traversal/projection steps and before only `order()`, `range()`, `skip()`, `limit()`, `count()`, `fold()`, `sum()`, `min()`, `max()`, or `mean()`. Integers and doubles such as `1` and `1.0` stay distinct, except in a list inside another list property, where FalkorDB treats them as equal |
 | `range(low, high)` | Half-open window with `0 <= low <= high`; `high` of `-1` means no upper bound. `high - low` is at most `max-results` |
 | `skip(n)` | One non-negative integer; same as `range(n, -1)` |
 | `limit(n)` | One non-negative integer, at most `max-results`; same as `range(0, n)` |
