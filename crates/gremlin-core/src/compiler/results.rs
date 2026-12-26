@@ -14,7 +14,7 @@ impl Compiler {
             ));
         }
         self.dedup = true;
-        self.dedup_dropped_keys = !self.order_keys.is_empty();
+        self.dedup_dropped_keys |= !self.order_keys.is_empty();
         let columns = self.result_columns();
         if self.kind == Element::Value {
             if self.result_kind == (ResultKind::Properties { edge: true }) {

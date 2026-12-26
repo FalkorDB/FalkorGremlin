@@ -391,6 +391,8 @@ fn keeps_all(steps: &[Instruction], keeps: Keeps) -> bool {
         })
         .filter(|_| any);
     let steps = counted.map_or(steps, |index| &steps[index + 1..]);
+    // Whether there can be several results for an element, so that skip() can leave the element itself.
+    let mut several = false;
     let mut remaining = steps.iter().peekable();
     while let Some(step) = remaining.next() {
         let args = collections::without_global(&step.args);
@@ -410,8 +412,11 @@ fn keeps_all(steps: &[Instruction], keeps: Keeps) -> bool {
                 !matches!(args, [limit] if window_bound(limit) == Some(0))
             }
             ("range", [low, high]) if keeps != Keeps::Everything => {
-                window_bound(low) == Some(0) && window_bound(high) != Some(0)
+                // Without a bound, `high` is -1.
+                let empty = window_bound(high).is_some_and(|high| Some(high) <= window_bound(low));
+                !empty && (several || window_bound(low) == Some(0))
             }
+            ("skip", [_]) if several && keeps != Keeps::Everything => true,
             ("where" | "filter", [condition]) => result(condition),
             ("or", args) => args.iter().any(result),
             ("and", args) => args.iter().all(result),
@@ -430,6 +435,11 @@ fn keeps_all(steps: &[Instruction], keeps: Keeps) -> bool {
         if !kept {
             return false;
         }
+        several |= LOOP_STEPS.contains(&step.operator.as_str())
+            || matches!(
+                step.operator.as_str(),
+                "union" | "coalesce" | "optional" | "local"
+            );
     }
     true
 }

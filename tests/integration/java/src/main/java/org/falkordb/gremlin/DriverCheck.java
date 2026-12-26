@@ -733,6 +733,8 @@ public final class DriverCheck {
         same("local dropped key then groupCount", g -> g.V().local(__.outE().order().by(T.id).inV().dedup()).groupCount().by(__.label()));
         same("local kept key then project", g -> g.V().local(__.out().order().by("name").dedup()).project("n").by(__.out().count()));
         same("local dropped key then out", g -> g.V().local(__.outE().order().by(T.id).inV().dedup()).out().project("n").by(__.out().count()));
+        rejected("local dropped key, two dedups, then order", g -> g.V().local(__.outE().order().by(T.id).inV().dedup().dedup()).order().by("name"));
+        rejected("local dropped key, later dedup, then order", g -> g.V().local(__.outE().order().by(T.id).inV().dedup()).dedup().order().by("name"));
         rejected("local dropped key then order", g -> g.V().local(__.outE().order().by(T.id).inV().dedup()).order().by("name"));
         rejected("local tail without order", g -> g.V().local(__.out().tail(1)));
         rejected("local fold", g -> g.V().local(__.out().fold()));

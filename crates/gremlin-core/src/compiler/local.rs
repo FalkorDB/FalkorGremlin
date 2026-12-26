@@ -175,7 +175,7 @@ impl Compiler {
         if !instruction.args.is_empty() {
             return Err(QueryError("dedup() does not accept arguments".into()));
         }
-        self.dedup_dropped_keys = !self.order_keys.is_empty();
+        self.dedup_dropped_keys |= !self.order_keys.is_empty();
         self.flush_predicates();
         self.project_edges = false;
         let imported = &self.imported;

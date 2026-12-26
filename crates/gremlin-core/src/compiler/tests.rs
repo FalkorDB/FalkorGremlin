@@ -841,6 +841,18 @@ fn detects_drops_of_every_element() {
     assert!(from_all(vec![local(vec![range(0, -1)])]));
     assert!(!from_all(vec![local(vec![range(0, 0)])]));
     assert!(!from_all(vec![local(vec![range(1, 2)])]));
+    let twice = step("union", vec![nested(vec![]), nested(vec![])]);
+    let skip = step("skip", vec![Value::Int(1)]);
+    assert!(from_all(vec![local(vec![twice.clone(), range(1, 2)])]));
+    assert!(from_all(vec![local(vec![twice.clone(), range(1, -1)])]));
+    assert!(from_all(vec![local(vec![twice.clone(), skip.clone()])]));
+    assert!(from_all(vec![local(vec![
+        local(vec![twice.clone()]),
+        skip.clone()
+    ])]));
+    assert!(!from_all(vec![local(vec![twice.clone(), range(1, 1)])]));
+    assert!(!from_all(vec![local(vec![skip.clone()])]));
+    assert!(!from_all(vec![twice, skip]));
     assert!(!from_all(vec![range(0, 1)]));
     let scoped = vec![Value::Scope(Scope::Global), Value::Int(0), Value::Int(1)];
     assert!(from_all(vec![local(vec![step("range", scoped)])]));
