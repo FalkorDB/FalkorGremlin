@@ -79,7 +79,13 @@ impl Compiler {
                 };
                 // Steps check that the traversal has not ended.
                 self.terminal = false;
-                self.apply(&instruction, modulators)?;
+                if step == "tail" {
+                    // Like limit(), this works on a list in any order.
+                    let limit = self.tail_limit(&instruction)?;
+                    self.keep_last(limit)?;
+                } else {
+                    self.apply(&instruction, modulators)?;
+                }
                 self.terminal = true;
                 match (step, self.output) {
                     ("count", _) => self.output = Output::Rows,

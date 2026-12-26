@@ -442,6 +442,13 @@ public final class DriverCheck {
         same("groupCount tail local", g -> g.V().out().groupCount().by("name")
                 .order(local).by(Column.values).by(Column.keys).tail(local, 1));
         same("select values tail local", g -> g.V().project("a", "b").by("name").by(T.id).select(Column.values).tail(local));
+        same("fold tail local one", g -> g.V().hasLabel("Person").values("age").fold().tail(local, 5));
+        same("fold tail local nothing", g -> g.V().hasLabel("Nobody").fold().tail(local));
+        same("groupCount tail local count", g -> g.V().groupCount().by("name").tail(local, 2).count(local));
+        sameSequence("tail several keys", g -> g.V().out().order().by(T.label).by("name", Order.desc).tail(3));
+        sameSequence("tail second order", g -> g.V().order().by("name").order().by(T.label).tail(2));
+        sameSequence("tail missing key", g -> g.V().order().by("age").tail(1));
+        rejected("tail after limit without order", g -> g.V().limit(2).tail(1));
         rejected("tail without order", g -> g.V().tail(1));
     }
 

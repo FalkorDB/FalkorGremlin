@@ -191,6 +191,7 @@ impl Compiler {
                 self.predicates.append(&mut required);
             }
         }
+        self.ordered = true;
         self.sequenced = true;
         self.sort = Some(format!(" ORDER BY {}", keys.join(", ")));
         Ok(())
@@ -330,14 +331,29 @@ impl Compiler {
     /// `tail()`. Relies on rows that stream in order, like the steps after `sequence()`.
     pub(super) fn keep_last(&mut self, limit: i64) -> Result<(), QueryError> {
         self.value()?;
-        if !self.sequenced {
-            return Err(QueryError(
-                "tail() requires an earlier order(), because the last results are otherwise unspecified".into(),
-            ));
-        }
         if limit == 0 {
             return self.window(0, Some(0));
         }
+        if self.window.is_none() && limit <= MAX_TOP_ROWS {
+            if let Some(sort) = self.sort.take() {
+                // The first rows in reverse order, so that FalkorDB does not hold all of them.
+                let reversed = self
+                    .order_keys
+                    .iter()
+                    .map(|key| match key.strip_suffix(" DESC") {
+                        Some(key) => key.to_owned(),
+                        None => format!("{key} DESC"),
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                let limit = self.parameter(Scalar::Long(limit));
+                self.window_barrier();
+                self.sequence(&format!(" ORDER BY {reversed} LIMIT {limit}"));
+                self.sequence(&sort);
+                return Ok(());
+            }
+        }
+        self.flush_window();
         let limit = self.parameter(Scalar::Long(-limit));
         let in_tail = self.in_tail();
         let columns = if in_tail {

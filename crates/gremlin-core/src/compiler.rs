@@ -187,6 +187,8 @@ struct Compiler {
     order_keys: Vec<String>,
     /// dedup() followed an order(), whose element keys are then out of scope.
     dedup_dropped_keys: bool,
+    /// There was an order() step.
+    ordered: bool,
     /// An order() or range step has fixed the traverser sequence.
     sequenced: bool,
     /// Visited elements in path order, each with its `as()` labels.
@@ -238,6 +240,7 @@ impl Compiler {
             tail: String::new(),
             order_keys: Vec::new(),
             dedup_dropped_keys: false,
+            ordered: false,
             sequenced: false,
             history: Vec::new(),
             labels: Vec::new(),
@@ -447,7 +450,7 @@ impl Compiler {
                         .into(),
                 ));
             }
-            if !window_step && operator != "count" {
+            if !window_step && !matches!(operator, "count" | "tail") {
                 self.flush_window();
             }
 
@@ -671,6 +674,11 @@ impl Compiler {
             }
             "tail" => {
                 let limit = self.tail_limit(instruction)?;
+                if !self.ordered {
+                    return Err(QueryError(
+                        "tail() requires an earlier order(), because the last results are otherwise unspecified".into(),
+                    ));
+                }
                 self.keep_last(limit)?;
             }
             "count" => self.count(instruction)?,
