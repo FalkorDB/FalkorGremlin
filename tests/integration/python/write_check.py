@@ -115,6 +115,26 @@ with Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="sec
             counts = counts.next()
             assert counts["1"] == 1 and counts[1] in (1, 2), counts
         g.V().has_label("Sum").drop().iterate()
+        # properties().drop() removes properties, but no elements.
+        redis.execute_command(
+            "GRAPH.QUERY", "social",
+            "CREATE (a:Props {a: 1, b: 'x', c: true})-[:PROPS {a: 1, b: 2}]->(:Props {b: [1]})",
+        )
+        props = g.V().has_label("Props")
+        edges = g.E().has_label("PROPS")
+        assert sorted((p.key, p.value) for p in edges.clone().properties()) == [("a", 1), ("b", 2)]
+        ids = [p.id for p in props.clone().properties()]
+        assert len(set(ids)) == len(ids) == 4, ids
+        props.clone().properties("a", "missing").drop().iterate()
+        assert sorted(props.clone().properties().key().to_list()) == ["b", "b", "c"]
+        props.clone().has("c").properties().drop().iterate()
+        assert props.clone().properties().value().to_list() == [[1]]
+        props.clone().out_e().properties("b").drop().iterate()
+        assert edges.clone().properties().key().to_list() == ["a"]
+        edges.clone().properties().drop().iterate()
+        assert edges.clone().properties().count().next() == 0
+        assert edges.clone().count().next() == 1 and props.clone().count().next() == 2
+        props.clone().drop().iterate()
         # Only Cypher creates a vertex without labels. It has none that could match or exclude it.
         redis.execute_command("GRAPH.QUERY", "social", "CREATE ({bare: 1})")
         for predicate, expected in [
@@ -247,6 +267,7 @@ with Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="sec
             assert error.status_code == 498 and "backtick" in str(error), error
         else:
             raise AssertionError("a key that cannot be quoted must be rejected")
+        assert g.V().properties("a`b").to_list() == []
         assert len(g.V().value_map("a`b").to_list()) == g.V().count().next()
 
         # The implicit max-results cap must not lose rows either.

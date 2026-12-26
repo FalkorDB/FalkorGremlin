@@ -15,7 +15,9 @@ const TYPE_FLOAT: u8 = 0x08;
 const TYPE_LIST: u8 = 0x09;
 const TYPE_MAP: u8 = 0x0a;
 const TYPE_EDGE: u8 = 0x0d;
+const TYPE_PROPERTY: u8 = 0x0f;
 const TYPE_VERTEX: u8 = 0x11;
+const TYPE_VERTEX_PROPERTY: u8 = 0x12;
 const TYPE_DIRECTION: u8 = 0x18;
 const TYPE_SET: u8 = 0x0b;
 const TYPE_PATH: u8 = 0x0e;
@@ -300,6 +302,21 @@ fn write_graph_value(value: &GraphValue, out: &mut Vec<u8>) -> Result<(), String
             for (_, object) in steps {
                 write_graph_value(object, out)?;
             }
+        }
+        GraphValue::VertexProperty { id, key, value } => {
+            out.extend_from_slice(&[TYPE_VERTEX_PROPERTY, 0]);
+            write_string(id, out, true)?;
+            write_string(key, out, false)?;
+            write_graph_value(value, out)?;
+            // Like TinkerPop, without the vertex. FalkorDB has no properties of properties.
+            out.extend_from_slice(&[TYPE_NULL, 1, TYPE_LIST, 0]);
+            write_length(0, out)?;
+        }
+        GraphValue::Property { key, value } => {
+            out.extend_from_slice(&[TYPE_PROPERTY, 0]);
+            write_string(key, out, false)?;
+            write_graph_value(value, out)?;
+            out.extend_from_slice(&[TYPE_NULL, 1]);
         }
         GraphValue::Vertex(vertex) => {
             out.extend_from_slice(&[TYPE_VERTEX, 0, TYPE_LONG, 0]);
@@ -875,6 +892,39 @@ mod tests {
         assert!(Reader::new(&[TYPE_ORDER, 0, TYPE_INT, 0, 0, 0, 0, 1])
             .value()
             .is_err());
+    }
+
+    #[test]
+    fn response_serializes_properties() {
+        let value = || Box::new(GraphValue::Boolean(true));
+        let write = |value| {
+            let mut out = Vec::new();
+            write_graph_value(&value, &mut out).unwrap();
+            out
+        };
+        let mut expected = vec![TYPE_VERTEX_PROPERTY, 0];
+        string("7:k", &mut expected, true);
+        string("k", &mut expected, false);
+        expected.extend([TYPE_BOOLEAN, 0, 1, TYPE_NULL, 1, TYPE_LIST, 0, 0, 0, 0, 0]);
+        let (id, key) = ("7:k".to_owned(), "k".to_owned());
+        assert_eq!(
+            write(GraphValue::VertexProperty {
+                id,
+                key: key.clone(),
+                value: value()
+            }),
+            expected
+        );
+        let mut expected = vec![TYPE_PROPERTY, 0];
+        string("k", &mut expected, false);
+        expected.extend([TYPE_BOOLEAN, 0, 1, TYPE_NULL, 1]);
+        assert_eq!(
+            write(GraphValue::Property {
+                key,
+                value: value()
+            }),
+            expected
+        );
     }
 
     #[test]

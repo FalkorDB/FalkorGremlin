@@ -42,6 +42,10 @@ pub enum ResultKind {
     ValueMap {
         edge: bool,
     },
+    /// `properties()` rows as `[element id, key, value]`.
+    Properties {
+        edge: bool,
+    },
     /// `elementMap()` rows as `[id, label, pairs]`, plus in/out vertex id and label for edges.
     ElementMap {
         edge: bool,
@@ -201,6 +205,8 @@ struct Compiler {
     /// A `by()` traversal ends in `fold()`.
     nested_lists: bool,
     drop: bool,
+    /// Keys of the last `properties()` step, for a `drop()` after it.
+    property_keys: Vec<String>,
     /// Writes are exempt from the result limit, so their windows are too.
     is_write: bool,
     /// `property()` keys and values to set on every result.
@@ -243,6 +249,7 @@ impl Compiler {
             object: Shape::Object,
             nested_lists: false,
             drop: false,
+            property_keys: Vec::new(),
             is_write: false,
             updates: Vec::new(),
             terminal: false,
@@ -473,6 +480,20 @@ impl Compiler {
                 .push_str(&format!("WITH {} ", self.bound.join(", ")));
         }
         let mut query = format!("{prefix}{}", self.clauses);
+        if self.drop && matches!(self.result_kind, ResultKind::Properties { .. }) {
+            let variable = &self.current;
+            let removals = if self.property_keys.is_empty() {
+                format!("{variable} = {{}}")
+            } else {
+                self.property_keys
+                    .iter()
+                    .map(|key| format!("{variable}.{key} = NULL"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            };
+            query.push_str(&format!(" SET {removals}"));
+            return Ok(self.finish(query, ResultKind::Empty, true));
+        }
         match (self.result_kind, &self.projection) {
             (ResultKind::Edge, _) => {
                 let edge = self.edge.clone().expect("edge endpoints exist");
@@ -546,6 +567,7 @@ impl Compiler {
                 ResultKind::Property
                 | ResultKind::ValueMap { .. }
                 | ResultKind::ElementMap { .. }
+                | ResultKind::Properties { .. }
                 | ResultKind::Select
                 | ResultKind::Entry
                 | ResultKind::Object
@@ -612,6 +634,9 @@ impl Compiler {
             "id" => self.project(instruction, "id", ResultKind::Scalar)?,
             "label" => self.project(instruction, "label", ResultKind::Scalar)?,
             "values" => self.values(instruction)?,
+            "properties" => self.properties(instruction)?,
+            "key" => self.property_part(instruction, 1)?,
+            "value" => self.property_part(instruction, 2)?,
             "valueMap" => self.property_map(instruction, false)?,
             "elementMap" => self.property_map(instruction, true)?,
             "dedup" => self.dedup(instruction)?,

@@ -17,12 +17,18 @@ impl Compiler {
         self.dedup_dropped_keys = !self.order_keys.is_empty();
         let columns = self.result_columns();
         if self.kind == Element::Value {
+            if self.result_kind == (ResultKind::Properties { edge: true }) {
+                // Edge properties are equal if their keys and values are, whatever their edges.
+                self.tail
+                    .push_str(" WITH [0, result[1], result[2]] AS result");
+            }
             // DISTINCT treats 1 and 1.0 as equal, but Gremlin does not.
             let types = match self.result_kind {
                 ResultKind::Property => value_types("result"),
                 ResultKind::ValueMap { .. } => {
                     format!("[entry IN result | {}]", value_types("entry[1]"))
                 }
+                ResultKind::Properties { .. } => value_types("result[2]"),
                 ResultKind::Select | ResultKind::Path => {
                     format!("[entry IN result | {}]", object_types("entry[1]"))
                 }
@@ -134,6 +140,7 @@ impl Compiler {
             self.result_kind,
             ResultKind::ValueMap { .. }
                 | ResultKind::ElementMap { .. }
+                | ResultKind::Properties { .. }
                 | ResultKind::Select
                 | ResultKind::Object
                 | ResultKind::Path

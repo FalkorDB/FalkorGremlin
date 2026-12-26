@@ -38,6 +38,16 @@ pub enum GraphValue {
     /// Visited objects, each with its `as()` labels.
     Path(Vec<(Vec<String>, GraphValue)>),
     Vertex(Vertex),
+    VertexProperty {
+        id: String,
+        key: String,
+        value: Box<GraphValue>,
+    },
+    /// A property of an edge.
+    Property {
+        key: String,
+        value: Box<GraphValue>,
+    },
     Edge {
         id: i64,
         label: String,

@@ -427,6 +427,27 @@ fn parse_row(
         (ResultKind::ValueMap { edge }, [value, json]) => {
             property_map(exact_value(value, json)?, !edge, Vec::new())
         }
+        (ResultKind::Properties { edge }, [value, json]) => {
+            let GraphValue::List(columns) = exact_value(value, json)? else {
+                return Err("FalkorDB returned an invalid property".into());
+            };
+            let Ok([GraphValue::Long(owner), GraphValue::String(key), value]) =
+                <[GraphValue; 3]>::try_from(columns)
+            else {
+                return Err("FalkorDB returned an invalid property".into());
+            };
+            let value = Box::new(value);
+            Ok(if edge {
+                GraphValue::Property { key, value }
+            } else {
+                // FalkorDB properties have no IDs, but Gremlin compares vertex properties by ID.
+                GraphValue::VertexProperty {
+                    id: format!("{owner}:{key}"),
+                    key,
+                    value,
+                }
+            })
+        }
         (ResultKind::ElementMap { edge }, [value, json]) => {
             element_map(exact_value(value, json)?, edge)
         }
@@ -686,6 +707,15 @@ fn estimate_size(value: &GraphValue) -> usize {
                 })
                 .saturating_add(estimate_size(object))
         }),
+        GraphValue::VertexProperty { id, key, value } => id
+            .len()
+            .saturating_add(key.len())
+            .saturating_add(estimate_size(value))
+            .saturating_add(28),
+        GraphValue::Property { key, value } => key
+            .len()
+            .saturating_add(estimate_size(value))
+            .saturating_add(8),
         GraphValue::Token(_) | GraphValue::Direction(_) => 16,
         GraphValue::Vertex(vertex) => vertex.label.len().saturating_add(24),
         GraphValue::Edge {
