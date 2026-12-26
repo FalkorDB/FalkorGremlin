@@ -111,6 +111,7 @@ with Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="sec
             "GRAPH.QUERY", "social", "UNWIND [1, 1.0, 1, '1'] AS x CREATE (:Sum {value: x, name: toString(x)})"
         )
         for counts in (g.V().has_label("Sum").group_count().by("value"), g.V().has_label("Sum").values("value").group_count()):
+            assert counts.clone().count(Scope.local).next() == 3
             counts = counts.next()
             assert counts["1"] == 1 and counts[1] in (1, 2), counts
         g.V().has_label("Sum").drop().iterate()

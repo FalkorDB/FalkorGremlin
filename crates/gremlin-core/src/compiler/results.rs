@@ -160,7 +160,7 @@ impl Compiler {
         for modulator in modulators {
             self.order_key(&variable, &modulator.args, &mut keys, &mut required)?;
         }
-        if self.kind == Element::Value {
+        if self.kind == Element::Value && self.result_kind != ResultKind::Entry {
             // Element sort keys are out of scope after a projection, and equal values are ties.
             self.order_keys.clear();
         }
@@ -440,8 +440,8 @@ impl Compiler {
                         }
                         Some((last, _)) if last.operator == "fold" => {
                             nested = true;
-                            let lists = self.by_traversal(steps)?.0;
-                            (lists, Grouping::Concatenate, Shape::ObjectList)
+                            let (lists, shape) = self.by_traversal(steps)?;
+                            (lists, Grouping::Concatenate, shape)
                         }
                         _ => return Err(QueryError(
                             "A traversal for the values of group() must end in count() or fold()"

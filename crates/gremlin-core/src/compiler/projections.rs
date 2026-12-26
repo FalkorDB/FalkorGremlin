@@ -120,16 +120,19 @@ impl Compiler {
             return self.apply(&projection, &[]);
         }
         let mut pairs = Vec::with_capacity(selected.len());
+        let mut shapes = Vec::with_capacity(selected.len());
         for (index, (label, binding)) in selected.iter().enumerate() {
             let args = match modulators {
                 [] => &[],
                 modulators => modulators[index % modulators.len()].args.as_slice(),
             };
+            shapes.push(Shape::of_modulator(args));
             let object = self.modulated(binding, args)?;
             let label = self.parameter(Scalar::String((*label).clone()));
             pairs.push(format!("[{label}, {object}]"));
         }
         self.composite(pairs, ResultKind::Select);
+        self.entry = (Shape::Value, Shape::common(&shapes));
         Ok(())
     }
 
@@ -151,6 +154,7 @@ impl Compiler {
             edge: self.edge.clone(),
         };
         let mut pairs = Vec::with_capacity(keys.len());
+        let mut shapes = Vec::with_capacity(keys.len());
         let mut nested = false;
         for (index, key) in keys.iter().enumerate() {
             let Some(name @ Scalar::String(_)) = label_name(key) else {
@@ -166,13 +170,19 @@ impl Compiler {
             let object = match args {
                 [Value::Bytecode { steps, sources }] if sources.is_empty() => {
                     nested = true;
-                    self.by_traversal(steps)?.0
+                    let (object, shape) = self.by_traversal(steps)?;
+                    shapes.push(shape);
+                    object
                 }
                 [Value::String(key)] => {
                     let expression = format!("{}.{}", binding.variable, cypher_identifier(key)?);
+                    shapes.push(Shape::Value);
                     format!("CASE WHEN {expression} IS NOT NULL THEN [2, {expression}] END")
                 }
-                [] | [Value::Token(Token::Id | Token::Label)] => self.modulated(&binding, args)?,
+                [] | [Value::Token(Token::Id | Token::Label)] => {
+                    shapes.push(Shape::of_modulator(args));
+                    self.modulated(&binding, args)?
+                }
                 _ => return Err(QueryError(
                     "by() after project() supports a property key, T.id, T.label, or a traversal"
                         .into(),
@@ -187,6 +197,7 @@ impl Compiler {
             self.sequence(&sort);
         }
         self.composite(pairs, ResultKind::Select);
+        self.entry = (Shape::Value, Shape::common(&shapes));
         Ok(())
     }
 
@@ -218,6 +229,8 @@ impl Compiler {
         let rows = branch.branch_rows(&value);
         let shape = match (reducer, branch.kind) {
             (Some("count"), _) | (None, Element::Value) => Shape::Value,
+            (Some(_), Element::Value) => Shape::ValueList,
+            (Some(_), _) => Shape::ObjectList,
             _ => Shape::Object,
         };
         let object = if branch.kind == Element::Value {

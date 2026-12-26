@@ -1919,6 +1919,12 @@ fn compiles_steps_on_collections() {
         assert_eq!((query.kind, query.output), (kind, output), "{steps:?}");
     }
 
+    // Earlier orders break ties in later ones.
+    let order = |column| vec![local("order", vec![]), by(vec![Value::Column(column)])];
+    let ordered = text([counts(), order(Column::Keys), order(Column::Values)].concat());
+    let last = ordered.rsplit("ORDER BY ").next().unwrap();
+    assert!(last.find("result[1][1]").unwrap() < last.find("result[0][1]").unwrap());
+
     // Lists from group() are cut only on return, so that later steps see all elements.
     let cut = "[0..$p";
     let elements = [groups(), vec![column(Column::Values), unfold(), unfold()]].concat();
