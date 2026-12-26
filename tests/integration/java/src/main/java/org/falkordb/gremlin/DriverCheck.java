@@ -330,6 +330,9 @@ public final class DriverCheck {
                 .unfold().select(Column.keys).count(local));
         same("group folded values sum", g -> g.V().group().by(T.label).by(__.values("age").fold())
                 .unfold().select(Column.values).unfold().sum());
+        same("project folded count", g -> g.V().project("x").by(__.out().values("name").fold()).select(Column.values).unfold().count(local));
+        same("project folded limit", g -> g.V().order().by("name").project("x").by(__.values("name").fold()).select(Column.values).unfold().limit(local, 1));
+        same("project values count", g -> g.V().project("x", "all").by("name").by(__.out().fold()).unfold().select(Column.values).count(local));
         rejected("count local of elements", g -> g.V().count(local));
         rejected("order local of a map", g -> g.V().groupCount().by("name").order(local));
         rejected("unfold valueMap", g -> g.V().valueMap().unfold());
