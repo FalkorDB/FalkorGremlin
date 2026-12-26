@@ -5,6 +5,8 @@
 - Adds the `P.gt`, `gte`, `lt`, `lte`, `between`, `inside`, and `outside` predicates,
   the combinations `and`, `or`, and `P.not`, and `TextP.notStartingWith`,
   `notEndingWith`, and `notContaining`.
+- Adds `has(key)`, `has(label, key, value)`, `hasNot()`, `is()`, `and()`, `or()`, and
+  `filter()`.
 
 ## 0.1.0 (2026-12-26)
 

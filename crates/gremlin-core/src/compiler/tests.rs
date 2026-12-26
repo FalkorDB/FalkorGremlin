@@ -1396,3 +1396,81 @@ fn preserves_float_and_double_parameters_as_floating_point_values() {
     assert!(double.contains('e'));
     assert_eq!(double.parse::<f64>().unwrap(), 2_f64.powi(63));
 }
+
+#[test]
+fn compiles_filter_steps() {
+    let nested = |steps| Value::Bytecode {
+        steps,
+        sources: Vec::new(),
+    };
+    let has_age = || nested(vec![step("has", vec![string("age")])]);
+    let above = || vec![predicate(false, "gt", vec![Value::Int(1)])];
+    for (steps, expected) in [
+        (
+            vec![step("has", vec![string("age")])],
+            "WHERE v0.`age` IS NOT NULL",
+        ),
+        (
+            vec![step("hasNot", vec![string("age")])],
+            "WHERE v0.`age` IS NULL",
+        ),
+        (
+            vec![step(
+                "has",
+                vec![string("Person"), string("age"), Value::Int(7)],
+            )],
+            "WHERE $p0 IN labels(v0) AND v0.`age` = $p1",
+        ),
+        (
+            vec![step("values", vec![string("age")]), step("is", above())],
+            "WITH v0.`age` AS result WHERE result IS NOT NULL WITH result WHERE result > $p0",
+        ),
+        (
+            vec![step(
+                "filter",
+                vec![nested(vec![
+                    step("values", vec![string("age")]),
+                    step("is", above()),
+                ])],
+            )],
+            "WITH v0.`age` AS result WHERE result IS NOT NULL WITH result WHERE result > $p0 WITH result AS",
+        ),
+        (vec![step("or", vec![has_age(), has_age()])], " > 0 OR "),
+    ] {
+        let mut traversal = vec![step("V", vec![])];
+        traversal.extend(steps);
+        let query = compile(&request(traversal)).unwrap();
+        assert!(query.text.contains(expected), "{}", query.text);
+    }
+}
+
+#[test]
+fn rejects_unsupported_filter_steps() {
+    for (steps, error) in [
+        (vec![step("and", vec![])], "infix"),
+        (
+            vec![step("or", vec![string("age")])],
+            "anonymous traversals",
+        ),
+        (vec![step("filter", vec![])], "one traversal"),
+        (vec![step("hasNot", vec![])], "one property key"),
+        (vec![step("has", vec![Value::Int(1)])], "must be strings"),
+        (vec![step("is", vec![Value::Int(1)])], "single value"),
+        (
+            vec![step("id", vec![]), step("is", vec![Value::Null])],
+            "scalar equality",
+        ),
+        (
+            vec![
+                step("outE", vec![]),
+                step("has", vec![string("KNOWS"), string("a"), string("b")]),
+            ],
+            "vertex traverser",
+        ),
+    ] {
+        let mut traversal = vec![step("V", vec![])];
+        traversal.extend(steps);
+        let message = compile(&request(traversal)).unwrap_err().0;
+        assert!(message.contains(error), "{message}");
+    }
+}

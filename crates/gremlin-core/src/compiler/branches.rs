@@ -71,6 +71,19 @@ impl Compiler {
 
     /// The branch's clauses, with a projected value bound to `value`.
     pub(super) fn branch_rows(&self, value: &str) -> String {
+        if !self.tail.is_empty() {
+            let projection = match &self.projection {
+                Some(Projection::Unwind(expression)) => {
+                    format!("UNWIND {expression} AS result WITH result")
+                }
+                Some(Projection::Expression(expression)) => format!("WITH {expression} AS result"),
+                None => unreachable!("only is() adds a tail in a branch, and it needs a value"),
+            };
+            return format!(
+                "{}{projection} WHERE result IS NOT NULL{} WITH result AS {value} ",
+                self.clauses, self.tail
+            );
+        }
         match &self.projection {
             None => self.clauses.clone(),
             Some(Projection::Expression(expression)) => format!(

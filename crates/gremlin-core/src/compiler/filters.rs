@@ -25,17 +25,36 @@ impl Compiler {
 
     pub(super) fn has(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
         let variable = self.require_element("has()")?;
-        if instruction.args.len() != 2 {
-            return Err(QueryError(
-                "has() supports exactly a property key and a scalar value or predicate".into(),
-            ));
-        }
-        let Value::String(key) = &instruction.args[0] else {
-            return Err(QueryError("has() property keys must be strings".into()));
+        let (key, value) = match instruction.args.as_slice() {
+            [Value::String(key)] => {
+                let key = cypher_identifier(key)?;
+                self.predicates.push(format!("{variable}.{key} IS NOT NULL"));
+                return Ok(());
+            }
+            [Value::String(key), value] => (key, value),
+            [Value::String(label), Value::String(key), value] => {
+                if self.kind != Element::Vertex {
+                    return Err(QueryError(
+                        "has() with a label requires a vertex traverser".into(),
+                    ));
+                }
+                let label = self.parameter(Scalar::String(label.clone()));
+                self.predicates
+                    .push(format!("{label} IN labels({variable})"));
+                (key, value)
+            }
+            [_] | [_, _] => {
+                return Err(QueryError("has() property keys must be strings".into()));
+            }
+            _ => {
+                return Err(QueryError(
+                    "has() supports a property key, a key and a value, or a label, key, and value; the label and key must be strings".into(),
+                ))
+            }
         };
         let key = cypher_identifier(key)?;
         let expression = format!("{variable}.{key}");
-        let predicate = match &instruction.args[1] {
+        let predicate = match value {
             Value::Predicate { text, name, args } => {
                 self.predicate(&expression, *text, name, args, scalar, "has()")?
             }
@@ -47,6 +66,46 @@ impl Compiler {
             }
         };
         self.predicates.push(predicate);
+        Ok(())
+    }
+
+    pub(super) fn has_not(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+        let variable = self.require_element("hasNot()")?;
+        let [Value::String(key)] = instruction.args.as_slice() else {
+            return Err(QueryError("hasNot() requires one property key".into()));
+        };
+        let key = cypher_identifier(key)?;
+        self.predicates.push(format!("{variable}.{key} IS NULL"));
+        Ok(())
+    }
+
+    /// Filters the projected value, which later clauses see as `result`.
+    pub(super) fn is(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+        if self.kind != Element::Value
+            || !matches!(self.result_kind, ResultKind::Scalar | ResultKind::Property)
+        {
+            return Err(QueryError(
+                "is() requires a single value, such as the result of values() or id()".into(),
+            ));
+        }
+        let predicate = match instruction.args.as_slice() {
+            [Value::Predicate { text, name, args }] => {
+                self.predicate("result", *text, name, args, scalar, "is()")?
+            }
+            [value] => {
+                let value = scalar(value).ok_or_else(|| {
+                    QueryError("is() supports scalar equality values or predicates only".into())
+                })?;
+                format!("result = {}", self.parameter(value))
+            }
+            _ => {
+                return Err(QueryError(
+                    "is() requires one value or one predicate".into(),
+                ))
+            }
+        };
+        self.tail
+            .push_str(&format!(" WITH result WHERE {predicate}"));
         Ok(())
     }
 
@@ -304,6 +363,47 @@ impl Compiler {
     }
 
     /// Binds 1 for each traverser with a nested result and 0 for the others, stopping at the first.
+    pub(super) fn filter(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+        self.require_element("filter()")?;
+        let [traversal] = instruction.args.as_slice() else {
+            return Err(QueryError("filter() requires one traversal".into()));
+        };
+        let matches = self.condition(traversal, "filter()")?;
+        self.predicates.push(format!("{matches} > 0"));
+        Ok(())
+    }
+
+    pub(super) fn and(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+        self.require_operands(instruction)?;
+        for traversal in &instruction.args {
+            // Each condition is applied before the next one runs.
+            let matches = self.condition(traversal, "and()")?;
+            self.predicates.push(format!("{matches} > 0"));
+        }
+        Ok(())
+    }
+
+    pub(super) fn or(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+        self.require_operands(instruction)?;
+        let mut terms = Vec::with_capacity(instruction.args.len());
+        for traversal in &instruction.args {
+            terms.push(format!("{} > 0", self.condition(traversal, "or()")?));
+        }
+        self.predicates.push(format!("({})", terms.join(" OR ")));
+        Ok(())
+    }
+
+    fn require_operands(&self, instruction: &Instruction) -> Result<(), QueryError> {
+        let step = &instruction.operator;
+        self.require_element(&format!("{step}()"))?;
+        if instruction.args.is_empty() {
+            return Err(QueryError(format!(
+                "{step}() requires at least one traversal; the infix form is not supported"
+            )));
+        }
+        Ok(())
+    }
+
     pub(super) fn condition(
         &mut self,
         traversal: &Value,

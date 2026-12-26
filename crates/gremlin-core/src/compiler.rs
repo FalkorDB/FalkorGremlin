@@ -116,9 +116,10 @@ const WINDOW_BARRIER: &str = "UNWIND [0] AS barrier";
 /// Total steps in all nested traversals of a request, which bounds the generated query.
 const MAX_NESTED_STEPS: usize = 64;
 /// Steps that keep their meaning when compiled into a per-traverser subquery.
-const NESTED_STEPS: [&str; 20] = [
+const NESTED_STEPS: [&str; 25] = [
     "identity", "hasLabel", "has", "hasId", "out", "in", "both", "outE", "inE", "bothE", "inV",
-    "outV", "otherV", "id", "label", "values", "where", "not", "union", "choose",
+    "outV", "otherV", "id", "label", "values", "where", "not", "union", "choose", "hasNot", "is",
+    "and", "or", "filter",
 ];
 
 struct Compiler {
@@ -491,6 +492,8 @@ impl Compiler {
             "hasLabel" => self.has_label(instruction)?,
             "has" => self.has(instruction)?,
             "hasId" => self.has_id(instruction)?,
+            "hasNot" => self.has_not(instruction)?,
+            "is" => self.is(instruction)?,
             "out" | "in" | "both" => self.traverse(instruction, false)?,
             "outE" | "inE" | "bothE" => self.traverse(instruction, true)?,
             "inV" => self.edge_endpoint(instruction, false)?,
@@ -509,6 +512,9 @@ impl Compiler {
             "path" => self.path(instruction, modulators)?,
             "where" => self.where_step(instruction)?,
             "not" => self.not(instruction)?,
+            "filter" => self.filter(instruction)?,
+            "and" => self.and(instruction)?,
+            "or" => self.or(instruction)?,
             "union" => self.union(instruction)?,
             "choose" => self.choose(instruction)?,
             "limit" => self.limit(instruction)?,

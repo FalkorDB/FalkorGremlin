@@ -44,6 +44,7 @@ public final class DriverCheck {
             checkExistingSubset();
             checkEdgeStartsAndUndirectedSteps();
             checkPredicates();
+        checkFilterSteps();
             checkProjections();
             checkOrderAndRange();
             checkPathsAndBranches();
@@ -127,6 +128,58 @@ public final class DriverCheck {
         same("inE otherV", g -> g.V().has("name", "Carol").inE().otherV().values("name"));
         same("deduplicated bothE", g -> g.V().bothE().dedup().count());
         same("bothE edge references", g -> g.V().has("name", "Carol").bothE().id());
+    }
+
+    private static void checkFilterSteps() {
+        same("has key", g -> g.V().has("age").values("name"));
+        same("has missing key", g -> g.V().has("missing").count());
+        same("edge has key", g -> g.E().has("weight").id());
+        same("hasNot", g -> g.V().hasNot("age").values("name"));
+        same("hasNot missing key", g -> g.V().hasNot("missing").values("name"));
+        same("edge hasNot", g -> g.E().hasNot("weight").id());
+        same("has label, key, value", g -> g.V().has("Person", "name", "Bob").values("name"));
+        same("has label, key, predicate", g -> g.V().has("Person", "name", P.gt("Alice")).values("name"));
+        same("has other label", g -> g.V().has("Robot", "name", "Bob").count());
+        same("is value", g -> g.V().values("name").is("Bob"));
+        same("is across numeric types", g -> g.V().values("age").is(37.0));
+        same("is predicate", g -> g.V().values("name").is(P.gt("Alice")));
+        same("is mixed values", g -> g.V().values("name", "age", "active").is(P.gt(1)));
+        same("is not across types", g -> g.V().values("name", "age", "samples").is(P.not(P.gt("Alice"))));
+        same("is neq list", g -> g.V().values("samples").is(P.neq(1)));
+        same("is within", g -> g.V().values("name", "age").is(P.within("Bob", 37)));
+        same("is text", g -> g.V().values("name").is(TextP.containing("o")));
+        same("is id", g -> g.V().id().is(id("Bob")));
+        same("is label", g -> g.E().label().is(P.neq("KNOWS")));
+        same("is twice", g -> g.V().values("name").is(P.gt("Alice")).is(P.lt("Carol")));
+        same("is keeps duplicates", g -> g.V().out("KNOWS").values("name").is("Bob"));
+        same("is and count", g -> g.V().out("KNOWS").values("name").is(P.neq("Bob")).count());
+        same("is and dedup", g -> g.V().out("KNOWS").values("name").is(P.gt("Alice")).dedup());
+        sameSequence("order and is", g -> g.V().out("KNOWS").values("name").order().by(Order.desc).is(P.neq("Alice")));
+        sameSequence("is and order", g -> g.V().out("KNOWS").values("name").is(P.neq("Alice")).order().limit(2));
+        sameSequence("limit and is", g -> g.V().values("name").order().limit(2).is(P.gt("Alice")));
+        same("is after union", g -> g.V().union(__.values("name"), __.out("LIKES").values("name")).is(P.gt("Alice")));
+        same("is in union", g -> g.V().union(__.values("name").is("Bob"), __.values("age", "name").is(P.gt(1))));
+        same("where is", g -> g.V().where(__.values("age").is(P.gt(30))).values("name"));
+        same("where several values is", g -> g.V().where(__.values("name", "age").is(37)).values("name"));
+        same("not is", g -> g.V().not(__.values("age").is(P.gt(30))).values("name"));
+        same("choose is", g -> g.V().choose(__.values("name").is("Bob"), __.values("age"), __.values("name")));
+        same("filter", g -> g.V().filter(__.out("LIKES")).values("name"));
+        same("filter keeps multiplicity", g -> g.V().out("KNOWS").filter(__.has("name", "Bob")).values("name"));
+        same("edge filter", g -> g.V().outE().filter(__.inV().has("name", "Bob")).id());
+        same("and", g -> g.V().and(__.has("name", P.gt("Alice")), __.out("LIKES")).values("name"));
+        same("and one", g -> g.V().and(__.has("age")).values("name"));
+        same("or", g -> g.V().or(__.has("age"), __.has("name", "Carol")).values("name"));
+        same("or matching both", g -> g.V().or(__.has("name"), __.has("name", "Carol")).values("name"));
+        same("or on edges", g -> g.E().or(__.has("weight"), __.outV().has("name", "Bob")).id());
+        same("nested and, or", g -> g.V().or(__.and(__.has("name", "Alice"), __.out("KNOWS")), __.not(__.out())).values("name"));
+        same("or in where", g -> g.V().where(__.out("KNOWS").or(__.has("age"), __.hasNot("name"))).values("name"));
+        same("filter in union", g -> g.V().union(__.filter(__.has("age")).values("name"), __.hasNot("age").id()));
+        same("filters in a row", g -> g.V().has("name").or(__.has("age"), __.out("LIKES")).hasNot("active").values("name"));
+        same("and after as", g -> g.V().as("a").out("KNOWS").and(__.has("name", "Bob")).select("a").values("name"));
+        rejected("infix or", g -> g.V().has("name", "Bob").or().has("name", "Carol"));
+        rejected("is on elements", g -> g.V().is(1));
+        rejected("is on maps", g -> g.V().valueMap("name").is(1));
+        rejected("and on values", g -> g.V().values("age").and(__.is(37)));
     }
 
     private static void checkPredicates() {
