@@ -808,6 +808,29 @@ fn detects_drops_of_every_element() {
     assert!(from_all(vec![times(), emit(), repeat()]));
     assert!(!from_all(vec![repeat(), emit(), times()]));
     assert!(!from_all(vec![repeat(), times()]));
+    let nested = |steps| Value::Bytecode {
+        steps,
+        sources: vec![],
+    };
+    let identity = || nested(vec![step("identity", vec![])]);
+    let out = || nested(vec![step("out", vec![])]);
+    let same = || step("repeat", vec![identity()]);
+    for modulators in [vec![times()], vec![emit(), times()], vec![times(), emit()]] {
+        assert!(from_all([vec![same()], modulators].concat()));
+    }
+    let has = || nested(vec![step("has", vec![string("a")])]);
+    assert!(from_all(vec![same(), step("emit", vec![has()]), times()]));
+    let twice = nested(vec![same(), times()]);
+    assert!(from_all(vec![
+        step("repeat", vec![twice]),
+        step("times", vec![Value::Int(1)])
+    ]));
+    assert!(from_all(vec![step("union", vec![out(), identity()])]));
+    assert!(!from_all(vec![step("union", vec![out(), has()])]));
+    for operator in ["coalesce", "optional", "where", "filter"] {
+        assert!(from_all(vec![step(operator, vec![identity()])]));
+        assert!(!from_all(vec![step(operator, vec![has()])]));
+    }
     assert!(!from_all(vec![
         emit(),
         repeat(),
@@ -2336,6 +2359,12 @@ fn compiles_emit_and_until() {
     ] {
         assert!(on_vertices(steps.clone()).is_ok(), "{steps:?}");
     }
+    // Checking a condition does not count its steps twice.
+    let long = step("emit", vec![nested(vec![has(); 31])]);
+    assert!(on_vertices(vec![times(1), repeat(vec![out()]), long]).is_ok());
+    let unsupported = or(vec![vec![step("order", vec![])], limit(1)]);
+    let steps = vec![emit(), repeat(vec![out()]), until(vec![unsupported])];
+    assert!(on_vertices(steps).is_err());
     // Every loop is compiled once, and starts from the results of the one before.
     let query = text(vec![repeat(vec![out()]), emit(), times(4)]);
     assert_eq!(query.matches("]->(").count(), 4);

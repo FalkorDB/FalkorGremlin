@@ -353,36 +353,46 @@ pub(super) fn drops_all(steps: &[Instruction]) -> bool {
     let [source, middle @ .., last] = steps else {
         return false;
     };
-    // emit() before repeat() keeps every element, whatever the loops add.
-    let mut emitted = false;
     last.operator == "drop"
         && matches!(source.operator.as_str(), "V" | "E")
         && source.args.is_empty()
-        && middle.iter().all(
-            |step| match (step.operator.as_str(), step.args.as_slice()) {
-                ("identity" | "as" | "dedup" | "order" | "fold" | "unfold" | "simplePath", _) => {
-                    true
-                }
-                ("emit", []) => {
-                    emitted = true;
-                    true
-                }
-                // Only repeat() itself moves on, so its modulators can come in any order.
-                ("times" | "until", _) => true,
-                ("repeat", _) => std::mem::take(&mut emitted),
-                // Without keys, this removes every property of every element.
-                ("properties", []) => true,
-                // Ordering by a property key drops the elements that lack it.
-                ("by", args) => !matches!(args.first(), Some(Value::String(_))),
-                ("skip", [low] | [Value::Scope(_), low])
-                | (
-                    "range",
-                    [low, Value::Int(-1) | Value::Long(-1)]
-                    | [Value::Scope(_), low, Value::Int(-1) | Value::Long(-1)],
-                ) => window_bound(low) == Some(0),
-                _ => false,
-            },
-        )
+        && keeps_all(middle)
+}
+
+/// Whether the results include every element, whatever the graph contains.
+fn keeps_all(steps: &[Instruction]) -> bool {
+    let nested = |traversal: &Value| match traversal {
+        Value::Bytecode { steps, .. } => keeps_all(steps),
+        _ => false,
+    };
+    // emit() before repeat() keeps every element, whatever the loops add.
+    let mut emitted = false;
+    steps.iter().all(
+        |step| match (step.operator.as_str(), step.args.as_slice()) {
+            ("identity" | "as" | "dedup" | "order" | "fold" | "unfold" | "simplePath", _) => true,
+            // The last loop returns its results whatever the condition is.
+            ("emit", args) => {
+                emitted |= args.is_empty();
+                true
+            }
+            // Only repeat() itself moves on, so its modulators can come in any order.
+            ("times" | "until", _) => true,
+            ("repeat", args) => std::mem::take(&mut emitted) || args.iter().all(nested),
+            ("union", args) => args.iter().any(nested),
+            ("coalesce" | "optional" | "where" | "filter", [first, ..]) => nested(first),
+            // Without keys, this removes every property of every element.
+            ("properties", []) => true,
+            // Ordering by a property key drops the elements that lack it.
+            ("by", args) => !matches!(args.first(), Some(Value::String(_))),
+            ("skip", [low] | [Value::Scope(_), low])
+            | (
+                "range",
+                [low, Value::Int(-1) | Value::Long(-1)]
+                | [Value::Scope(_), low, Value::Int(-1) | Value::Long(-1)],
+            ) => window_bound(low) == Some(0),
+            _ => false,
+        },
+    )
 }
 
 /// `V(id)` or `E(id)` followed directly by `property()`. Bare `V()` and `E()` also take this path,
