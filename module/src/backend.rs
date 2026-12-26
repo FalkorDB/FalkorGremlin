@@ -803,7 +803,7 @@ mod tests {
             is_write: false,
             drops_all: false,
             has_end_marker: false,
-            fold: false,
+            output: Output::Rows,
         };
         let values = parse_rows(vec![row(), row()], &compiled).unwrap();
         // A key without an object is left out.
