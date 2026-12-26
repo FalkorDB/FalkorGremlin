@@ -100,6 +100,13 @@ impl BackendConnection {
             };
             let reply = exchange(&mut stream, asking, arguments).await?;
             self.open.push((node.clone(), stream));
+            // A node that has lost the cluster does not run commands. Another may have its slots now.
+            if remembered
+                && matches!(&reply, RespReply::Rejected(error) if error.starts_with("CLUSTERDOWN"))
+            {
+                (node, owner, remembered) = (Node::Local, None, false);
+                continue;
+            }
             let redirect = match &reply {
                 RespReply::Rejected(error) => Redirect::parse(error, &node),
                 RespReply::Value(_) => None,
@@ -417,6 +424,22 @@ mod tests {
         connection.open.retain(|(node, _)| *node == Node::Local);
         assert_eq!(connection.command("social", &[b"READ"]).await, value(2));
         assert_eq!(connection.slots[&9628], remote("127.0.0.1", new));
+    }
+
+    #[tokio::test]
+    async fn asks_the_local_server_when_a_remembered_node_lost_the_cluster() {
+        let down = "-CLUSTERDOWN The cluster is down\r\n".to_owned();
+        let (old, _old_task) = node(vec![vec![down.clone()]]).await;
+        let (local, _local_task) = node(vec![vec![":1\r\n".into(), down]]).await;
+        let mut connection = log_in(local).await;
+        connection.slots.insert(9628, remote("127.0.0.1", old));
+        assert_eq!(connection.command("social", &[b"READ"]).await, value(1));
+        assert!(connection.slots.is_empty());
+        // The local server's own answer is final.
+        assert!(matches!(
+            connection.command("social", &[b"READ"]).await,
+            Ok(RespReply::Rejected(_))
+        ));
     }
 
     #[tokio::test]
