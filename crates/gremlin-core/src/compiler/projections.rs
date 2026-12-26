@@ -12,11 +12,22 @@ impl Compiler {
             let Value::String(label) = label else {
                 return Err(QueryError("as() labels must be strings".into()));
             };
-            let (binding, labels) = self.history.last_mut().expect("traversal has started");
-            if !labels.contains(label) {
-                labels.push(label.clone());
-            }
-            let binding = binding.clone();
+            let binding = if self.ended_early {
+                // The labels in the path would depend on where the loop ended.
+                self.path_lost = true;
+                Binding {
+                    variable: self.current.clone(),
+                    kind: self.kind,
+                    edge: self.edge.clone(),
+                    present: None,
+                }
+            } else {
+                let (binding, labels) = self.history.last_mut().expect("traversal has started");
+                if !labels.contains(label) {
+                    labels.push(label.clone());
+                }
+                binding.clone()
+            };
             // Reusing a label selects the latest element, as Pop.last does.
             self.labels.retain(|(existing, _)| existing != label);
             self.labels.push((label.clone(), binding));
@@ -57,7 +68,10 @@ impl Compiler {
             [Value::String(key)] => {
                 let expression = format!("{variable}.{}", cypher_identifier(key)?);
                 // Gremlin drops traversers for which a by() modulator produces nothing.
-                self.predicates.push(format!("{expression} IS NOT NULL"));
+                self.predicates.push(match &binding.present {
+                    Some(present) => format!("(NOT ({present}) OR {expression} IS NOT NULL)"),
+                    None => format!("{expression} IS NOT NULL"),
+                });
                 Ok(format!("[2, {expression}]"))
             }
             _ => Err(QueryError(
@@ -149,6 +163,7 @@ impl Compiler {
             ));
         }
         let binding = Binding {
+            present: None,
             variable,
             kind: self.kind,
             edge: self.edge.clone(),
@@ -237,6 +252,7 @@ impl Compiler {
             format!("[2, {value}]")
         } else {
             let binding = Binding {
+                present: None,
                 variable: branch.current.clone(),
                 kind: branch.kind,
                 edge: branch.edge.clone(),
@@ -281,7 +297,17 @@ impl Compiler {
         }
         if self.path_lost {
             return Err(QueryError(
-                "path() cannot follow union(), choose(), coalesce(), optional(), or fold()".into(),
+                "path() cannot follow union(), choose(), coalesce(), optional(), fold(), or as() directly after repeat() with emit() or until()".into(),
+            ));
+        }
+        let count = modulators.len().max(1);
+        if self
+            .shifts
+            .iter()
+            .any(|(end, added)| *end < self.history.len() && added % count != 0)
+        {
+            return Err(QueryError(
+                "path() with several by() modulators cannot tell which one applies after repeat() with emit() or until()".into(),
             ));
         }
         let mut pairs = Vec::with_capacity(self.history.len());
@@ -295,9 +321,20 @@ impl Compiler {
                 .into_iter()
                 .map(|label| self.parameter(Scalar::String(label)))
                 .collect::<Vec<_>>();
-            pairs.push(format!("[[{}], {object}]", labels.join(", ")));
+            let pair = format!("[[{}], {object}]", labels.join(", "));
+            pairs.push(match &binding.present {
+                Some(present) => format!("CASE WHEN {present} THEN {pair} END"),
+                None => pair,
+            });
         }
+        let filtered = self
+            .history
+            .iter()
+            .any(|(binding, _)| binding.present.is_some());
         self.composite(pairs, ResultKind::Path);
+        if let (true, Some(Projection::Expression(path))) = (filtered, &mut self.projection) {
+            *path = format!("[visited IN {path} WHERE visited IS NOT NULL]");
+        }
         Ok(())
     }
 

@@ -272,7 +272,7 @@ impl Compiler {
     }
 
     /// Continues with the results of branches, and returns the names of their columns.
-    fn adopt(&mut self, value: &str, kind: Element, has_other: bool) -> Vec<String> {
+    pub(super) fn adopt(&mut self, value: &str, kind: Element, has_other: bool) -> Vec<String> {
         let mut columns = vec![value.to_owned()];
         self.edge = None;
         match kind {
@@ -302,7 +302,11 @@ impl Compiler {
     }
 }
 
-fn same_kind(kind: &mut Option<Element>, branch: Element, step: &str) -> Result<(), QueryError> {
+pub(super) fn same_kind(
+    kind: &mut Option<Element>,
+    branch: Element,
+    step: &str,
+) -> Result<(), QueryError> {
     if *kind.get_or_insert(branch) != branch {
         return Err(QueryError(format!(
             "{step} branches must all return vertices, all return edges, or all return values"

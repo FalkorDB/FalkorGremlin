@@ -353,12 +353,23 @@ pub(super) fn drops_all(steps: &[Instruction]) -> bool {
     let [source, middle @ .., last] = steps else {
         return false;
     };
+    // emit() before repeat() keeps every element, whatever the loops add.
+    let mut emitted = false;
     last.operator == "drop"
         && matches!(source.operator.as_str(), "V" | "E")
         && source.args.is_empty()
         && middle.iter().all(
             |step| match (step.operator.as_str(), step.args.as_slice()) {
-                ("identity" | "as" | "dedup" | "order" | "fold" | "unfold", _) => true,
+                ("identity" | "as" | "dedup" | "order" | "fold" | "unfold" | "simplePath", _) => {
+                    true
+                }
+                ("emit", []) => {
+                    emitted = true;
+                    true
+                }
+                // Only repeat() itself moves on, so its modulators can come in any order.
+                ("times" | "until", _) => true,
+                ("repeat", _) => emitted,
                 // Without keys, this removes every property of every element.
                 ("properties", []) => true,
                 // Ordering by a property key drops the elements that lack it.

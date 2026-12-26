@@ -410,6 +410,7 @@ impl Compiler {
             }
             [predicate] => (
                 Binding {
+                    present: None,
                     variable: current,
                     kind: self.kind,
                     edge: None,

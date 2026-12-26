@@ -137,6 +137,8 @@ struct Binding {
     variable: String,
     kind: Element,
     edge: Option<EdgeContext>,
+    /// A condition for elements that only some paths have, because loops can end early.
+    present: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -162,6 +164,9 @@ const MAX_TOP_ROWS: i64 = 1000;
 /// Total steps in all nested traversals of a request, which bounds the generated query.
 const MAX_NESTED_STEPS: usize = 64;
 /// Steps that keep their meaning when compiled into a per-traverser subquery.
+/// `repeat()` and its modulators.
+const LOOP_STEPS: [&str; 4] = ["repeat", "times", "until", "emit"];
+
 const NESTED_STEPS: [&str; 29] = [
     "identity", "hasLabel", "has", "hasId", "out", "in", "both", "outE", "inE", "bothE", "inV",
     "outV", "otherV", "id", "label", "values", "where", "not", "union", "choose", "hasNot", "is",
@@ -200,6 +205,13 @@ struct Compiler {
     /// Branches visit different elements, so the path after them is not known statically.
     path_lost: bool,
     nested_steps: usize,
+    /// Loops that can end early: where the path continues after them, and how many elements each
+    /// loop adds.
+    shifts: Vec<(usize, usize)>,
+    /// The current element is not the last one of `history`, but of a loop that ended early.
+    ended_early: bool,
+    /// Inside a loop that can end early.
+    can_end_early: bool,
     /// Inside a nested traversal, which does not know the path of its traverser.
     nested: bool,
     /// How often the enclosing `repeat()` steps run their traversal.
@@ -254,6 +266,9 @@ impl Compiler {
             simple: 0,
             path_lost: false,
             nested_steps: 0,
+            shifts: Vec::new(),
+            ended_early: false,
+            can_end_early: false,
             nested: false,
             loops: 1,
             count: false,
@@ -464,8 +479,8 @@ impl Compiler {
                 self.flush_window();
             }
 
-            if matches!(operator, "repeat" | "times") {
-                self.repeat(instruction, remaining.next())?;
+            if LOOP_STEPS.contains(&operator) {
+                self.repeat(instruction, &mut remaining)?;
                 continue;
             }
             let mut modulators = Vec::new();
@@ -729,9 +744,11 @@ impl Compiler {
                 variable: self.current.clone(),
                 kind: self.kind,
                 edge: self.edge.clone(),
+                present: None,
             },
             Vec::new(),
         ));
+        self.ended_early = false;
     }
 
     /// Closes the current clause so that a subquery can import every bound variable.
