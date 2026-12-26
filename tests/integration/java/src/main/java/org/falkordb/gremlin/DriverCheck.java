@@ -45,6 +45,7 @@ public final class DriverCheck {
             checkEdgeStartsAndUndirectedSteps();
             checkPredicates();
         checkFilterSteps();
+        checkElementForms();
             checkProjections();
             checkOrderAndRange();
             checkPathsAndBranches();
@@ -128,6 +129,44 @@ public final class DriverCheck {
         same("inE otherV", g -> g.V().has("name", "Carol").inE().otherV().values("name"));
         same("deduplicated bothE", g -> g.V().bothE().dedup().count());
         same("bothE edge references", g -> g.V().has("name", "Carol").bothE().id());
+    }
+
+    private static void checkElementForms() {
+        same("values", g -> g.V().values());
+        same("edge values", g -> g.E().values());
+        same("values and is", g -> g.V().values().is(P.gt("Alice")));
+        same("where values", g -> g.V().outE().where(__.values()).id());
+        same("hasLabel eq", g -> g.V().hasLabel(P.eq("Person")).values("name"));
+        same("hasLabel neq", g -> g.V().hasLabel(P.neq("Person")).count());
+        same("hasLabel neq other", g -> g.V().hasLabel(P.neq("Robot")).values("name"));
+        same("hasLabel without", g -> g.V().hasLabel(P.without("Person", "Robot")).count());
+        same("hasLabel text", g -> g.V().hasLabel(TextP.startingWith("Per")).values("name"));
+        same("hasLabel not text", g -> g.V().hasLabel(TextP.notContaining("erso")).count());
+        same("hasLabel range", g -> g.V().hasLabel(P.between("P", "Q")).values("name"));
+        same("hasLabel combined", g -> g.V().hasLabel(P.gt("O").and(P.not(P.gt("Q")))).values("name"));
+        same("edge hasLabel", g -> g.E().hasLabel("KNOWS").id());
+        same("edge hasLabel several", g -> g.E().hasLabel("LIKES", "KNOWS").id());
+        same("edge hasLabel predicate", g -> g.V().outE().hasLabel(P.neq("KNOWS")).id());
+        same("edge hasLabel text", g -> g.E().hasLabel(TextP.notStartingWith("K")).id());
+        same("edge has label, key, value", g -> g.E().has("LIKES", "since", 2020).id());
+        same("has T.label", g -> g.V().has(T.label, "Person").values("name"));
+        same("has T.label predicate", g -> g.E().has(T.label, P.within("LIKES")).id());
+        same("has T.id", g -> g.V().has(T.id, id("Bob")).values("name"));
+        same("has T.id predicate", g -> g.V().has(T.id, P.neq(id("Bob"))).values("name"));
+        same("bothV", g -> g.E().bothV().values("name"));
+        same("bothV after outE", g -> g.V().has("name", "Bob").outE().bothV().values("name"));
+        same("bothV after bothE", g -> g.V().bothE("LIKES").bothV().values("name"));
+        same("bothV self-loop", g -> g.V().has("name", "Carol").outE("LIKES").bothV().values("name"));
+        same("out after bothV", g -> g.E().hasLabel("LIKES").bothV().out("LIKES").values("name"));
+        same("bothV filter", g -> g.E().bothV().has("name", P.gt("Alice")).values("name"));
+        same("bothV path", g -> g.E().hasLabel("LIKES").bothV().path().by(T.id));
+        same("where bothV", g -> g.E().where(__.bothV().has("name", "Alice")).id());
+        same("bothV in union", g -> g.V().outE().union(__.bothV(), __.inV()).values("name"));
+        same("bothV dedup count", g -> g.E().bothV().dedup().count());
+        sameSequence("bothV after order", g -> g.E().order().by(T.id).bothV().values("name"));
+        sameSequence("bothV after limit", g -> g.E().order().by(T.id).limit(2).bothV().values("name"));
+        rejected("bothV on vertices", g -> g.V().bothV());
+        rejected("text on T.id", g -> g.V().has(T.id, TextP.containing("1")));
     }
 
     private static void checkFilterSteps() {

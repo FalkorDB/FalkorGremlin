@@ -33,6 +33,14 @@ try:
     assert g.V().hasId(P.within([alice_id])).values("name").toList() == ["Alice"]
     assert sorted(g.V().has("name", P.without(["Alice"])).values("name").toList()) == ["Bob", "Carol"]
     assert g.V().has("name", TextP.startingWith("Ca")).values("name").toList() == ["Carol"]
+    # Alice has two labels, which TinkerGraph cannot represent. Negations are exact opposites.
+    for predicate, expected in [
+        (P.eq("Employee"), ["Alice"]), (P.neq("Employee"), ["Bob", "Carol"]),
+        (P.without(["Employee"]), ["Bob", "Carol"]), (P.neq("Person"), []),
+        (P.not_(P.neq("Employee")), ["Alice"]), (TextP.not_starting_with("Emp"), ["Bob", "Carol"]),
+    ]:
+        assert sorted(g.V().has_label(predicate).values("name").to_list()) == expected, predicate
+        assert sorted(g.V().has(T.label, predicate).values("name").to_list()) == expected, predicate
     # Python sends these by name, while Java sends and() and or().
     for predicate, expected in [
         (P.gt(36), 1), (P.gte(37), 1), (P.lt(37), 0), (P.lte(37.0), 1),

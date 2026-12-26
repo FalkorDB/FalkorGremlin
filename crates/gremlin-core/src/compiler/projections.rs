@@ -241,12 +241,11 @@ impl Compiler {
 
     pub(super) fn values(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
         let variable = self.require_element("values()")?;
-        if instruction.args.is_empty() {
-            return Err(QueryError(
-                "values() requires at least one property key".into(),
-            ));
-        }
-        let projection = if let [Value::String(key)] = instruction.args.as_slice() {
+        let projection = if instruction.args.is_empty() {
+            Projection::Unwind(format!(
+                "[property_key IN keys({variable}) | {variable}[property_key]]"
+            ))
+        } else if let [Value::String(key)] = instruction.args.as_slice() {
             let key = cypher_identifier(key)?;
             Projection::Expression(format!("{variable}.{key}"))
         } else {

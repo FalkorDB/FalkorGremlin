@@ -29,7 +29,7 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 
 | Scenarios | pass | unsupported | mismatch | skipped | error |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2095 | 217 | 1844 | 20 | 14 | 0 |
+| 2095 | 229 | 1831 | 21 | 14 | 0 |
 
 ## By feature
 
@@ -64,10 +64,10 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `filter/Discard.feature` | 9 | 4 | 5 | 0 | 0 | 0 |
 | `filter/Drop.feature` | 5 | 2 | 3 | 0 | 0 | 0 |
 | `filter/Filter.feature` | 9 | 5 | 4 | 0 | 0 | 0 |
-| `filter/Has.feature` | 51 | 34 | 14 | 3 | 0 | 0 |
+| `filter/Has.feature` | 51 | 38 | 10 | 3 | 0 | 0 |
 | `filter/HasId.feature` | 21 | 14 | 7 | 0 | 0 | 0 |
 | `filter/HasKey.feature` | 10 | 0 | 10 | 0 | 0 | 0 |
-| `filter/HasLabel.feature` | 16 | 6 | 10 | 0 | 0 | 0 |
+| `filter/HasLabel.feature` | 16 | 8 | 8 | 0 | 0 | 0 |
 | `filter/HasNot.feature` | 1 | 1 | 0 | 0 | 0 | 0 |
 | `filter/HasValue.feature` | 5 | 0 | 5 | 0 | 0 | 0 |
 | `filter/Is.feature` | 8 | 0 | 2 | 6 | 0 | 0 |
@@ -82,7 +82,7 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `filter/TypeOfGraph.feature` | 11 | 0 | 11 | 0 | 0 | 0 |
 | `filter/Where.feature` | 31 | 8 | 23 | 0 | 0 | 0 |
 | `map/AddEdge.feature` | 20 | 1 | 19 | 0 | 0 | 0 |
-| `map/AddVertex.feature` | 41 | 2 | 39 | 0 | 0 | 0 |
+| `map/AddVertex.feature` | 41 | 6 | 35 | 0 | 0 | 0 |
 | `map/AsBool.feature` | 15 | 0 | 15 | 0 | 0 | 0 |
 | `map/AsDate.feature` | 9 | 0 | 9 | 0 | 0 | 0 |
 | `map/AsNumber.feature` | 27 | 1 | 26 | 0 | 0 | 0 |
@@ -99,7 +99,7 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `map/DateDiff.feature` | 5 | 0 | 5 | 0 | 0 | 0 |
 | `map/Difference.feature` | 19 | 0 | 19 | 0 | 0 | 0 |
 | `map/Disjunct.feature` | 17 | 0 | 17 | 0 | 0 | 0 |
-| `map/Edge.feature` | 26 | 12 | 11 | 0 | 3 | 0 |
+| `map/Edge.feature` | 26 | 14 | 9 | 0 | 3 | 0 |
 | `map/Element.feature` | 7 | 0 | 7 | 0 | 0 | 0 |
 | `map/ElementMap.feature` | 4 | 1 | 1 | 2 | 0 | 0 |
 | `map/FlatMap.feature` | 3 | 0 | 3 | 0 | 0 | 0 |
@@ -145,7 +145,7 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `patterns/Recommendation.feature` | 2 | 0 | 2 | 0 | 0 | 0 |
 | `semantics/Comparability.feature` | 84 | 0 | 84 | 0 | 0 | 0 |
 | `semantics/Equality.feature` | 8 | 0 | 8 | 0 | 0 | 0 |
-| `semantics/Orderability.feature` | 19 | 4 | 15 | 0 | 0 | 0 |
+| `semantics/Orderability.feature` | 19 | 4 | 14 | 1 | 0 | 0 |
 | `sideEffect/Aggregate.feature` | 57 | 0 | 57 | 0 | 0 | 0 |
 | `sideEffect/Fail.feature` | 3 | 0 | 3 | 0 | 0 | 0 |
 | `sideEffect/Group.feature` | 32 | 0 | 30 | 0 | 2 | 0 |
@@ -208,7 +208,7 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | 48 | rejected: 498 Unsupported GraphBinary type 0x19 (OPERATOR) |
 | 42 | rejected: 498 Unsupported GraphBinary type 0x06 (CLASS) |
 | 42 | rejected: 498 Unsupported traversal step 'group' |
-| 37 | rejected: 498 Unsupported traversal step 'local' |
+| 38 | rejected: 498 Unsupported traversal step 'local' |
 | 37 | rejected: 498 Unsupported traversal step 'properties' |
 | 34 | rejected: 498 Unsupported traversal step 'match' |
 | 31 | rejected: 498 Unsupported GraphBinary type 0x1c (POP) |
@@ -220,7 +220,6 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | 21 | rejected: 498 Unsupported GraphBinary type 0x24 (BYTE) |
 | 20 | rejected: 498 Unsupported traversal step 'aggregate' |
 | 14 | rejected: 498 Unsupported traversal step 'groupCount' |
-| 14 | rejected: 498 has() property keys must be strings |
 | 13 | rejected: 498 Unsupported merge option 'Merge.outV' |
 | 13 | rejected: 498 Unsupported traversal step 'shortestPath' |
 | 13 | rejected: 498 V() in a write traversal requires exactly one non-negative integer graph ID |
@@ -230,6 +229,7 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | 10 | rejected: 498 Unsupported traversal step 'tree' |
 | 9 | dataset: initializer graph: multi-properties are not representable in FalkorDB |
 | 9 | rejected: 498 Unsupported mutation traversal |
+| 9 | rejected: 498 as() requires an element traverser |
 | 8 | rejected: 498 Unsupported traversal step 'map' |
 | 8 | rejected: 498 Unsupported traversal step 'pageRank' |
 | 8 | rejected: 498 Unsupported traversal step 'project' |
@@ -240,10 +240,10 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | 7 | rejected: 498 Unsupported traversal step 'math' |
 | 7 | rejected: 498 Unsupported traversal step 'substring' |
 
-## Passing scenarios (217)
+## Passing scenarios (229)
 
 <details>
-<summary>Show 217 scenarios</summary>
+<summary>Show 229 scenarios</summary>
 
 | Feature | Scenario | Reason |
 | --- | --- | --- |
@@ -268,6 +268,8 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `filter/Filter.feature` | `g_VX2X_filterXhasXage_gtX30XXX` |  |
 | `filter/Filter.feature` | `g_V_filterXhasXlang_javaXX` |  |
 | `filter/Filter.feature` | `g_V_filterXhasXname_startingWithXm_or_pXX` |  |
+| `filter/Has.feature` | `g_EX11X_outV_outE_hasXid_10AsStringX` |  |
+| `filter/Has.feature` | `g_EX11X_outV_outE_hasXid_10X` |  |
 | `filter/Has.feature` | `g_VX1X_hasXage_gt_30X` |  |
 | `filter/Has.feature` | `g_VX1X_hasXcircumferenceX` |  |
 | `filter/Has.feature` | `g_VX1X_hasXnameX` |  |
@@ -288,6 +290,8 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `filter/Has.feature` | `g_V_hasXage_withoutX27_29X_count` |  |
 | `filter/Has.feature` | `g_V_hasXblahX` |  |
 | `filter/Has.feature` | `g_V_hasXk_withinXcXX_valuesXkX` |  |
+| `filter/Has.feature` | `g_V_hasXlabel_eqXpersonXX` |  |
+| `filter/Has.feature` | `g_V_hasXlabel_personX` |  |
 | `filter/Has.feature` | `g_V_hasXname_blahX` |  |
 | `filter/Has.feature` | `g_V_hasXname_containingXarkXX` |  |
 | `filter/Has.feature` | `g_V_hasXname_endingWithXasXX` |  |
@@ -316,6 +320,8 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `filter/HasId.feature` | `g_V_hasXid_1_2X_inList` |  |
 | `filter/HasId.feature` | `g_V_in_hasIdXneqX1XX` |  |
 | `filter/HasId.feature` | `g_V_notXhasIdXwithinXemptyXXX_count` |  |
+| `filter/HasLabel.feature` | `g_EX7X_hasLabelXknowsX` |  |
+| `filter/HasLabel.feature` | `g_E_hasLabelXknowsX` |  |
 | `filter/HasLabel.feature` | `g_V_hasLabelXpersonX_hasLabelXsoftwareX` |  |
 | `filter/HasLabel.feature` | `g_V_hasLabelXpersonX_hasXage_notXlteX10X_andXnotXbetweenX11_20XXXX_andXltX29X_orXeqX35XXXX_name` |  |
 | `filter/HasLabel.feature` | `g_V_hasLabelXperson_software_blahX` |  |
@@ -350,6 +356,10 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `map/AddEdge.feature` | `g_VXaX_addEXknowsX_toXbX_propertyXweight_0_1X` |  |
 | `map/AddVertex.feature` | `g_addVXpersonX_propertyXname_stephenX` |  |
 | `map/AddVertex.feature` | `g_addVXpersonvarX_propertyXname_stephenvarX` |  |
+| `map/AddVertex.feature` | `g_addV_propertyXemptyX` |  |
+| `map/AddVertex.feature` | `g_addV_propertyXnullX` |  |
+| `map/AddVertex.feature` | `g_addV_propertyXset_emptyX` |  |
+| `map/AddVertex.feature` | `g_addV_propertyXset_nullX` |  |
 | `map/AsNumber.feature` | `g_injectX32768X_asNumberXGType_VertexX` | client-side: the expected error is raised before any request reaches FalkorGremlin |
 | `map/Count.feature` | `g_V_both_both_count` |  |
 | `map/Count.feature` | `g_V_count` |  |
@@ -360,6 +370,8 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `map/Edge.feature` | `g_E` |  |
 | `map/Edge.feature` | `g_EX11AsStringX` |  |
 | `map/Edge.feature` | `g_EX11X` |  |
+| `map/Edge.feature` | `g_VX1X_outEXknowsX_bothV` |  |
+| `map/Edge.feature` | `g_VX1X_outEXknowsX_bothV_name` |  |
 | `map/Edge.feature` | `g_VX1X_outEXknowsX_inV` |  |
 | `map/Edge.feature` | `g_VX1X_outEXknows_createdX_inV` |  |
 | `map/Edge.feature` | `g_VX1X_outE_inV` |  |
@@ -467,10 +479,10 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 
 </details>
 
-## Semantic mismatches (20)
+## Semantic mismatches (21)
 
 <details>
-<summary>Show 20 scenarios</summary>
+<summary>Show 21 scenarios</summary>
 
 | Feature | Scenario | Reason |
 | --- | --- | --- |
@@ -494,6 +506,7 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `map/Select.feature` | `g_V_asXa_nX_selectXa_nX_byXageX_byXnameX` | result: AssertionError Expected: iterable with items [&lt;{a=29, n=marko}&gt;, &lt;{a=27, n=vadas}&gt;, &lt;{a=32, n=josh}&gt;, &lt;{a=35, n=peter}&gt;] in any order but: not matched: &lt;{a=29, n=marko}&gt; |
 | `map/ValueMap.feature` | `g_V_valueMap` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;{name=[marko], age=[29]}&gt;, &lt;{name=[josh], age=[32]}&gt;, &lt;{name=[peter], age=[35]}&gt;, ... |
 | `map/ValueMap.feature` | `g_V_valueMapXname_ageX` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;{name=[marko], age=[29]}&gt;, &lt;{name=[josh], age=[32]}&gt;, &lt;{name=[peter], age=[35]}&gt;, ... |
+| `semantics/Orderability.feature` | `g_V_values_order` | result: AssertionError Expected: iterable containing [&lt;27&gt;, &lt;29&gt;, &lt;32&gt;, &lt;35&gt;, "java", "java", "josh", "lop", "marko", "peter", "ripple", "vadas"] but: item 0: was &lt;27L&gt; |
 
 </details>
 

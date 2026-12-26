@@ -4,23 +4,85 @@ use super::*;
 
 impl Compiler {
     pub(super) fn has_label(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
-        let variable = self.require_vertex("hasLabel")?.to_owned();
-        if instruction.args.is_empty() {
-            return Err(QueryError("hasLabel() requires at least one label".into()));
+        self.label_filter(&instruction.args, "hasLabel()")
+    }
+
+    fn label_filter(&mut self, args: &[Value], step: &str) -> Result<(), QueryError> {
+        let variable = self.require_element(step)?;
+        if args.is_empty() {
+            return Err(QueryError(format!("{step} requires at least one label")));
         }
-        let mut labels = Vec::with_capacity(instruction.args.len());
-        for label in &instruction.args {
-            let Value::String(label) = label else {
-                return Err(QueryError("hasLabel() arguments must be strings".into()));
-            };
-            labels.push(self.parameter(Scalar::String(label.clone())));
-        }
-        let terms = labels
-            .iter()
-            .map(|label| format!("{label} IN labels({variable})"))
-            .collect::<Vec<_>>();
-        self.predicates.push(format!("({})", terms.join(" OR ")));
+        let filter = match args {
+            [Value::Predicate { text, name, args }] if self.kind == Element::Edge => {
+                let expression = format!("type({variable})");
+                self.predicate(&expression, *text, name, args, label_name, step)?
+            }
+            [Value::Predicate { text, name, args }] => {
+                self.vertex_label_predicate(&variable, *text, name, args, step)?
+            }
+            labels => {
+                let mut terms = Vec::with_capacity(labels.len());
+                for label in labels {
+                    let label = label_name(label).ok_or_else(|| {
+                        QueryError(format!("{step} labels must be strings or one predicate"))
+                    })?;
+                    let label = self.parameter(label);
+                    terms.push(if self.kind == Element::Edge {
+                        format!("type({variable}) = {label}")
+                    } else {
+                        format!("{label} IN labels({variable})")
+                    });
+                }
+                format!("({})", terms.join(" OR "))
+            }
+        };
+        self.predicates.push(filter);
         Ok(())
+    }
+
+    /// A FalkorDB vertex can have several labels. A predicate matches when any of them does, and a
+    /// negated predicate is its exact opposite, so `neq(x)` matches vertices without the label `x`.
+    fn vertex_label_predicate(
+        &mut self,
+        variable: &str,
+        text: bool,
+        name: &str,
+        args: &[Value],
+        step: &str,
+    ) -> Result<String, QueryError> {
+        let opposite = match name {
+            "neq" => Some("eq"),
+            "without" => Some("within"),
+            "notStartingWith" => Some("startingWith"),
+            "notEndingWith" => Some("endingWith"),
+            "notContaining" => Some("containing"),
+            _ => None,
+        };
+        if let Some(name) = opposite {
+            let matches = self.vertex_label_predicate(variable, text, name, args, step)?;
+            return Ok(format!("NOT ({matches})"));
+        }
+        if matches!(name, "and" | "or" | "not") {
+            if args.is_empty() || args.len() > MAX_ARGUMENTS || (name == "not" && args.len() > 1) {
+                return Err(QueryError(format!(
+                    "P.{name}() has an unsupported number of predicates"
+                )));
+            }
+            let mut parts = Vec::with_capacity(args.len());
+            for argument in args {
+                let Value::Predicate { text, name, args } = argument else {
+                    return Err(QueryError(format!("P.{name}() requires predicates")));
+                };
+                parts.push(self.vertex_label_predicate(variable, *text, name, args, step)?);
+            }
+            return Ok(match name {
+                "and" => format!("({})", parts.join(" AND ")),
+                "or" => format!("({})", parts.join(" OR ")),
+                _ => format!("NOT ({})", parts[0]),
+            });
+        }
+        let matches = self.predicate("label", text, name, args, label_name, step)?;
+        Ok(format!("any(label IN labels({variable}) WHERE {matches})"))
     }
 
     pub(super) fn has(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
@@ -31,20 +93,19 @@ impl Compiler {
                 self.predicates.push(format!("{variable}.{key} IS NOT NULL"));
                 return Ok(());
             }
+            [Value::Token(Token::Id), value] => {
+                return self.id_filter(std::slice::from_ref(value), "has(T.id)");
+            }
+            [Value::Token(Token::Label), value] => {
+                return self.label_filter(std::slice::from_ref(value), "has(T.label)");
+            }
             [Value::String(key), value] => (key, value),
             [Value::String(label), Value::String(key), value] => {
-                if self.kind != Element::Vertex {
-                    return Err(QueryError(
-                        "has() with a label requires a vertex traverser".into(),
-                    ));
-                }
-                let label = self.parameter(Scalar::String(label.clone()));
-                self.predicates
-                    .push(format!("{label} IN labels({variable})"));
+                self.label_filter(&[Value::String(label.clone())], "has()")?;
                 (key, value)
             }
             [_] | [_, _] => {
-                return Err(QueryError("has() property keys must be strings".into()));
+                return Err(QueryError("has() property keys must be strings, T.id, or T.label".into()));
             }
             _ => {
                 return Err(QueryError(
@@ -110,14 +171,18 @@ impl Compiler {
     }
 
     pub(super) fn has_id(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
-        let variable = self.require_element("hasId()")?;
+        self.id_filter(&instruction.args, "hasId()")
+    }
+
+    fn id_filter(&mut self, args: &[Value], step: &str) -> Result<(), QueryError> {
+        let variable = self.require_element(step)?;
         let expression = format!("id({variable})");
-        let predicate = match instruction.args.as_slice() {
-            [] => return Err(QueryError("hasId() requires at least one id".into())),
+        let predicate = match args {
+            [] => return Err(QueryError(format!("{step} requires at least one id"))),
             [Value::Predicate { text, name, args }] => {
-                self.predicate(&expression, *text, name, args, integer_id, "hasId()")?
+                self.predicate(&expression, *text, name, args, integer_id, step)?
             }
-            args => self.membership(&expression, args, false, integer_id, "hasId()")?,
+            args => self.membership(&expression, args, false, integer_id, step)?,
         };
         self.predicates.push(predicate);
         Ok(())
@@ -205,10 +270,10 @@ impl Compiler {
                 Ok(format!("NOT ({positive})"))
             }
             (true, "startingWith" | "endingWith" | "containing") => {
-                if step == "hasId()" {
-                    return Err(QueryError(
-                        "hasId() does not support TextP predicates".into(),
-                    ));
+                if matches!(step, "hasId()" | "has(T.id)") {
+                    return Err(QueryError(format!(
+                        "{step} does not support TextP predicates"
+                    )));
                 }
                 let [Value::String(value)] = args else {
                     return Err(QueryError(format!(

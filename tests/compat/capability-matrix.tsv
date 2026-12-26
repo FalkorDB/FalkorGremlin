@@ -47,7 +47,7 @@ branch/Local.feature	g_VX4X_localXbothEX1_createdX_limitX1XX	unsupported	rejecte
 branch/Local.feature	g_VX4X_localXbothEXknows_createdX_limitX1XX	unsupported	rejected: 498 Unsupported traversal step 'local'
 branch/Local.feature	g_VX4X_localXbothE_limitX1XX_otherV_name	unsupported	rejected: 498 Unsupported traversal step 'local'
 branch/Local.feature	g_VX4X_localXbothE_limitX2XX_otherV_name	unsupported	rejected: 498 Unsupported traversal step 'local'
-branch/Local.feature	g_V_hasXlabel_personX_asXaX_localXoutXcreatedX_asXbXX_selectXa_bX_byXnameX_byXidX	unsupported	rejected: 498 has() property keys must be strings
+branch/Local.feature	g_V_hasXlabel_personX_asXaX_localXoutXcreatedX_asXbXX_selectXa_bX_byXnameX_byXidX	unsupported	rejected: 498 Unsupported traversal step 'local'
 branch/Local.feature	g_V_in_barrier_localXcountX	unsupported	rejected: 498 Unsupported traversal step 'barrier'
 branch/Local.feature	g_V_localXbothEXcreatedX_limitX1XX_otherV_name	unsupported	rejected: 498 Unsupported traversal step 'local'
 branch/Local.feature	g_V_localXinEXknowsX_limitX2XX_outV_name	unsupported	rejected: 498 Unsupported traversal step 'local'
@@ -276,7 +276,7 @@ filter/All.feature	g_injectXnullX_allXeqXnullXX	unsupported	rejected: 498 Only V
 filter/All.feature	g_injectXnull_abcX_allXTextP_startingWithXaXX	unsupported	rejected: 498 Only V() and E() traversals are supported
 filter/All.feature	g_injectXnull_nullX_allXeqXnullXX	unsupported	rejected: 498 Only V() and E() traversals are supported
 filter/And.feature	g_V_andXhasXage_gt_27X__outE_count_gte_2X_name	unsupported	rejected: 498 Unsupported step 'count' inside and()
-filter/And.feature	g_V_andXoutE__hasXlabel_personX_and_hasXage_gte_32XX_name	unsupported	rejected: 498 has() property keys must be strings
+filter/And.feature	g_V_andXoutE__hasXlabel_personX_and_hasXage_gte_32XX_name	unsupported	rejected: 498 and() requires at least one traversal; the infix form is not supported
 filter/And.feature	g_V_asXaX_andXselectXaX_selectXaXX	unsupported	rejected: 498 Unsupported step 'select' inside and()
 filter/And.feature	g_V_asXaX_outXknowsX_and_outXcreatedX_inXcreatedX_asXaX_name	unsupported	rejected: 498 and() requires at least one traversal; the infix form is not supported
 filter/And.feature	g_V_hasXname_markoX_and_hasXname_markoX_and_hasXname_markoX	unsupported	rejected: 498 and() requires at least one traversal; the infix form is not supported
@@ -315,7 +315,7 @@ filter/Dedup.feature	g_V_both_dedup_age_name	unsupported	rejected: 498 dedup() m
 filter/Dedup.feature	g_V_both_dedup_name	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), drop(), or property()
 filter/Dedup.feature	g_V_both_group_by_byXout_dedup_foldX_unfold_selectXvaluesX_unfold_out_order_byXnameX_limitX1X_valuesXnameX	unsupported	rejected: 498 Unsupported GraphBinary type 0x17 (COLUMN)
 filter/Dedup.feature	g_V_both_hasXlabel_softwareX_dedup_byXlangX_byXnameX_name	pass	client-side: the expected error is raised before any request reaches FalkorGremlin
-filter/Dedup.feature	g_V_both_hasXlabel_softwareX_dedup_byXlangX_name	unsupported	rejected: 498 has() property keys must be strings
+filter/Dedup.feature	g_V_both_hasXlabel_softwareX_dedup_byXlangX_name	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), count(), drop(), or property()
 filter/Dedup.feature	g_V_both_properties_dedup_count	unsupported	rejected: 498 Unsupported traversal step 'properties'
 filter/Dedup.feature	g_V_both_properties_properties_dedup_count	unsupported	dataset: crew graph: meta-properties are not representable in FalkorDB
 filter/Dedup.feature	g_V_groupCount_selectXvaluesX_unfold_dedup	unsupported	rejected: 498 Unsupported GraphBinary type 0x17 (COLUMN)
@@ -352,9 +352,9 @@ filter/Filter.feature	g_V_filterXconstantX0XX	unsupported	rejected: 498 Unsuppor
 filter/Filter.feature	g_V_filterXhasXlang_javaXX	pass	
 filter/Filter.feature	g_V_filterXhasXname_startingWithXm_or_pXX	pass	
 filter/Filter.feature	g_V_filterXisX0XX	unsupported	rejected: 498 is() requires a single value, such as the result of values() or id()
-filter/Has.feature	g_EX11X_outV_outE_hasXid_10AsStringX	unsupported	rejected: 498 has() property keys must be strings
-filter/Has.feature	g_EX11X_outV_outE_hasXid_10X	unsupported	rejected: 498 has() property keys must be strings
-filter/Has.feature	g_E_hasXnullX	unsupported	rejected: 498 has() property keys must be strings
+filter/Has.feature	g_EX11X_outV_outE_hasXid_10AsStringX	pass	
+filter/Has.feature	g_EX11X_outV_outE_hasXid_10X	pass	
+filter/Has.feature	g_E_hasXnullX	unsupported	rejected: 498 has() property keys must be strings, T.id, or T.label
 filter/Has.feature	g_VX1X_hasXage_gt_30X	pass	
 filter/Has.feature	g_VX1X_hasXcircumferenceX	pass	
 filter/Has.feature	g_VX1X_hasXnameX	pass	
@@ -376,8 +376,8 @@ filter/Has.feature	g_V_hasXage_withoutX27X_count	pass
 filter/Has.feature	g_V_hasXage_withoutX27_29X_count	pass	
 filter/Has.feature	g_V_hasXblahX	pass	
 filter/Has.feature	g_V_hasXk_withinXcXX_valuesXkX	pass	
-filter/Has.feature	g_V_hasXlabel_eqXpersonXX	unsupported	rejected: 498 has() property keys must be strings
-filter/Has.feature	g_V_hasXlabel_personX	unsupported	rejected: 498 has() property keys must be strings
+filter/Has.feature	g_V_hasXlabel_eqXpersonXX	pass	
+filter/Has.feature	g_V_hasXlabel_personX	pass	
 filter/Has.feature	g_V_hasXlocationX	unsupported	dataset: crew graph: meta-properties are not representable in FalkorDB
 filter/Has.feature	g_V_hasXname_blahX	pass	
 filter/Has.feature	g_V_hasXname_containingXarkXX	pass	
@@ -393,8 +393,8 @@ filter/Has.feature	g_V_hasXname_regexXTinkerUnicodeXX	unsupported	rejected: 498 
 filter/Has.feature	g_V_hasXname_regexXTinkerXX	unsupported	rejected: 498 Unsupported text predicate 'regex'; only startingWith, endingWith, containing, and their negations are supported
 filter/Has.feature	g_V_hasXname_regexXrMarXX	unsupported	rejected: 498 Unsupported text predicate 'regex'; only startingWith, endingWith, containing, and their negations are supported
 filter/Has.feature	g_V_hasXname_startingWithXmarXX	pass	
-filter/Has.feature	g_V_hasXnullX	unsupported	rejected: 498 has() property keys must be strings
-filter/Has.feature	g_V_hasXnull_testnullkeyX	unsupported	rejected: 498 has() property keys must be strings
+filter/Has.feature	g_V_hasXnullX	unsupported	rejected: 498 has() property keys must be strings, T.id, or T.label
+filter/Has.feature	g_V_hasXnull_testnullkeyX	unsupported	rejected: 498 has() property keys must be strings, T.id, or T.label
 filter/Has.feature	g_V_hasXp_neqXvXX	pass	
 filter/Has.feature	g_V_hasXperson_age_withinX	pass	
 filter/Has.feature	g_V_hasXperson_age_withoutX	pass	
@@ -434,21 +434,21 @@ filter/HasKey.feature	g_V_both_properties_dedup_hasKeyXageX_hasValueXgtX30XX_val
 filter/HasKey.feature	g_V_properties_hasKeyXnullX	unsupported	rejected: 498 Unsupported traversal step 'properties'
 filter/HasKey.feature	g_V_properties_hasKeyXnull_ageX_value	unsupported	rejected: 498 Unsupported traversal step 'properties'
 filter/HasKey.feature	g_V_properties_hasKeyXnull_nullX	unsupported	rejected: 498 Unsupported traversal step 'properties'
-filter/HasLabel.feature	g_EX7X_hasLabelXknowsX	unsupported	rejected: 498 hasLabel requires a vertex traverser
-filter/HasLabel.feature	g_E_hasLabelXknowsX	unsupported	rejected: 498 hasLabel requires a vertex traverser
-filter/HasLabel.feature	g_E_hasLabelXnullX	unsupported	rejected: 498 hasLabel requires a vertex traverser
+filter/HasLabel.feature	g_EX7X_hasLabelXknowsX	pass	
+filter/HasLabel.feature	g_E_hasLabelXknowsX	pass	
+filter/HasLabel.feature	g_E_hasLabelXnullX	unsupported	rejected: 498 hasLabel() labels must be strings or one predicate
 filter/HasLabel.feature	g_E_hasLabelXuses_traversesX	unsupported	dataset: crew graph: meta-properties are not representable in FalkorDB
-filter/HasLabel.feature	g_E_hasXlabel_nullX	unsupported	rejected: 498 has() property keys must be strings
-filter/HasLabel.feature	g_V_hasLabelXnullX	unsupported	rejected: 498 hasLabel() arguments must be strings
-filter/HasLabel.feature	g_V_hasLabelXnull_nullX	unsupported	rejected: 498 hasLabel() arguments must be strings
-filter/HasLabel.feature	g_V_hasLabelXnull_personX	unsupported	rejected: 498 hasLabel() arguments must be strings
+filter/HasLabel.feature	g_E_hasXlabel_nullX	unsupported	rejected: 498 has(T.label) labels must be strings or one predicate
+filter/HasLabel.feature	g_V_hasLabelXnullX	unsupported	rejected: 498 hasLabel() labels must be strings or one predicate
+filter/HasLabel.feature	g_V_hasLabelXnull_nullX	unsupported	rejected: 498 hasLabel() labels must be strings or one predicate
+filter/HasLabel.feature	g_V_hasLabelXnull_personX	unsupported	rejected: 498 hasLabel() labels must be strings or one predicate
 filter/HasLabel.feature	g_V_hasLabelXpersonX_hasLabelXsoftwareX	pass	
 filter/HasLabel.feature	g_V_hasLabelXpersonX_hasXage_notXlteX10X_andXnotXbetweenX11_20XXXX_andXltX29X_orXeqX35XXXX_name	pass	
 filter/HasLabel.feature	g_V_hasLabelXperson_software_blahX	pass	
 filter/HasLabel.feature	g_V_hasLabelXperson_softwarevarX	pass	
 filter/HasLabel.feature	g_V_hasLabelXpersonvarX_hasLabelXsoftwareX	pass	
 filter/HasLabel.feature	g_V_hasLabelXpersonvar_softwarevarX	pass	
-filter/HasLabel.feature	g_V_hasXlabel_nullX	unsupported	rejected: 498 has() property keys must be strings
+filter/HasLabel.feature	g_V_hasXlabel_nullX	unsupported	rejected: 498 has(T.label) labels must be strings or one predicate
 filter/HasLabel.feature	g_V_properties_hasLabelXnullX	unsupported	rejected: 498 Unsupported traversal step 'properties'
 filter/HasNot.feature	g_V_hasNotXageX_name	pass	
 filter/HasValue.feature	g_V_bothE_properties_dedup_hasKeyXweightX_hasValueXltX0d3XX_value	unsupported	rejected: 498 Unsupported traversal step 'properties'
@@ -482,7 +482,7 @@ filter/Not.feature	g_V_notXhasXname_gt_27XX_name	pass
 filter/Not.feature	g_V_notXnotXhasXage_gt_27XXX_name	pass	
 filter/Or.feature	g_V_asXaX_orXselectXaX_selectXaXX	unsupported	rejected: 498 Unsupported step 'select' inside or()
 filter/Or.feature	g_V_orXhasXage_gt_27X__outE_count_gte_2X_name	unsupported	rejected: 498 Unsupported step 'count' inside or()
-filter/Or.feature	g_V_orXoutEXknowsX__hasXlabel_softwareX_or_hasXage_gte_35XX_name	unsupported	rejected: 498 has() property keys must be strings
+filter/Or.feature	g_V_orXoutEXknowsX__hasXlabel_softwareX_or_hasXage_gte_35XX_name	unsupported	rejected: 498 or() requires at least one traversal; the infix form is not supported
 filter/Range.feature	g_VX1X_outXcreatedX_inEXcreatedX_rangeX1_3X_outV	pass	
 filter/Range.feature	g_VX1X_outXcreatedX_inXcreatedX_rangeX1_3X	pass	
 filter/Range.feature	g_VX1X_outXcreatedX_inXcreatedX_rangeX1var_3varX	pass	
@@ -678,7 +678,7 @@ map/AddVertex.feature	g_addVXpersonX_propertyXname_stephenX	pass
 map/AddVertex.feature	g_addVXpersonX_propertyXsingle_name_stephenX_propertyXsingle_name_stephenmX	unsupported	rejected: 498 property() steps require distinct keys
 map/AddVertex.feature	g_addVXpersonX_propertyXsingle_name_stephenX_propertyXsingle_name_stephenm_since_2010X	unsupported	rejected: 498 property() requires a key and a scalar value
 map/AddVertex.feature	g_addVXpersonvarX_propertyXname_stephenvarX	pass	
-map/AddVertex.feature	g_addV_propertyXemptyX	unsupported	rejected: 498 values() requires at least one property key
+map/AddVertex.feature	g_addV_propertyXemptyX	pass	
 map/AddVertex.feature	g_addV_propertyXid_1X	unsupported	rejected: 498 addV() requires one label
 map/AddVertex.feature	g_addV_propertyXidvar_1varX	unsupported	rejected: 498 addV() requires one label
 map/AddVertex.feature	g_addV_propertyXlabel_personX	unsupported	rejected: 498 addV() requires one label
@@ -686,9 +686,9 @@ map/AddVertex.feature	g_addV_propertyXlabel_personvarX	unsupported	rejected: 498
 map/AddVertex.feature	g_addV_propertyXmapX	unsupported	rejected: 498 addV() requires one label
 map/AddVertex.feature	g_addV_propertyXname_markoX_withXkey_valueX_valuesXname_keyX	unsupported	rejected: 498 addV() requires one label
 map/AddVertex.feature	g_addV_propertyXname_marko_since_2010X_withXkey_valueX_propertiesXnameX_valuesXsince_keyX	unsupported	rejected: 498 addV() requires one label
-map/AddVertex.feature	g_addV_propertyXnullX	unsupported	rejected: 498 values() requires at least one property key
-map/AddVertex.feature	g_addV_propertyXset_emptyX	unsupported	rejected: 498 values() requires at least one property key
-map/AddVertex.feature	g_addV_propertyXset_nullX	unsupported	rejected: 498 values() requires at least one property key
+map/AddVertex.feature	g_addV_propertyXnullX	pass	
+map/AddVertex.feature	g_addV_propertyXset_emptyX	pass	
+map/AddVertex.feature	g_addV_propertyXset_nullX	pass	
 map/AddVertex.feature	g_addV_propertyXsingle_mapX	unsupported	rejected: 498 addV() requires one label
 map/AddVertex.feature	g_injectX1_1X_addVXanimalX	unsupported	rejected: 498 Unsupported mutation traversal
 map/AddVertex.feature	g_injectX1_1X_addVXanimalX_propertyXT_id_1X	unsupported	rejected: 498 Unsupported mutation traversal
@@ -913,8 +913,8 @@ map/Edge.feature	g_EXe7_e11X	skipped	upstream: AssumptionViolatedException This 
 map/Edge.feature	g_EXlistXe7_e11XX	skipped	upstream: AssumptionViolatedException This test uses a Edge as a parameter which is not supported by gremlin-language
 map/Edge.feature	g_EXlistXnullXX	unsupported	rejected: 498 E() ids must be integer graph ids
 map/Edge.feature	g_EXnullX	unsupported	rejected: 498 E() ids must be integer graph ids
-map/Edge.feature	g_VX1X_outEXknowsX_bothV	unsupported	rejected: 498 Unsupported traversal step 'bothV'
-map/Edge.feature	g_VX1X_outEXknowsX_bothV_name	unsupported	rejected: 498 Unsupported traversal step 'bothV'
+map/Edge.feature	g_VX1X_outEXknowsX_bothV	pass	
+map/Edge.feature	g_VX1X_outEXknowsX_bothV_name	pass	
 map/Edge.feature	g_VX1X_outEXknowsX_inV	pass	
 map/Edge.feature	g_VX1X_outEXknows_createdX_inV	pass	
 map/Edge.feature	g_VX1X_outE_inV	pass	
@@ -1691,11 +1691,11 @@ semantics/Orderability.feature	g_V_out_out_order_byXascX	pass
 semantics/Orderability.feature	g_V_out_out_order_byXdescX	pass	
 semantics/Orderability.feature	g_V_out_out_properties_asXheadX_path_order_byXascX_selectXheadX_value	unsupported	rejected: 498 Unsupported traversal step 'properties'
 semantics/Orderability.feature	g_V_out_out_properties_asXheadX_path_order_byXdescX_selectXheadX_value	unsupported	rejected: 498 Unsupported traversal step 'properties'
-semantics/Orderability.feature	g_V_out_out_values_asXheadX_path_order_byXascX_selectXheadX	unsupported	rejected: 498 values() requires at least one property key
-semantics/Orderability.feature	g_V_out_out_values_asXheadX_path_order_byXdescX_selectXheadX	unsupported	rejected: 498 values() requires at least one property key
+semantics/Orderability.feature	g_V_out_out_values_asXheadX_path_order_byXascX_selectXheadX	unsupported	rejected: 498 as() requires an element traverser
+semantics/Orderability.feature	g_V_out_out_values_asXheadX_path_order_byXdescX_selectXheadX	unsupported	rejected: 498 as() requires an element traverser
 semantics/Orderability.feature	g_V_properties_order	unsupported	rejected: 498 Unsupported traversal step 'properties'
 semantics/Orderability.feature	g_V_properties_order_id	unsupported	rejected: 498 Unsupported traversal step 'properties'
-semantics/Orderability.feature	g_V_values_order	unsupported	rejected: 498 values() requires at least one property key
+semantics/Orderability.feature	g_V_values_order	mismatch	result: AssertionError Expected: iterable containing [<27>, <29>, <32>, <35>, "java", "java", "josh", "lop", "marko", "peter", "ripple", "vadas"] but: item 0: was <27L>
 semantics/Orderability.feature	g_inject_order	unsupported	rejected: 498 Unsupported GraphBinary type 0x0c (UUID)
 semantics/Orderability.feature	g_inject_order_byXdescX	unsupported	rejected: 498 Unsupported GraphBinary type 0x0c (UUID)
 sideEffect/Aggregate.feature	g_VX1X_localXaggregateXaX_byXnameXX_out_localXaggregateXaX_byXnameXX_name_capXaX	unsupported	rejected: 498 Unsupported traversal step 'local'
@@ -1869,7 +1869,7 @@ sideEffect/SideEffect.feature	g_V_sideEffectXidentityX	unsupported	rejected: 498
 sideEffect/SideEffect.feature	g_V_sideEffectXidentity_valuesXnameXX	unsupported	rejected: 498 Unsupported traversal step 'sideEffect'
 sideEffect/SideEffect.feature	g_V_sideEffectXpropertyXsingle_age_22X	unsupported	rejected: 498 Unsupported traversal step 'sideEffect'
 sideEffect/SideEffect.feature	g_withSideEffectXx_setX_V_both_both_sideEffectXlocalXaggregateXxX_byXnameXX_capXxX_unfold	unsupported	rejected: 498 Unsupported GraphBinary type 0x0b (SET)
-sideEffect/SideEffectCap.feature	g_V_chooseXlabel_person__age_groupCountXaX__name_groupCountXbXX_capXa_bX_unfold	unsupported	rejected: 498 has() property keys must be strings
+sideEffect/SideEffectCap.feature	g_V_chooseXlabel_person__age_groupCountXaX__name_groupCountXbXX_capXa_bX_unfold	unsupported	rejected: 498 Unsupported step 'groupCount' inside choose()
 sideEffect/SideEffectCap.feature	g_V_groupXaX_byXageX_capXaX	unsupported	rejected: 498 Unsupported traversal step 'group'
 sideEffect/SideEffectCap.feature	g_V_groupXaX_byXlabelX_byXoutE_weight_sumX_capXaX	unsupported	rejected: 498 Unsupported traversal step 'group'
 sideEffect/SideEffectCap.feature	g_V_groupXaX_byXnameX_capXaX	unsupported	rejected: 498 Unsupported traversal step 'group'

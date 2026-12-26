@@ -181,16 +181,18 @@ FalkorDB query. Read traversals always use `GRAPH.RO_QUERY`.
 | --- | --- |
 | `V()` | All vertices, or up to 128 integer FalkorDB vertex IDs |
 | `E()` | All edges, or up to 128 integer FalkorDB edge IDs |
-| `hasLabel(labels...)` | Vertex traversers; matches any supplied string label |
+| `hasLabel(labels...)`, `hasLabel(predicate)` | Element traversers; any of the string labels, or one predicate below over strings. For a vertex with several labels, a predicate matches when any label does, and `neq`, `without`, `not`, and the negated `TextP` forms are the exact opposite |
 | `has(key, value)` | Element traversers; scalar equality (`boolean`, finite number, or string) |
 | `has(key, predicate)` | Element traversers; one of the predicates below |
 | `has(key)`, `hasNot(key)` | Element traversers that have, or do not have, the property |
-| `has(label, key, value)`, `has(label, key, predicate)` | Vertex traversers; `hasLabel(label)` and `has(key, ...)` in one step |
+| `has(T.label, ...)`, `has(T.id, ...)` | Same as `hasLabel()` and `hasId()` with one value or predicate |
+| `has(label, key, value)`, `has(label, key, predicate)` | Element traversers; `hasLabel(label)` and `has(key, ...)` in one step |
 | `is(value)`, `is(predicate)` | Filters the values from `id()`, `label()`, `values()`, or `select().by(key)` |
 | `hasId(ids...)`, `hasId(predicate)` | Vertex or edge traversers; integer IDs, or any predicate below except `TextP` over integer IDs |
 | `out(labels...)`, `in(labels...)`, `both(labels...)` | Vertex traversers; optional relationship labels |
 | `outE(labels...)`, `inE(labels...)`, `bothE(labels...)` | Vertex traversers; optional relationship labels; returns native edge references |
 | `inV()`, `outV()` | Edge traversers only |
+| `bothV()` | Edge traversers only; the out-vertex, then the in-vertex |
 | `otherV()` | Edges reached with `outE()`, `inE()`, or `bothE()`; not directly after `E()` |
 | `as(labels...)`, `select(labels...)` | Names vertex or edge traversers and returns to them. One label selects the element itself; several return a map |
 | `path()` | Visited vertices and edges with their labels |
@@ -201,7 +203,7 @@ FalkorDB query. Read traversals always use `GRAPH.RO_QUERY`.
 | `choose(condition, then)`, `choose(condition, then, else)` | The condition is a traversal; without `else`, other traversers pass through |
 | `id()` | Vertex or edge traversers; returns numeric IDs |
 | `label()` | Vertex or edge traversers; for multi-label vertices returns the first FalkorDB label |
-| `values(keys...)` | One or more property keys; supports strings, signed integers, booleans, finite doubles, and lists of supported values. Absent/null properties are omitted |
+| `values(keys...)` | The values of these properties, or of all properties without keys; supports strings, signed integers, booleans, finite doubles, and lists of supported values. Absent/null properties are omitted |
 | `valueMap(keys...)` | Element traversers; all properties when no key is given. Vertex values are single-element lists; edge values are not |
 | `elementMap(keys...)` | Element traversers; includes `T.id` and `T.label`, plus `Direction.IN`/`Direction.OUT` vertex references for edges |
 | `order()`, `order().by(...)` | Orders elements by ID, or values by themselves. `by()` takes a property key, `T.id`, or `T.label` on elements, each with an optional `Order.asc` (default) or `Order.desc`; `by(Order)` keeps the default key. See [ordering](#ordering-and-pagination) |
@@ -254,7 +256,7 @@ paths. Steps that would need state across rows in the module are rejected.
   `T.label`, applied in rotation. As in Gremlin, a traverser is dropped when a
   `by()` key is missing. Reusing a label selects the latest element.
 - Nested traversals may contain `identity()`, `has()`, `hasNot()`, `hasLabel()`, `hasId()`,
-  `out()`/`in()`/`both()` and their edge forms, `inV()`/`outV()`/`otherV()`,
+  `out()`/`in()`/`both()` and their edge forms, `inV()`/`outV()`/`bothV()`/`otherV()`,
   `id()`, `label()`, `values()`, `is()`, `where()`, `filter()`, `and()`, `or()`,
   `not()`, `union()`, and `choose()`,
   up to 64 nested steps per request, where each nested traversal also counts as
@@ -271,7 +273,7 @@ paths. Steps that would need state across rows in the module are rejected.
 
 `order()`, `range()`, `skip()`, and `limit()` apply where they appear in the
 traversal, so `limit(2).has(...)` and `has(...).limit(2)` differ. Filters,
-`inV()`/`outV()`/`otherV()`, and projections may follow them; `out()`, `in()`,
+`inV()`/`outV()`/`bothV()`/`otherV()`, and projections may follow them; `out()`, `in()`,
 `both()`, and their edge forms may not. Pagination runs in FalkorDB before the
 `max-results` cap applies.
 
@@ -289,9 +291,8 @@ traversal, so `limit(2).has(...)` and `has(...).limit(2)` differ. Filters,
   `order()` after `valueMap()` or `elementMap()` are rejected with an error.
   Without `order()`, the elements that a range selects are unspecified.
 
-Other predicates (`P.typeOf()` and `TextP.regex()`), `values()` without keys, `valueMap(true)` and `with()`
-modulators, `hasLabel()` with predicates, and `T` tokens as `has()` keys are
-unsupported. Traversal strategies/source instructions, scripts, lambdas,
+Other predicates (`P.typeOf()` and `TextP.regex()`), and `valueMap(true)` and
+`with()` modulators, are unsupported. Traversal strategies/source instructions, scripts, lambdas,
 sessions, transactions, other processors, aliases besides `g`, and unlisted
 steps and request arguments are unsupported.
 

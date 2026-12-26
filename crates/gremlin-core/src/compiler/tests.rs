@@ -1054,7 +1054,8 @@ fn compiles_edge_starts_with_parameterized_ids() {
     for traversal in [
         vec![step("E", vec![string("1")])],
         vec![step("E", vec![]), step("otherV", vec![])],
-        vec![step("E", vec![]), step("hasLabel", vec![string("KNOWS")])],
+        vec![step("V", vec![]), step("bothV", vec![])],
+        vec![step("E", vec![]), step("hasLabel", vec![Value::Int(1)])],
     ] {
         assert!(compile(&request(traversal)).is_err());
     }
@@ -1348,7 +1349,6 @@ fn compiles_multi_key_values_and_property_maps() {
     }
 
     for traversal in [
-        vec![step("V", vec![]), step("values", vec![])],
         vec![
             step("V", vec![]),
             step("valueMap", vec![Value::Boolean(true)]),
@@ -1419,7 +1419,7 @@ fn compiles_filter_steps() {
                 "has",
                 vec![string("Person"), string("age"), Value::Int(7)],
             )],
-            "WHERE $p0 IN labels(v0) AND v0.`age` = $p1",
+            "WHERE ($p0 IN labels(v0)) AND v0.`age` = $p1",
         ),
         (
             vec![step("values", vec![string("age")]), step("is", above())],
@@ -1461,16 +1461,66 @@ fn rejects_unsupported_filter_steps() {
             "scalar equality",
         ),
         (
-            vec![
-                step("outE", vec![]),
-                step("has", vec![string("KNOWS"), string("a"), string("b")]),
-            ],
-            "vertex traverser",
+            vec![step(
+                "hasLabel",
+                vec![predicate(false, "gt", vec![Value::Int(1)])],
+            )],
+            "non-null",
+        ),
+        (
+            vec![step("has", vec![Value::Token(Token::Id), string("1")])],
+            "has(T.id)",
         ),
     ] {
         let mut traversal = vec![step("V", vec![])];
         traversal.extend(steps);
         let message = compile(&request(traversal)).unwrap_err().0;
         assert!(message.contains(error), "{message}");
+    }
+}
+
+#[test]
+fn compiles_label_predicates_tokens_and_both_vertices() {
+    let person = || vec![string("Person")];
+    for (steps, expected) in [
+        (
+            vec![step("hasLabel", vec![predicate(false, "neq", person())])],
+            "WHERE NOT (any(label IN labels(v0) WHERE label = $p0)) WITH",
+        ),
+        (
+            vec![step(
+                "hasLabel",
+                vec![predicate(
+                    false,
+                    "not",
+                    vec![predicate(true, "notContaining", person())],
+                )],
+            )],
+            "WHERE NOT (NOT (any(label IN labels(v0) WHERE label CONTAINS $p0))) WITH",
+        ),
+        (
+            vec![step(
+                "has",
+                vec![Value::Token(Token::Label), string("Person")],
+            )],
+            "WHERE ($p0 IN labels(v0)) WITH",
+        ),
+        (
+            vec![step("has", vec![Value::Token(Token::Id), Value::Int(7)])],
+            "WHERE id(v0) = $p0 WITH",
+        ),
+        (
+            vec![step("outE", vec![]), step("bothV", vec![])],
+            "UNWIND [v0, v1] AS v3 WITH v0, e2, v1, v3",
+        ),
+        (
+            vec![step("values", vec![])],
+            "UNWIND [property_key IN keys(v0) | v0[property_key]] AS result",
+        ),
+    ] {
+        let mut traversal = vec![step("V", vec![])];
+        traversal.extend(steps);
+        let query = compile(&request(traversal)).unwrap();
+        assert!(query.text.contains(expected), "{}", query.text);
     }
 }
