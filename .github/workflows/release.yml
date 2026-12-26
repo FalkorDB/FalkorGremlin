@@ -1,10 +1,16 @@
 name: Release
 
-# Pull requests and manual runs build and test the packages. Only a version tag publishes them.
+# Builds and tests the packages. Only a manual run on a version tag, with "publish" selected,
+# publishes them.
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the release and container image (version tags only)
+        type: boolean
+        default: false
   pull_request:
 
 permissions:
@@ -55,8 +61,7 @@ jobs:
 
   publish:
     needs: build
-    # A manual run on a tag must not publish.
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     # One at a time, so that two releases cannot both decide that they are the latest.
