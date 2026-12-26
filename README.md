@@ -395,7 +395,7 @@ permission to run that command on the graph.
 | `g.mergeE(map)` | Match edges by `T.label`, `Direction.OUT`, `Direction.IN`, and properties, or create one |
 | `<element traversal>.property(key, value)` | Set or replace a property on every selected vertex or edge |
 | `<element traversal>.drop()` | Delete every selected vertex or edge; returns no results |
-| `<element traversal>.properties(keys...).drop()` | Remove these properties from every selected vertex or edge, or all of them without keys; returns no results. `drop()` must directly follow `properties()` |
+| `<element traversal>.properties(keys...).drop()` | Remove these properties from every selected vertex or edge, or all of them without keys; returns no results. No filter, `dedup()`, or range step can come between `properties()` and `drop()` |
 
 `mergeV()` and `mergeE()` may be followed by `option(Merge.onCreate, map)` and
 `option(Merge.onMatch, map)`, which set properties on the created element or on

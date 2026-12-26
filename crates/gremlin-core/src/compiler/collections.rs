@@ -44,6 +44,14 @@ const ENTRIES: &str = "[entry IN result WHERE entry[1] IS NOT NULL]";
 /// Whether a tagged object is a list or set, or a property with a list.
 const IS_LIST: &str = "result[0] IN [3, 4] OR typeOf(result[1]) = 'List'";
 
+/// Every further scope would add a level of recursion.
+pub(super) fn one_scope(step: &str, args: &[Value]) -> Result<(), QueryError> {
+    match args {
+        [Value::Scope(_), ..] => Err(QueryError(format!("{step}() accepts one Scope"))),
+        _ => Ok(()),
+    }
+}
+
 impl Compiler {
     /// A step on the only list or map after `fold()` or `group()`. A local step on it is the same as
     /// the global step on its elements.
@@ -73,6 +81,7 @@ impl Compiler {
                 self.select_column(*column)
             }
             ("count" | "order" | "limit" | "range" | "skip" | "tail", [Value::Scope(Scope::Local), args @ ..]) => {
+                one_scope(step, args)?;
                 let instruction = Instruction {
                     operator: step.into(),
                     args: args.to_vec(),
