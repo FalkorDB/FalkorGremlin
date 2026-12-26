@@ -9,6 +9,8 @@
   `filter()`.
 - Adds `values()` without keys, `hasLabel()` with predicates and on edges, `T.id` and
   `T.label` as `has()` keys, and `bothV()`.
+- Clients that have not logged in no longer use up `max-connections`, and failed logins
+  are slowed down for each client address.
 - Makes `order()` with a limit of up to 1,000 rows faster on large graphs.
 
 ## 0.1.0 (2026-12-26)

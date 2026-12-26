@@ -149,3 +149,5 @@ FALKORGREMLIN_TEST_VALKEY_PORT="$VALKEY_PORT" \
 FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
   "$TEMP_DIR/python/bin/python" "$ROOT/tests/integration/python/write_check.py"
 wait "$IDLE_CHECK"
+FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
+  "$TEMP_DIR/python/bin/python" "$ROOT/tests/integration/python/login_limit_check.py"
