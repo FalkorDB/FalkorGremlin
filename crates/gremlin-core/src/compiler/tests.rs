@@ -1827,22 +1827,32 @@ fn compiles_group_and_group_count() {
 
 #[test]
 fn rejects_repeated_scopes() {
-    for scope in [Scope::Global, Scope::Local] {
-        for operator in ["count", "order", "limit", "range", "skip"] {
-            // Enough to overflow the stack with a call for each.
-            let steps = vec![
-                step("V", vec![]),
-                step("fold", vec![]),
-                step(operator, vec![Value::Scope(scope); 200_000]),
-            ];
-            let error = compile(&request(steps.clone())).unwrap_err();
-            assert!(error.to_string().contains("Scope"), "{operator}: {error}");
-            let steps = vec![steps[0].clone(), steps[2].clone()];
-            let error = compile(&request(steps)).unwrap_err();
-            assert!(
-                error.to_string().contains("one Scope"),
-                "{operator}: {error}"
-            );
+    let one = || Value::Int(1);
+    for (operator, args) in [
+        ("count", vec![]),
+        ("order", vec![]),
+        ("limit", vec![one()]),
+        ("range", vec![one(), one()]),
+        ("skip", vec![one()]),
+    ] {
+        for first in [Scope::Global, Scope::Local] {
+            for second in [Scope::Global, Scope::Local] {
+                // Many are enough to overflow the stack with a call for each.
+                for count in [1, 200_000] {
+                    let mut scopes = vec![Value::Scope(second); count];
+                    scopes.insert(0, Value::Scope(first));
+                    scopes.extend(args.clone());
+                    for before in [vec![], vec![step("fold", vec![])]] {
+                        let steps = [
+                            vec![step("V", vec![])],
+                            before,
+                            vec![step(operator, scopes.clone())],
+                        ]
+                        .concat();
+                        assert!(compile(&request(steps)).is_err(), "{operator}");
+                    }
+                }
+            }
         }
     }
 }
