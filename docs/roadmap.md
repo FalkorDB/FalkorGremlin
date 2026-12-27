@@ -1,149 +1,87 @@
 # Roadmap
 
-Status on 2026-12-26, version 0.2.0. This page orders the work on
-traversals, operations, and releases. [Protocol compatibility](protocol-roadmap.md)
-has its own page, and the [compatibility matrix](compatibility-matrix.md) lists
-every TinkerPop scenario.
+Status on 2026-12-27. The latest published release is 0.2.0. The compatibility
+numbers below describe the committed matrix on `main`. Protocol details live in
+the [protocol roadmap](protocol-roadmap.md).
 
-## Where the project stands
+## Shipped milestones
 
-FalkorGremlin runs common read traversals and a useful set of writes from the
-standard Java and Python 3.8 drivers. Each traversal becomes one FalkorDB query.
+| Release | Milestone | What shipped |
+| --- | --- | --- |
+| [0.1.0](https://github.com/FalkorDB/FalkorGremlin/tree/v0.1.0) | Install and connect | Module and container build recipes, the TinkerPop 3.8 GraphBinary endpoint, TLS for remote access, ACL authentication, common reads, and opt-in writes with a separate guard for whole-graph deletes |
+| [0.2.0](https://github.com/FalkorDB/FalkorGremlin/releases/tag/v0.2.0) | Everyday filters | Comparison and combined predicates, `has(key)`, `hasNot()`, `is()`, nested filters, and more forms of `has()`, `hasLabel()`, `values()`, and edge traversal |
+| 0.2.0 | Aggregation and projection | `fold()`, numeric reductions, `group()`, `groupCount()`, `project()`, `unfold()`, local collection operations, `coalesce()`, `optional()`, `constant()`, `tail()`, `local()`, and `properties()` with property deletion |
+| 0.2.0 | Bounded loops and pattern matching | `repeat()` with `times()`, `until()`, and `emit()` up to 10 loops, `simplePath()`, `cyclicPath()`, and `match()` patterns that follow from one variable |
+| 0.2.0 | Operations and protocol options | Graph selection, Valkey Cluster, and `evaluationTimeout`, `batchSize`, `materializeProperties`, and `userAgent` |
+| 0.2.0 | Distribution | Published Linux modules and container images for x86-64 and arm64 |
 
-| Area | Status |
-| --- | --- |
-| Reads | Traversal, filters with comparisons and combined predicates, ordering, paging, labels, paths, `union()`, `choose()`, `coalesce()`, `optional()`, `fold()`, `sum()`, `min()`, `max()`, `mean()`, `project()`, `group()`, `groupCount()`, `unfold()`, `repeat()` with `times()`, `until()`, and `emit()`, `match()`, and `local()` work |
-| Writes | Create, update, merge, and delete work when `allow-writes` is on, also for single properties. Transactions do not |
-| Compatibility | 355 of 2,095 TinkerPop 3.8.3 scenarios pass, 1,688 are rejected, 14 are skipped, and 38 differ |
-| Correctness | 36 of the 38 differences come from FalkorDB storing every integer as 64 bits. The other two count so many walks that they reach the query timeout. Unsupported steps are meant to fail with an error, not return a wrong result |
-| Operations | Loopback by default, remote access with TLS, several graphs per server, Valkey Cluster, no metrics |
-| Releases | 0.2.0 is published as modules and a container image for x86-64 and arm64 Linux. The full test suites run on x86-64 Linux with FalkorDB 6.4.0 on Valkey and Redis |
+FalkorGremlin compiles each traversal to one parameterized FalkorDB query.
+Writes require `allow-writes`. Whole-graph and whole-property deletes also require
+`allow-drop-all`. The module listens on loopback by default and requires TLS for
+remote access. CI tests FalkorDB 6.4.0 on Valkey and Redis, and fuzzes the
+GraphBinary decoder and compiler. See the [changelog](../CHANGELOG.md) for release
+details and upgrade notes.
 
-The pass rate understates everyday use: the suite also covers graph algorithms,
-date and string functions, and data types that FalkorDB cannot store. Progress is
-better judged by whether common application queries work.
+The design discussions record the pre-release review and the tradeoffs behind
+aggregation and bounded loops. [#21](https://github.com/FalkorDB/FalkorGremlin/issues/21) ·
+[#31](https://github.com/FalkorDB/FalkorGremlin/issues/31) ·
+[#32](https://github.com/FalkorDB/FalkorGremlin/issues/32)
 
-## Priorities
+## TinkerPop 3.8.3 baseline
 
-1. Make it possible to install and connect to.
-2. Support the queries that applications use most.
-3. Extend the protocol, then add specialized steps on request.
+| Result | Scenarios |
+| --- | ---: |
+| Pass | 367 |
+| Unsupported | 1,672 |
+| Mismatch | 42 |
+| Skipped upstream | 14 |
+| Harness error | 0 |
+| Total | 2,095 |
 
-"Newly unlocked" is how many more rejected scenarios have all their missing steps
-covered when that milestone is done after the earlier ones. It is an **upper bound**,
-because some scenarios also need argument forms or data types that stay
-unsupported.
+Forty mismatches reflect FalkorDB's 64-bit integer representation. The other
+two reach the query timeout while counting walks on the Grateful Dead graph.
+The compatibility suite also includes graph algorithms and data types outside the
+supported subset. Application smoke tests measure representative driver queries
+alongside the upstream scenario count. [Compatibility matrix](compatibility-matrix.md) ·
+[Repeat-count diagnostics](repeat-count-diagnostics.md)
 
-| Milestone | Goal | Size | Newly unlocked, at most |
-| --- | --- | --- | --- |
-| 1. First release (0.1) | Users can install and connect | M | – |
-| 2. Everyday filters (0.2) | Common `where` conditions work | S | 309 |
-| 3. Aggregation and projection (0.3) | Reports and API responses work | L | 280 |
-| 4. Repeat and match (0.4) | Variable-depth traversals work | L | 134 |
-| 5. Protocol options | Clients can set timeouts and batch sizes | S | – |
+## Priorities after 0.2.0
 
-### 1. First release (0.1)
+Production readiness comes first. The order below records how to evaluate the
+post-release work and follow its results.
 
-- **Focused AI review.** Done: a review of the query compiler, authentication, and
-  writes as a whole (#21).
-- **Network access.** Done: an opt-in bind address, which requires TLS for remote
-  connections.
-- **Packages.** Done: pushing a version tag publishes modules for x86-64 and arm64 Linux
-  with checksums, and a container image that includes FalkorDB.
-- **Supported versions.** Done: FalkorDB 6.4 and later only. CI tests 6.4.0 on
-  Valkey and Redis, with TinkerPop 3.8.3 and a pinned Rust version.
-- **Security.** Done: CI fuzzes the GraphBinary decoder, which reads input before
-  authentication, and the compiler. The FalkorDB security policy applies.
-- **Whole-graph deletes.** Done: `g.V().drop()` is rejected unless `allow-drop-all`
-  is on. `property()` directly after `V()` is already rejected.
-
-**Done when** a new user can install a published build, connect from another
-host over TLS, and run the README examples.
-
-### 2. Everyday filters (0.2)
-
-- Done: `P.gt`, `gte`, `lt`, `lte`, `between`, `inside`, `outside`, and combined or
-  negated predicates.
-- Done: `hasNot(key)`, `has(key)`, `has(label, key, value)`, `is()`, `and()`, `or()`,
-  and `filter()`.
-- Done: remaining forms of existing steps: `values()` without keys, `hasLabel()` with
-  predicates, `T` tokens as `has()` keys, and `bothV()`.
-- Done: split `compiler.rs` into modules before adding more steps to it.
-
-**Done when** each form matches TinkerGraph in differential tests, including
-missing properties and mixed types.
-
-### 3. Aggregation and projection (0.3)
-
-- Done: `fold()`, `sum()`, `min()`, `max()`, and `mean()`.
-- Done: `project()`, with traversals inside `by()`.
-- Done: `group()` and `groupCount()`.
-- Done: `unfold()`, `select(keys)`, `select(values)`, and `Scope.local` for `count()`, `order()`,
-  `limit()`, `range()`, and `skip()`.
-- Done: `coalesce()`, `optional()`, and `constant()`.
-- Done: `tail()`, after `order()`.
-- Done: `local()`, with `order()`, range steps, `dedup()`, and `count()` for each traverser.
-- Done: `properties()` and property deletion.
-
-The design is agreed in #31. The work is split into #58 to #64, in that order, and #78.
-
-**Done when** the steps still compile to one query, results stay within the
-existing limits, and empty input matches Gremlin.
-
-### 4. Repeat and match (0.4)
-
-- Done: `repeat()` with `times()`, `until()`, and `emit()`, up to 10 loops.
-- Done: `simplePath()` and `cyclicPath()`.
-- Done: `match()`, for patterns that follow from one variable.
-
-The design is agreed in #32. FalkorDB's variable-length paths leave out walks that use
-an edge twice, so the inner traversal is compiled once per loop, and a loop without a
-limit is rejected. The work is split into #65 to #67.
-
-**Done when** cyclic graphs match TinkerGraph and a runaway traversal ends at the
-query timeout.
-
-### 5. Protocol options
-
-Done: `evaluationTimeout`, `userAgent`, `materializeProperties`, and `batchSize`. The
-[protocol roadmap](protocol-roadmap.md) has the details.
+1. Verify a representative read and write workload in both drivers on Valkey and Redis. [#84](https://github.com/FalkorDB/FalkorGremlin/issues/84)
+2. Expose aggregate connection and request outcomes through `INFO`. [#85](https://github.com/FalkorDB/FalkorGremlin/issues/85)
+3. Measure the two repeat-count timeouts and evaluate a count-only optimization that preserves edge reuse and exact counts. [#86](https://github.com/FalkorDB/FalkorGremlin/issues/86)
+4. Extend traversal coverage with property filters after `properties()`. [#87](https://github.com/FalkorDB/FalkorGremlin/issues/87)
+5. Compare properties on labeled elements with `where().by()`. [#88](https://github.com/FalkorDB/FalkorGremlin/issues/88)
 
 ## Later, when users ask
 
-- `inject()`, and string, number, date, and list functions. `inject()` appears in
-  366 rejected scenarios, but 334 of them also need other missing steps.
+- `inject()` and string, number, date, and list functions.
 - `aggregate()`, `cap()`, `sack()`, `tree()`, and other side effects.
 - `ReadOnlyStrategy`, `SubgraphStrategy`, and `PartitionStrategy`.
-- Metrics and slow-query logs.
-- TinkerPop 4, once 4.0.0 is released. The latest version is 4.0.0-beta.4.
+- Slow-query logs.
+- The TinkerPop 4 protocol project starts after upstream ships a stable 4.0.0
+  release and the 3.8 compatibility suite runs in CI. [Protocol roadmap](protocol-roadmap.md#tinkerpop-4)
 
 ## Blocked by FalkorDB
 
-| Feature | What is missing |
+| Feature | Backend requirement |
 | --- | --- |
-| `tx()`, commit, and rollback | Transactions that span requests |
+| `tx()`, commit, and rollback | Transactions that span requests. [#34](https://github.com/FalkorDB/FalkorGremlin/issues/34) |
 | `list` and `set` cardinality, meta-properties | More than one value per property, and properties on properties |
-| Original integer widths | Integers are stored only as 64 bits |
+| Original integer widths | Preserve the width of stored integers |
 
 ## Not planned
 
 Lambdas, Gremlin scripts on the 3.8 endpoint, and GraphSON 1 and 2.
 
-## Decisions
-
-| Question | Decision (2026-12-25) |
-| --- | --- |
-| Which FalkorDB versions are supported? | 6.4 and later. The module refuses to load with earlier versions |
-| Allow connections from other hosts? | Yes, opt-in and with TLS |
-| Guard `g.V().drop()`? | Yes, behind a separate module option |
-| Is a human review required for merging? | No. AI review and passing CI are enough |
-| Do elements of lists that `fold()` makes inside a result count toward `max-results`? | Yes (2026-12-26) |
-| How many loops may `repeat()` run? | 10, and `until()` needs a limit (2026-12-26) |
-
 ## Measuring progress
 
-- No scenario that passes may regress. CI fails when a result differs from the
-  committed baseline, so a baseline update that removes a pass needs a stated reason.
-- No new differences from Gremlin without a documented reason.
-- Before 0.2, collect a small set of real application queries and track how many
-  run. Use it, not the scenario count, to reorder milestones.
+- The compatibility suite detects regressions against the committed baseline.
+  Document the reason for any lost pass or new difference from TinkerGraph.
+- Use application smoke tests and upstream scenarios together when prioritizing
+  further traversal coverage.
+- Include nested `fold()` list elements in the `max-results` limit. Require an
+  explicit bound for `until()`.
