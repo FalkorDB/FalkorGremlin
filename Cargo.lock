@@ -313,6 +313,7 @@ dependencies = [
  "base64",
  "futures-util",
  "gremlin-core",
+ "linkme",
  "redis",
  "serde_json",
  "tokio",

@@ -87,6 +87,9 @@ redis-cli -p "$VALKEY_PORT" -a secret --no-auth-warning ACL SETUSER reader on '>
 
 python3 -m venv "$TEMP_DIR/python"
 "$TEMP_DIR/python/bin/pip" install --quiet -r "$ROOT/tests/integration/requirements.txt"
+FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" FALKORGREMLIN_TEST_VALKEY_PORT="$VALKEY_PORT" \
+  "$TEMP_DIR/python/bin/python" "$ROOT/tests/integration/python/metrics_check.py"
+
 # Runs alongside the other checks, on its own servers.
 "$ROOT/tests/integration/cluster.sh" "$MODULE" "$IMAGE" "$TEMP_DIR/python/bin/python" &
 CLUSTER_CHECK=$!
