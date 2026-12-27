@@ -256,7 +256,7 @@ FalkorDB query. Read traversals always use `GRAPH.RO_QUERY`.
 | `path()` | Visited vertices and edges with their labels |
 | `where(traversal)`, `filter(traversal)`, `not(traversal)` | Keeps element traversers for which the nested traversal has, or has no, results |
 | `and(traversals...)`, `or(traversals...)` | Keeps element traversers for which every, or any, nested traversal has results. The infix form, such as `has('a').or().has('b')`, is rejected |
-| `where(P)`, `where(label, P)` | `P.eq(label)` or `P.neq(label)`, comparing elements by identity |
+| `where(P)`, `where(label, P)` | `P.eq(label)` or `P.neq(label)`, comparing elements by identity. One optional `by(propertyKey)` compares that property on both operands. Both elements must have the property. |
 | `union(traversals...)` | Results of every branch for each traverser |
 | `choose(condition, then)`, `choose(condition, then, else)` | The condition is a traversal; without `else`, other traversers pass through |
 | `repeat(traversal).times(n)`, `times(n).repeat(traversal)` | Runs the steps of the traversal `n` times, from 1 to 10. See [loops](#loops) |

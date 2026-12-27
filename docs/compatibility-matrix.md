@@ -29,7 +29,7 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 
 | Scenarios | pass | unsupported | mismatch | skipped | error |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2095 | 366 | 1673 | 42 | 14 | 0 |
+| 2095 | 367 | 1672 | 42 | 14 | 0 |
 
 ## By feature
 
@@ -80,7 +80,7 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `filter/Tail.feature` | 22 | 8 | 14 | 0 | 0 | 0 |
 | `filter/TypeOf.feature` | 21 | 0 | 21 | 0 | 0 | 0 |
 | `filter/TypeOfGraph.feature` | 11 | 0 | 11 | 0 | 0 | 0 |
-| `filter/Where.feature` | 31 | 8 | 23 | 0 | 0 | 0 |
+| `filter/Where.feature` | 31 | 9 | 22 | 0 | 0 | 0 |
 | `map/AddEdge.feature` | 20 | 1 | 19 | 0 | 0 | 0 |
 | `map/AddVertex.feature` | 41 | 6 | 35 | 0 | 0 | 0 |
 | `map/AsBool.feature` | 15 | 0 | 15 | 0 | 0 | 0 |
@@ -240,10 +240,10 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | 7 | dataset: initializer graph: property value type UUID is not representable in FalkorDB |
 | 7 | rejected: 498 Traversal step 'disjunct' cannot follow count(), fold(), group(), groupCount(), sum(), min(), max(), mean(), or drop() |
 
-## Passing scenarios (366)
+## Passing scenarios (367)
 
 <details>
-<summary>Show 366 scenarios</summary>
+<summary>Show 367 scenarios</summary>
 
 | Feature | Scenario | Reason |
 | --- | --- | --- |
@@ -425,6 +425,7 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `filter/Where.feature` | `g_VX1X_asXaX_outXcreatedX_inXcreatedX_asXbX_whereXa_neqXbXX_name` |  |
 | `filter/Where.feature` | `g_VX1X_asXaX_outXcreatedX_inXcreatedX_whereXeqXaXX_name` |  |
 | `filter/Where.feature` | `g_VX1X_asXaX_outXcreatedX_inXcreatedX_whereXneqXaXX_name` |  |
+| `filter/Where.feature` | `g_VX3X_asXaX_in_out_asXbX_whereXa_eqXbXX_byXageX_name` |  |
 | `filter/Where.feature` | `g_V_asXnX_whereXorXhasLabelXsoftwareX_hasLabelXpersonXXX_selectXnX_byXnameX` |  |
 | `filter/Where.feature` | `g_V_whereXlabel_isXpersonXX` |  |
 | `filter/Where.feature` | `g_V_whereXlabel_isXsoftwareXX` |  |

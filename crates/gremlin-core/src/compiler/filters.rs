@@ -454,10 +454,27 @@ impl Compiler {
         Ok(membership_test(expression, &parameters, negate))
     }
 
-    pub(super) fn where_step(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+    pub(super) fn where_step(
+        &mut self,
+        instruction: &Instruction,
+        modulators: &[&Instruction],
+    ) -> Result<(), QueryError> {
         let current = self.require_element("where()")?;
+        let property = match modulators {
+            [] => None,
+            [by] => {
+                let [Value::String(key)] = by.args.as_slice() else {
+                    return Err(QueryError("where() by() requires a property key".into()));
+                };
+                Some(cypher_identifier(key)?)
+            }
+            _ => return Err(QueryError("where() accepts only one by()".into())),
+        };
         let (left, predicate) = match instruction.args.as_slice() {
             [traversal @ Value::Bytecode { .. }] => {
+                if property.is_some() {
+                    return Err(QueryError("where() by() requires a label predicate".into()));
+                }
                 let matches = self.condition(traversal, "where()")?;
                 self.predicates.push(format!("{matches} > 0"));
                 return Ok(());
@@ -498,6 +515,19 @@ impl Compiler {
                 ))
             }
         };
+        if let Some(key) = property {
+            for binding in [&left, &right] {
+                if let Some(present) = &binding.present {
+                    self.predicates.push(format!("({present})"));
+                }
+            }
+            // Neither comparison survives a missing property, since Cypher yields null.
+            self.predicates.push(format!(
+                "{}.{key} {operator} {}.{key}",
+                left.variable, right.variable
+            ));
+            return Ok(());
+        }
         if left.kind != right.kind {
             // A vertex and an edge are never equal, even with the same ID.
             self.predicates.push((operator == "<>").to_string());

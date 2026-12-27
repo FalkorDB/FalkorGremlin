@@ -500,7 +500,7 @@ impl Compiler {
             let mut modulators = Vec::new();
             if matches!(
                 operator,
-                "order" | "select" | "path" | "project" | "group" | "groupCount"
+                "order" | "select" | "path" | "project" | "group" | "groupCount" | "where"
             ) {
                 while let Some(modulator) = remaining.next_if(|next| next.operator == "by") {
                     modulators.push(modulator);
@@ -705,7 +705,7 @@ impl Compiler {
             "local" => self.local(instruction)?,
             "cyclicPath" => self.cyclic_path(instruction)?,
             "project" => self.project_step(instruction, modulators)?,
-            "where" => self.where_step(instruction)?,
+            "where" => self.where_step(instruction, modulators)?,
             "not" => self.not(instruction)?,
             "filter" => self.filter(instruction)?,
             "and" => self.and(instruction)?,

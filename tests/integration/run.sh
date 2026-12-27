@@ -78,9 +78,9 @@ if [[ $(docker inspect --format '{{.State.Running}}' "$CONTAINER" 2>/dev/null) !
 fi
 
 redis-cli -p "$VALKEY_PORT" -a secret --no-auth-warning GRAPH.QUERY social \
-  "CREATE (:Person:Employee {name:'Alice', active:true, score:1.0000000000000002, samples:[1, 1.0000000000000002], wide:9.223372036854776e18, widened:0.10000000149011612}), (:Person {name:'Bob', age:37}), (:Person {name:'Carol'})" >/dev/null
+  "CREATE (:Person:Employee {name:'Alice', active:true, score:1.0000000000000002, samples:[1, 1.0000000000000002], wide:9.223372036854776e18, widened:0.10000000149011612, department:'sales'}), (:Person {name:'Bob', age:37}), (:Person {name:'Carol', department:'sales'})" >/dev/null
 redis-cli -p "$VALKEY_PORT" -a secret --no-auth-warning GRAPH.QUERY social \
-  "MATCH (a:Person {name:'Alice'}), (b:Person {name:'Bob'}), (c:Person {name:'Carol'}) CREATE (a)-[:KNOWS]->(b), (a)-[:KNOWS]->(b), (b)-[:KNOWS]->(a), (b)-[:KNOWS]->(c), (a)-[:LIKES {weight:0.5, since:2020}]->(c), (c)-[:LIKES]->(c)" >/dev/null
+  "MATCH (a:Person {name:'Alice'}), (b:Person {name:'Bob'}), (c:Person {name:'Carol'}) CREATE (a)-[:KNOWS {channel:'work'}]->(b), (a)-[:KNOWS {channel:'work'}]->(b), (b)-[:KNOWS {channel:'home'}]->(a), (b)-[:KNOWS]->(c), (a)-[:LIKES {weight:0.5, since:2020}]->(c), (c)-[:LIKES]->(c)" >/dev/null
 redis-cli -p "$VALKEY_PORT" -a secret --no-auth-warning ACL SETUSER blocked on '>blockedpass' +ping >/dev/null
 redis-cli -p "$VALKEY_PORT" -a secret --no-auth-warning ACL SETUSER wronggraph on '>wronggraphpass' '~other' +graph.ro_query >/dev/null
 redis-cli -p "$VALKEY_PORT" -a secret --no-auth-warning ACL SETUSER reader on '>readerpass' '~social' +graph.ro_query >/dev/null

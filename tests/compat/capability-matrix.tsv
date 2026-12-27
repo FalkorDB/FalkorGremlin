@@ -612,9 +612,9 @@ filter/Where.feature	g_VX1X_asXaX_outXcreatedX_inXcreatedX_whereXneqXaXX_name	pa
 filter/Where.feature	g_VX1X_asXaX_out_hasXageX_whereXgtXaXX_byXageX_name	unsupported	rejected: 498 where() supports only P.eq(label) and P.neq(label)
 filter/Where.feature	g_VX1X_out_aggregateXxX_out_whereXnotXwithinXaXXX	unsupported	rejected: 498 Unsupported traversal step 'aggregate'
 filter/Where.feature	g_VX1X_repeatXbothEXcreatedX_whereXwithoutXeXX_aggregateXeX_otherVX_emit_path	unsupported	rejected: 498 repeat() requires times(), or until() with a limit, directly before or after it
-filter/Where.feature	g_VX3X_asXaX_in_out_asXbX_whereXa_eqXbXX_byXageX_name	unsupported	rejected: 498 Unsupported traversal step 'by'
-filter/Where.feature	g_V_asXaX_outEXcreatedX_asXbX_inV_asXcX_inXcreatedX_asXdX_whereXa_ltXbX_orXgtXcXX_andXneqXdXXX_byXageX_byXweightX_byXinXcreatedX_valuesXageX_minX_selectXa_c_dX	unsupported	rejected: 498 where() supports only P.eq(label) and P.neq(label)
-filter/Where.feature	g_V_asXaX_outEXcreatedX_asXbX_inV_asXcX_whereXa_gtXbX_orXeqXbXXX_byXageX_byXweightX_byXweightX_selectXa_cX_byXnameX	unsupported	rejected: 498 where() supports only P.eq(label) and P.neq(label)
+filter/Where.feature	g_VX3X_asXaX_in_out_asXbX_whereXa_eqXbXX_byXageX_name	pass	
+filter/Where.feature	g_V_asXaX_outEXcreatedX_asXbX_inV_asXcX_inXcreatedX_asXdX_whereXa_ltXbX_orXgtXcXX_andXneqXdXXX_byXageX_byXweightX_byXinXcreatedX_valuesXageX_minX_selectXa_c_dX	unsupported	rejected: 498 where() accepts only one by()
+filter/Where.feature	g_V_asXaX_outEXcreatedX_asXbX_inV_asXcX_whereXa_gtXbX_orXeqXbXXX_byXageX_byXweightX_byXweightX_selectXa_cX_byXnameX	unsupported	rejected: 498 where() accepts only one by()
 filter/Where.feature	g_V_asXaX_outXcreatedX_asXbX_inXcreatedX_asXcX_bothXknowsX_bothXknowsX_asXdX_whereXc__notXeqXaX_orXeqXdXXXX_selectXa_b_c_dX	unsupported	rejected: 498 where() supports only P.eq(label) and P.neq(label)
 filter/Where.feature	g_V_asXaX_outXcreatedX_asXbX_whereXandXasXbX_in__notXasXaX_outXcreatedX_hasXname_rippleXXX_selectXa_bX	unsupported	rejected: 498 Unsupported step 'as' inside and()
 filter/Where.feature	g_V_asXaX_outXcreatedX_inXcreatedX_asXbX_whereXa_gtXbXX_byXageX_selectXa_bX_byXnameX	unsupported	rejected: 498 where() supports only P.eq(label) and P.neq(label)
