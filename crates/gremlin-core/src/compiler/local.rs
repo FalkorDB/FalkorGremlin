@@ -136,11 +136,7 @@ impl Compiler {
                 }
                 "order" => {
                     self.flush_window();
-                    let mut modulators = Vec::new();
-                    while let Some(modulator) = remaining.next_if(|next| next.operator == "by") {
-                        modulators.push(modulator);
-                    }
-                    self.order(instruction, &modulators)?;
+                    self.order(instruction, &by_modulators(&mut remaining))?;
                 }
                 "limit" | "range" | "skip" => {
                     let (skip, limit) = self.window_bounds(instruction)?;
@@ -157,7 +153,7 @@ impl Compiler {
                 }
                 _ => {
                     self.flush_window();
-                    self.nested_steps(std::slice::from_ref(instruction), "local()")?;
+                    self.nested_step(instruction, &mut remaining, "local()")?;
                 }
             }
         }

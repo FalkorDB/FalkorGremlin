@@ -1184,6 +1184,12 @@ public final class DriverCheck {
                         .inV().outE("KNOWS").where(P.neq("a")).by("channel").id());
         same("where skips missing labeled edge property", g -> g.E().hasLabel("LIKES").as("a")
                 .outV().outE("KNOWS").where(P.neq("a")).by("channel").id());
+        same("labeled where by inside filter", g -> g.V().as("a")
+                .filter(__.out("LIKES").where(P.eq("a")).by("department")).values("name"));
+        same("labeled where by inside repeat", g -> g.V().has("name", "Alice").as("a")
+                .repeat(__.out("LIKES").where(P.eq("a")).by("department")).times(2).values("name"));
+        same("labeled where by inside local", g -> g.V().as("a")
+                .local(__.out("KNOWS").where(P.neq("a")).by("name")).values("name"));
 
         same("union", g -> g.V().union(__.out("KNOWS"), __.in("KNOWS")).values("name"));
         same("union repeated branch", g -> g.V().union(__.out(), __.out()).values("name"));

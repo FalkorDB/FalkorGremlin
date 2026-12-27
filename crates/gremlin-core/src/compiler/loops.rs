@@ -26,21 +26,35 @@ impl Compiler {
                 self.repeat(instruction, &mut remaining)?;
                 continue;
             }
-            if operator == "as" && self.can_end_early {
-                return Err(QueryError(
-                    "as() inside repeat() is not supported with emit() or until()".into(),
-                ));
-            }
-            // In repeat(), the path so far is known, unless repeat() itself is nested.
-            let on_path = matches!(operator, "as" | "simplePath" | "cyclicPath") && !self.nested;
-            if !on_path && !NESTED_STEPS.contains(&operator) {
-                return Err(QueryError(format!(
-                    "Unsupported step '{operator}' inside {step}"
-                )));
-            }
-            self.apply(instruction, &[])?;
+            self.nested_step(instruction, &mut remaining, step)?;
         }
         Ok(())
+    }
+
+    pub(super) fn nested_step<'a>(
+        &mut self,
+        instruction: &'a Instruction,
+        remaining: &mut Peekable<Iter<'a, Instruction>>,
+        step: &str,
+    ) -> Result<(), QueryError> {
+        let operator = instruction.operator.as_str();
+        if operator == "as" && self.can_end_early {
+            return Err(QueryError(
+                "as() inside repeat() is not supported with emit() or until()".into(),
+            ));
+        }
+        // In repeat(), the path so far is known, unless repeat() itself is nested.
+        let on_path = matches!(operator, "as" | "simplePath" | "cyclicPath") && !self.nested;
+        if !on_path && !NESTED_STEPS.contains(&operator) {
+            return Err(QueryError(format!(
+                "Unsupported step '{operator}' inside {step}"
+            )));
+        }
+        if operator == "where" {
+            self.apply(instruction, &by_modulators(remaining))
+        } else {
+            self.apply(instruction, &[])
+        }
     }
 
     /// `repeat()` with its modulators before and after it.
