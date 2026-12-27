@@ -31,6 +31,39 @@ fn step(operator: &str, args: Vec<Value>) -> Instruction {
 }
 
 #[test]
+fn where_by_requires_a_single_property_key_and_a_label_predicate() {
+    let predicate = Value::Predicate {
+        text: false,
+        name: "eq".into(),
+        args: vec![Value::String("a".into())],
+    };
+    let property = step("by", vec![Value::String("name".into())]);
+    let traversal = Value::Bytecode {
+        steps: vec![step("out", vec![])],
+        sources: vec![],
+    };
+    for (where_argument, modulators, message) in [
+        (predicate.clone(), vec![step("by", vec![])], "property key"),
+        (
+            predicate,
+            vec![property.clone(), property.clone()],
+            "only one by()",
+        ),
+        (traversal, vec![property], "label predicate"),
+    ] {
+        let mut steps = vec![
+            step("V", vec![]),
+            step("as", vec![Value::String("a".into())]),
+            step("out", vec![]),
+            step("where", vec![where_argument]),
+        ];
+        steps.extend(modulators);
+        let error = compile(&request(steps)).unwrap_err();
+        assert!(error.0.contains(message), "{error}");
+    }
+}
+
+#[test]
 fn rejects_unsupported_property_filter_arguments_and_mutations() {
     for (operator, arguments) in [
         ("hasKey", vec![]),

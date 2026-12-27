@@ -176,6 +176,12 @@ const NESTED_STEPS: [&str; 30] = [
     "and", "or", "filter", "bothV", "coalesce", "optional", "constant", "local",
 ];
 
+fn by_modulators<'a>(
+    remaining: &mut std::iter::Peekable<impl Iterator<Item = &'a Instruction>>,
+) -> Vec<&'a Instruction> {
+    std::iter::from_fn(|| remaining.next_if(|next| next.operator == "by")).collect()
+}
+
 struct Compiler {
     clauses: String,
     predicates: Vec<String>,
@@ -497,15 +503,14 @@ impl Compiler {
                 self.repeat(instruction, &mut remaining)?;
                 continue;
             }
-            let mut modulators = Vec::new();
-            if matches!(
+            let modulators = if matches!(
                 operator,
-                "order" | "select" | "path" | "project" | "group" | "groupCount"
+                "order" | "select" | "path" | "project" | "group" | "groupCount" | "where"
             ) {
-                while let Some(modulator) = remaining.next_if(|next| next.operator == "by") {
-                    modulators.push(modulator);
-                }
-            }
+                by_modulators(&mut remaining)
+            } else {
+                Vec::new()
+            };
             if collected {
                 self.collected_step(instruction, &modulators)?;
             } else {
@@ -705,7 +710,7 @@ impl Compiler {
             "local" => self.local(instruction)?,
             "cyclicPath" => self.cyclic_path(instruction)?,
             "project" => self.project_step(instruction, modulators)?,
-            "where" => self.where_step(instruction)?,
+            "where" => self.where_step(instruction, modulators)?,
             "not" => self.not(instruction)?,
             "filter" => self.filter(instruction)?,
             "and" => self.and(instruction)?,

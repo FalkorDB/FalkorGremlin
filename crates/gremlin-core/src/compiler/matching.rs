@@ -86,7 +86,7 @@ impl Compiler {
                 match conditions.remove(index) {
                     Condition::Compare(step, _) => {
                         self.count_steps(std::slice::from_ref(step))?;
-                        self.where_step(step)?;
+                        self.where_step(step, &[])?;
                     }
                     Condition::Nested(step, pattern) => {
                         self.go_to(pattern.start)?;
@@ -114,7 +114,7 @@ impl Compiler {
             self.nested = nested;
             self.require_element("A pattern of match()")?;
             match pattern.end {
-                Some(end) if known(self, end) => self.where_step(&arrives_at(end))?,
+                Some(end) if known(self, end) => self.where_step(&arrives_at(end), &[])?,
                 Some(end) => self.name(end),
                 None => {}
             }

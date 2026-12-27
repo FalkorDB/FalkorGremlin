@@ -1163,6 +1163,33 @@ public final class DriverCheck {
         same("where eq", g -> g.V().as("a").out().out().where(P.eq("a")).values("name"));
         same("where neq", g -> g.V().as("a").both().both().where(P.neq("a")).values("name"));
         same("where labels", g -> g.V().as("a").out().as("b").in().as("c").where("a", P.neq("c")).select("a", "b", "c").by("name"));
+        same("where matches distinct vertices by property", g -> g.V().has("name", "Alice").as("a")
+                .out("LIKES").where(P.eq("a")).by("department").values("name"));
+        same("where compares two vertex labels by property", g -> g.V().has("name", "Alice").as("a")
+                .out("LIKES").as("b").where("a", P.eq("b")).by("department").values("name"));
+        same("where matches unequal vertex properties", g -> g.V().has("name", "Alice").as("a")
+                .out("LIKES").where(P.neq("a")).by("name").values("name"));
+        same("where skips missing current property", g -> g.V().has("name", "Alice").as("a")
+                .out("KNOWS").where(P.neq("a")).by("department").count());
+        same("where skips missing labeled property", g -> g.V().has("name", "Bob").as("a")
+                .out("KNOWS").where(P.eq("a")).by("department").count());
+        same("where skips missing properties on both operands", g -> g.V().as("a").out()
+                .where(P.eq("a")).by("missing").count());
+        same("where matches distinct edges by property", g -> g.V().has("name", "Alice").outE("KNOWS").as("a")
+                .outV().outE("KNOWS").where(P.eq("a")).by("channel").id());
+        same("where still compares edge identity without by", g -> g.V().has("name", "Alice").outE("KNOWS").as("a")
+                .outV().outE("KNOWS").where(P.eq("a")).id());
+        same("where matches unequal edge properties and skips missing current properties",
+                g -> g.V().has("name", "Alice").outE("KNOWS").as("a")
+                        .inV().outE("KNOWS").where(P.neq("a")).by("channel").id());
+        same("where skips missing labeled edge property", g -> g.E().hasLabel("LIKES").as("a")
+                .outV().outE("KNOWS").where(P.neq("a")).by("channel").id());
+        same("labeled where by inside filter", g -> g.V().as("a")
+                .filter(__.out("LIKES").where(P.eq("a")).by("department")).values("name"));
+        same("labeled where by inside repeat", g -> g.V().has("name", "Alice").as("a")
+                .repeat(__.out("LIKES").where(P.eq("a")).by("department")).times(2).values("name"));
+        same("labeled where by inside local", g -> g.V().as("a")
+                .local(__.out("KNOWS").where(P.neq("a")).by("name")).values("name"));
 
         same("union", g -> g.V().union(__.out("KNOWS"), __.in("KNOWS")).values("name"));
         same("union repeated branch", g -> g.V().union(__.out(), __.out()).values("name"));
@@ -1250,16 +1277,19 @@ public final class DriverCheck {
         configuration.setProperty("gremlin.tinkergraph.edgeIdManager", "LONG");
         final Graph graph = TinkerGraph.open(configuration);
         // Mirror FalkorDB's ids so id(), hasId(), and elementMap() compare exactly.
-        graph.addVertex(T.id, id("Alice"), T.label, "Person", "name", "Alice", "active", true,
+        final Object alice = id("Alice");
+        graph.addVertex(T.id, alice, T.label, "Person", "name", "Alice", "active", true, "department", "sales",
                 "score", 1.0000000000000002, "samples", Arrays.asList(1, 1.0000000000000002),
                 "wide", 9.223372036854776e18, "widened", 0.10000000149011612);
         graph.addVertex(T.id, id("Bob"), T.label, "Person", "name", "Bob", "age", 37);
-        graph.addVertex(T.id, id("Carol"), T.label, "Person", "name", "Carol");
+        graph.addVertex(T.id, id("Carol"), T.label, "Person", "name", "Carol", "department", "sales");
         for (Edge edge : remote.E().toList()) {
             final Vertex out = graph.vertices(edge.outVertex().id()).next();
             final Vertex in = graph.vertices(edge.inVertex().id()).next();
             if ("LIKES".equals(edge.label()) && !out.equals(in)) {
                 out.addEdge(edge.label(), in, T.id, edge.id(), "weight", 0.5, "since", 2020);
+            } else if ("KNOWS".equals(edge.label()) && (alice.equals(out.id()) || alice.equals(in.id()))) {
+                out.addEdge(edge.label(), in, T.id, edge.id(), "channel", alice.equals(out.id()) ? "work" : "home");
             } else {
                 out.addEdge(edge.label(), in, T.id, edge.id());
             }
