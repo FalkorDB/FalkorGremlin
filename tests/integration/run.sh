@@ -155,6 +155,12 @@ redis-cli -e -p "$VALKEY_PORT" -a secret --no-auth-warning ACL SETUSER wrongwrit
 redis-cli -e -p "$VALKEY_PORT" -a secret --no-auth-warning MODULE LOAD \
   /tmp/libfalkorgremlin_module.so graph social port "$GREMLIN_PORT" valkey-port "$VALKEY_PORT" allow-writes true idle-timeout-s 10 >/dev/null
 FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
+  java -cp "$ROOT/tests/integration/java/target/classes:$(cat "$TEMP_DIR/java-classpath")" \
+  org.falkordb.gremlin.ApplicationCheck
+FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
+  "$TEMP_DIR/python/bin/python" "$ROOT/tests/integration/python/application_check.py"
+
+FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
   "$TEMP_DIR/python/bin/python" "$ROOT/tests/integration/python/idle_check.py" closes 10 &
 IDLE_CHECK=$!
 FALKORGREMLIN_TEST_VALKEY_PORT="$VALKEY_PORT" \
