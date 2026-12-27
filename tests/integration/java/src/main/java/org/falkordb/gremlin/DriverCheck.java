@@ -471,6 +471,11 @@ public final class DriverCheck {
             same("repeat cyclicPath " + n, g -> g.V().repeat(__.out().cyclicPath()).times(times).count());
         }
         same("repeat ten times", g -> g.V().has("name", "Alice").repeat(__.out("LIKES")).times(10).path());
+        // Carol has only one outgoing LIKES edge, so the single walk must reuse it at every hop.
+        same("repeat count reuses a self-loop", g -> g.V().has("name", "Carol")
+                .repeat(__.out("LIKES")).times(8).count());
+        same("repeat count after a labeled projection", g -> g.V().repeat(__.out()).times(5).as("a")
+                .out("LIKES").as("b").select("a", "b").count());
         same("times before repeat", g -> g.V().times(2).repeat(__.out()).path());
         same("repeat edges", g -> g.V().repeat(__.outE().inV()).times(3).path());
         same("repeat edges simplePath", g -> g.V().repeat(__.bothE().otherV().simplePath()).times(2).path());
