@@ -45,7 +45,7 @@ supported subset. Application smoke tests measure representative driver queries
 alongside the upstream scenario count. [Compatibility matrix](compatibility-matrix.md) ·
 [Repeat-count diagnostics](repeat-count-diagnostics.md)
 
-## Priorities after 0.2.0
+## Post-0.2.0 work on main
 
 Production readiness comes first. These results are on `main` after 0.2.0,
 listed in roadmap priority order.
