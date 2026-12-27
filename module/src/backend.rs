@@ -11,12 +11,18 @@ pub const MAX_RESPONSE_BYTES: usize = 16 * 1024 * 1024;
 const MAX_RESPONSE_VALUES: usize = 2_500_000;
 const MAX_RESP_DEPTH: usize = 64;
 
+#[derive(Debug)]
+pub enum QueryError {
+    TimedOut(String),
+    Failed(String),
+}
+
 pub async fn query(
     connection: &mut BackendConnection,
     graph: &str,
     compiled: &CompiledQuery,
     timeout_ms: u64,
-) -> Result<Vec<GraphValue>, String> {
+) -> Result<Vec<GraphValue>, QueryError> {
     let command: &[u8] = if compiled.is_write {
         b"GRAPH.QUERY"
     } else {
@@ -43,23 +49,28 @@ pub async fn query(
                 .to_string()
                 .contains("Invalid graph operation on empty key") =>
         {
-            return Err(format!("Graph '{graph}' does not exist"));
+            return Err(QueryError::Failed(format!(
+                "Graph '{graph}' does not exist"
+            )));
         }
         Ok(RespReply::Rejected(error)) => {
-            return Err(format!(
-                "FalkorDB query failed: Valkey command failed: {error}"
-            ));
+            let message = format!("FalkorDB query failed: Valkey command failed: {error}");
+            return Err(match error.as_str() {
+                "Query timed out" | "ERR Query timed out" => QueryError::TimedOut(message),
+                _ => QueryError::Failed(message),
+            });
         }
-        Err(CommandError::NotSent(error)) => return Err(error),
+        Err(CommandError::NotSent(error)) => return Err(QueryError::Failed(error)),
         Err(CommandError::NoReply(error)) => {
-            return Err(result_error(
+            return Err(QueryError::Failed(result_error(
                 compiled,
                 format!("FalkorDB query failed: {error}"),
-            ));
+            )));
         }
     };
 
-    parse_query_response(response, compiled).map_err(|error| result_error(compiled, error))
+    parse_query_response(response, compiled)
+        .map_err(|error| QueryError::Failed(result_error(compiled, error)))
 }
 
 pub fn result_error(compiled: &CompiledQuery, error: String) -> String {
@@ -768,6 +779,7 @@ mod tests {
             (true, &b"-NOPERM denied\r\n"[..], false, true),
             (true, &b"*2\r\n*0\r\n*1\r\n:0\r\n"[..], true, true),
             (false, &b"*3\r\n"[..], false, false),
+            (false, &b"-ERR Query timed out\r\n"[..], false, true),
         ] {
             let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
             let port = listener.local_addr().unwrap().port();
@@ -801,6 +813,13 @@ mod tests {
                 .await
                 .unwrap_err();
             server.await.unwrap();
+            assert_eq!(
+                matches!(error, QueryError::TimedOut(_)),
+                reply == b"-ERR Query timed out\r\n"
+            );
+            let error = match error {
+                QueryError::TimedOut(message) | QueryError::Failed(message) => message,
+            };
             assert_eq!(
                 error.contains("the write may have been applied"),
                 uncertain,

@@ -2,6 +2,7 @@
 
 mod backend;
 mod limits;
+mod metrics;
 mod server;
 mod valkey;
 
@@ -86,6 +87,7 @@ fn init(ctx: &Context, args: &[ValkeyString]) -> Status {
     }
     let address = SocketAddr::new(config.bind, config.port);
 
+    metrics::reset();
     match start_server(config) {
         Ok(handle) => {
             *SERVER.lock().unwrap_or_else(|e| e.into_inner()) = Some(handle);

@@ -1,5 +1,6 @@
 use crate::backend;
 use crate::limits::{Limits, PendingConnection, FAILED_LOGIN_DELAY};
+use crate::metrics::{self, ActiveConnection, Outcome};
 use crate::valkey::{BackendConnection, Valkey};
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
@@ -427,6 +428,9 @@ async fn serve_connection(
                             return;
                         };
                         let response = encode_error(id, 498, &error);
+                        if backend.is_some() {
+                            metrics::record(Outcome::Rejected);
+                        }
                         if send_response(&mut socket, response).await.is_err() {
                             return;
                         }
@@ -438,8 +442,10 @@ async fn serve_connection(
                     }
                 };
                 if let Some(connection) = backend.as_mut() {
-                    let reply = execute_request(connection, &config, request).await;
-                    if send_reply(&mut socket, reply).await.is_err() {
+                    if handle_request(&mut socket, connection, &config, request)
+                        .await
+                        .is_err()
+                    {
                         return;
                     }
                 } else if request.op == "authentication" {
@@ -463,22 +469,24 @@ async fn serve_connection(
                             return;
                         }
                     }
-                    _connection_permit = connection.log_in();
-                    if _connection_permit.is_none() {
+                    let Some(permit) = connection.log_in() else {
                         let message = "The server has reached max-connections";
                         let response = encode_error(challenged, 500, message);
                         let _ = send_response(&mut socket, response).await;
                         return;
-                    }
+                    };
+                    _connection_permit = Some(ActiveConnection::new(permit));
                     pending_bytes = 0;
                     for request in std::mem::take(&mut pending) {
-                        let reply = execute_request(
+                        if handle_request(
+                            &mut socket,
                             backend.as_mut().expect("authenticated connection exists"),
                             &config,
                             request,
                         )
-                        .await;
-                        if send_reply(&mut socket, reply).await.is_err() {
+                        .await
+                        .is_err()
+                        {
                             return;
                         }
                     }
@@ -666,30 +674,51 @@ enum Reply {
     },
 }
 
+async fn handle_request(
+    socket: &mut ClientSocket,
+    connection: &mut BackendConnection,
+    config: &Config,
+    request: Request,
+) -> Result<(), tokio_tungstenite::tungstenite::Error> {
+    let (reply, outcome) = execute_request(connection, config, request).await;
+    let (sent, batch_encoding_failed) = send_reply(socket, reply).await;
+    metrics::record(if batch_encoding_failed {
+        Outcome::BackendFailure
+    } else {
+        outcome
+    });
+    sent
+}
+
 async fn execute_request(
     connection: &mut BackendConnection,
     config: &Config,
     request: Request,
-) -> Reply {
-    let reject = |status, message: &str| Reply::Message(encode_error(request.id, status, message));
+) -> (Reply, Outcome) {
+    let failure = |status, message: &str, outcome| {
+        (
+            Reply::Message(encode_error(request.id, status, message)),
+            outcome,
+        )
+    };
+    let reject = |message: &str| failure(498, message, Outcome::Rejected);
     let compiled = compile_with_result_limit(&request, config.max_results);
     let (compiled, options) = match (compiled, request_options(&request)) {
         (Ok(compiled), Ok(options)) => (compiled, options),
-        (Err(error), _) | (_, Err(error)) => return reject(498, &error.to_string()),
+        (Err(error), _) | (_, Err(error)) => return reject(&error.to_string()),
     };
     let graph = match graph_name(&request) {
         Ok(name) => match config.served_graph(name) {
             Ok(graph) => graph,
-            Err(error) => return reject(498, &error),
+            Err(error) => return reject(&error),
         },
-        Err(error) => return reject(498, &error.to_string()),
+        Err(error) => return reject(&error.to_string()),
     };
     if compiled.is_write && !config.allow_writes {
-        return reject(498, "Gremlin writes are disabled");
+        return reject("Gremlin writes are disabled");
     }
     if compiled.drops_all && !config.allow_drop_all {
         return reject(
-            498,
             "Dropping every vertex, edge, or property requires the allow-drop-all module option",
         );
     }
@@ -703,25 +732,38 @@ async fn execute_request(
     let result = timeout(Duration::from_millis(timeout_ms), query).await;
     match result {
         Ok(Ok(values)) => match options.batch_size {
-            Some(size) => Reply::Batches {
-                id: request.id,
-                values,
-                size,
-                compiled,
-            },
+            Some(size) => (
+                Reply::Batches {
+                    id: request.id,
+                    values,
+                    size,
+                    compiled,
+                },
+                Outcome::Completed,
+            ),
             None => encode_success(request.id, &values).map_or_else(
-                |error| reject(500, &backend::result_error(&compiled, error)),
-                Reply::Message,
+                |error| {
+                    failure(
+                        500,
+                        &backend::result_error(&compiled, error),
+                        Outcome::BackendFailure,
+                    )
+                },
+                |bytes| (Reply::Message(bytes), Outcome::Completed),
             ),
         },
-        Ok(Err(error)) => reject(500, &error),
-        Err(_) => reject(
+        Ok(Err(backend::QueryError::Failed(error))) => {
+            failure(500, &error, Outcome::BackendFailure)
+        }
+        Ok(Err(backend::QueryError::TimedOut(error))) => failure(500, &error, Outcome::TimedOut),
+        Err(_) => failure(
             500,
             if compiled.is_write {
                 "Traversal timed out; the write may have been applied"
             } else {
                 "Traversal exceeded its timeout"
             },
+            Outcome::TimedOut,
         ),
     }
 }
@@ -730,7 +772,7 @@ async fn send_response(
     socket: &mut ClientSocket,
     bytes: Vec<u8>,
 ) -> Result<(), tokio_tungstenite::tungstenite::Error> {
-    send_reply(socket, Reply::Message(bytes)).await
+    send_reply(socket, Reply::Message(bytes)).await.0
 }
 
 /// Sends all messages of a reply within one deadline, so that a client cannot hold its place longer
@@ -739,7 +781,8 @@ async fn send_response(
 async fn send_reply(
     socket: &mut ClientSocket,
     reply: Reply,
-) -> Result<(), tokio_tungstenite::tungstenite::Error> {
+) -> (Result<(), tokio_tungstenite::tungstenite::Error>, bool) {
+    let mut encoding_failed = false;
     let send = async {
         match reply {
             Reply::Message(bytes) => socket.feed(Message::Binary(bytes.into())).await?,
@@ -750,13 +793,13 @@ async fn send_reply(
                 compiled,
             } => {
                 for batch in encode_batches(id, &values, size) {
-                    let failed = batch.is_err();
+                    encoding_failed = batch.is_err();
                     let message = batch.unwrap_or_else(|error| {
                         encode_error(id, 500, &backend::result_error(&compiled, error))
                     });
                     socket.feed(Message::Binary(message.into())).await?;
                     // An error ends the reply.
-                    if failed {
+                    if encoding_failed {
                         break;
                     }
                 }
@@ -764,9 +807,12 @@ async fn send_reply(
         }
         socket.flush().await
     };
-    timeout(Duration::from_secs(5), send)
+    let sent = timeout(Duration::from_secs(5), send)
         .await
-        .map_err(|error| std::io::Error::new(std::io::ErrorKind::TimedOut, error))?
+        .unwrap_or_else(|error| {
+            Err(std::io::Error::new(std::io::ErrorKind::TimedOut, error).into())
+        });
+    (sent, encoding_failed)
 }
 
 #[cfg(test)]
