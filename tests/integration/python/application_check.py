@@ -14,7 +14,7 @@ with closing(DriverRemoteConnection(
     g = traversal().with_remote(remote)
     adults = (
         g.V().has("Person", "name", "Alice")
-        .out("KNOWS").has("age", P.gte(18)).dedup().values("name").to_list()
+        .out("KNOWS").has("age", P.gte(18)).values("name").dedup().to_list()
     )
     assert adults == ["Bob"], adults
 
@@ -26,7 +26,7 @@ with closing(DriverRemoteConnection(
 
     neighbors = (
         g.V().has("Person", "name", "Alice")
-        .repeat(__.out("KNOWS")).times(2).dedup().values("name").order().to_list()
+        .repeat(__.out("KNOWS")).times(2).values("name").dedup().order().to_list()
     )
     assert neighbors == ["Alice", "Carol"], neighbors
 

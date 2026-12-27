@@ -18,13 +18,13 @@ public final class ApplicationCheck {
                 .create();
         try (GraphTraversalSource g = traversal().withRemote(DriverRemoteConnection.using(cluster))) {
             equal("adult neighbors", List.of("Bob"), g.V().has("Person", "name", "Alice")
-                    .out("KNOWS").has("age", P.gte(18)).dedup().values("name").toList());
+                    .out("KNOWS").has("age", P.gte(18)).values("name").dedup().toList());
 
             equal("connections by type", Map.of("KNOWS", 2L, "LIKES", 1L), g.V().has("Person", "name", "Alice")
                     .outE().group().by(__.label()).by(__.count()).next());
 
             equal("two-hop neighbors", List.of("Alice", "Carol"), g.V().has("Person", "name", "Alice")
-                    .repeat(__.out("KNOWS")).times(2).dedup().values("name").order().toList());
+                    .repeat(__.out("KNOWS")).times(2).values("name").dedup().order().toList());
 
             equal("pending invitations before write", List.of(), g.V().hasLabel("Invitation").toList());
             final Vertex invitation = g.addV("Invitation").property("recipient", "Carol").next();
