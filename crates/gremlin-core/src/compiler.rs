@@ -464,9 +464,12 @@ impl Compiler {
                 ));
             }
             let window_step = matches!(operator, "limit" | "range" | "skip");
+            let property_step = matches!(self.result_kind, ResultKind::Properties { .. })
+                && matches!(operator, "hasKey" | "hasValue" | "key" | "value");
             if self.dedup
                 && !collected
                 && !window_step
+                && !property_step
                 && !matches!(
                     operator,
                     "order"
@@ -682,6 +685,7 @@ impl Compiler {
             "label" => self.project(instruction, "label", ResultKind::Scalar)?,
             "values" => self.values(instruction)?,
             "properties" => self.properties(instruction)?,
+            "hasKey" | "hasValue" => self.filter_property(instruction)?,
             "key" => self.property_part(instruction, 1)?,
             "value" => self.property_part(instruction, 2)?,
             "valueMap" => self.property_map(instruction, false)?,

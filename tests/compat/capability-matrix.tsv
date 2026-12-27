@@ -424,16 +424,16 @@ filter/HasId.feature	g_V_hasXid_1_2X	pass
 filter/HasId.feature	g_V_hasXid_1_2X_inList	pass	
 filter/HasId.feature	g_V_in_hasIdXneqX1XX	pass	
 filter/HasId.feature	g_V_notXhasIdXwithinXemptyXXX_count	pass	
-filter/HasKey.feature	g_E_properties_hasKeyXnullX	unsupported	rejected: 498 Unsupported traversal step 'hasKey'
-filter/HasKey.feature	g_E_properties_hasKeyXnull_nullX	unsupported	rejected: 498 Unsupported traversal step 'hasKey'
-filter/HasKey.feature	g_E_properties_hasKeyXnull_weightX_value	unsupported	rejected: 498 Unsupported traversal step 'hasKey'
-filter/HasKey.feature	g_V_bothE_properties_dedup_hasKeyXweightX_hasValueXltX0d3XX_value	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), tail(), count(), fold(), sum(), min(), max(), mean(), drop(), or property()
-filter/HasKey.feature	g_V_bothE_properties_dedup_hasKeyXweightX_value	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), tail(), count(), fold(), sum(), min(), max(), mean(), drop(), or property()
-filter/HasKey.feature	g_V_both_dedup_properties_hasKeyXageX_value	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), tail(), count(), fold(), sum(), min(), max(), mean(), drop(), or property()
-filter/HasKey.feature	g_V_both_properties_dedup_hasKeyXageX_hasValueXgtX30XX_value	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), tail(), count(), fold(), sum(), min(), max(), mean(), drop(), or property()
-filter/HasKey.feature	g_V_properties_hasKeyXnullX	unsupported	rejected: 498 Unsupported traversal step 'hasKey'
-filter/HasKey.feature	g_V_properties_hasKeyXnull_ageX_value	unsupported	rejected: 498 Unsupported traversal step 'hasKey'
-filter/HasKey.feature	g_V_properties_hasKeyXnull_nullX	unsupported	rejected: 498 Unsupported traversal step 'hasKey'
+filter/HasKey.feature	g_E_properties_hasKeyXnullX	pass	
+filter/HasKey.feature	g_E_properties_hasKeyXnull_nullX	pass	
+filter/HasKey.feature	g_E_properties_hasKeyXnull_weightX_value	pass	
+filter/HasKey.feature	g_V_bothE_properties_dedup_hasKeyXweightX_hasValueXltX0d3XX_value	pass	
+filter/HasKey.feature	g_V_bothE_properties_dedup_hasKeyXweightX_value	pass	
+filter/HasKey.feature	g_V_both_dedup_properties_hasKeyXageX_value	mismatch	known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [<29>, <27>, <32>, <35>] in any order but: not matched: <27L>
+filter/HasKey.feature	g_V_both_properties_dedup_hasKeyXageX_hasValueXgtX30XX_value	mismatch	known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [<32>, <35>] in any order but: not matched: <32L>
+filter/HasKey.feature	g_V_properties_hasKeyXnullX	pass	
+filter/HasKey.feature	g_V_properties_hasKeyXnull_ageX_value	mismatch	known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [<29>, <27>, <32>, <35>] in any order but: not matched: <29L>
+filter/HasKey.feature	g_V_properties_hasKeyXnull_nullX	pass	
 filter/HasLabel.feature	g_EX7X_hasLabelXknowsX	pass	
 filter/HasLabel.feature	g_E_hasLabelXknowsX	pass	
 filter/HasLabel.feature	g_E_hasLabelXnullX	unsupported	rejected: 498 hasLabel() labels must be strings or one predicate
@@ -451,11 +451,11 @@ filter/HasLabel.feature	g_V_hasLabelXpersonvar_softwarevarX	pass
 filter/HasLabel.feature	g_V_hasXlabel_nullX	unsupported	rejected: 498 has(T.label) labels must be strings or one predicate
 filter/HasLabel.feature	g_V_properties_hasLabelXnullX	unsupported	rejected: 498 hasLabel() requires an element traverser
 filter/HasNot.feature	g_V_hasNotXageX_name	pass	
-filter/HasValue.feature	g_V_bothE_properties_dedup_hasKeyXweightX_hasValueXltX0d3XX_value	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), tail(), count(), fold(), sum(), min(), max(), mean(), drop(), or property()
-filter/HasValue.feature	g_V_both_properties_dedup_hasKeyXageX_hasValueXgtX30XX_value	unsupported	rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), tail(), count(), fold(), sum(), min(), max(), mean(), drop(), or property()
-filter/HasValue.feature	g_V_properties_hasValueXnullX	unsupported	rejected: 498 Unsupported traversal step 'hasValue'
-filter/HasValue.feature	g_V_properties_hasValueXnull_joshX_value	unsupported	rejected: 498 Unsupported traversal step 'hasValue'
-filter/HasValue.feature	g_V_properties_hasValueXnull_nullX	unsupported	rejected: 498 Unsupported traversal step 'hasValue'
+filter/HasValue.feature	g_V_bothE_properties_dedup_hasKeyXweightX_hasValueXltX0d3XX_value	pass	
+filter/HasValue.feature	g_V_both_properties_dedup_hasKeyXageX_hasValueXgtX30XX_value	mismatch	known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [<32>, <35>] in any order but: not matched: <32L>
+filter/HasValue.feature	g_V_properties_hasValueXnullX	pass	
+filter/HasValue.feature	g_V_properties_hasValueXnull_joshX_value	pass	
+filter/HasValue.feature	g_V_properties_hasValueXnull_nullX	pass	
 filter/Is.feature	g_V_valuesXageX_isX32X	mismatch	result: AssertionError Expected: iterable with items [<32>] in any order but: not matched: <32L>
 filter/Is.feature	g_V_valuesXageX_isX32varX	mismatch	result: AssertionError Expected: iterable with items [<32>] in any order but: not matched: <32L>
 filter/Is.feature	g_V_valuesXageX_isXgte_29X_isXlt_34X	mismatch	result: AssertionError Expected: iterable with items [<29>, <32>] in any order but: not matched: <29L>

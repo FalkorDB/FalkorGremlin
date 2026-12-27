@@ -30,7 +30,11 @@ public final class MatrixPlugin implements ConcurrentEventListener {
             "map/ValueMap.feature\tg_V_valueMap", INT64,
             "map/ValueMap.feature\tg_V_valueMapXname_ageX", INT64,
             "map/ElementMap.feature\tg_V_elementMap", INT64,
-            "map/ElementMap.feature\tg_V_elementMapXname_ageX", INT64);
+            "map/ElementMap.feature\tg_V_elementMapXname_ageX", INT64,
+            "filter/HasKey.feature\tg_V_both_dedup_properties_hasKeyXageX_value", INT64,
+            "filter/HasKey.feature\tg_V_both_properties_dedup_hasKeyXageX_hasValueXgtX30XX_value", INT64,
+            "filter/HasKey.feature\tg_V_properties_hasKeyXnull_ageX_value", INT64,
+            "filter/HasValue.feature\tg_V_both_properties_dedup_hasKeyXageX_hasValueXgtX30XX_value", INT64);
 
     private final File output;
     private final List<Matrix.Row> rows = new ArrayList<>();

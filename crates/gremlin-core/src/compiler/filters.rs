@@ -2,6 +2,18 @@
 
 use super::*;
 
+fn membership_test(expression: &str, parameters: &[String], negate: bool) -> String {
+    // A single-value equality lets FalkorDB seek IDs instead of scanning.
+    match (parameters, negate) {
+        ([value], false) => format!("{expression} = {value}"),
+        ([value], true) => format!("{expression} <> {value}"),
+        // `null IN []` is false, so an empty negation must still require the property.
+        ([], true) => format!("{expression} IS NOT NULL"),
+        (_, false) => format!("{expression} IN [{}]", parameters.join(", ")),
+        (_, true) => format!("NOT {expression} IN [{}]", parameters.join(", ")),
+    }
+}
+
 impl Compiler {
     pub(super) fn has_label(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
         self.label_filter(&instruction.args, "hasLabel()")
@@ -175,6 +187,56 @@ impl Compiler {
         };
         let key = cypher_identifier(key)?;
         self.predicates.push(format!("{variable}.{key} IS NULL"));
+        Ok(())
+    }
+
+    pub(super) fn filter_property(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
+        let (step, expression, convert) = if instruction.operator == "hasKey" {
+            (
+                "hasKey()",
+                "result[1]",
+                label_name as fn(&Value) -> Option<Scalar>,
+            )
+        } else {
+            (
+                "hasValue()",
+                "result[2]",
+                scalar as fn(&Value) -> Option<Scalar>,
+            )
+        };
+        if !matches!(self.result_kind, ResultKind::Properties { .. }) {
+            return Err(QueryError(format!(
+                "{step} requires properties from properties()"
+            )));
+        }
+        let predicate = match instruction.args.as_slice() {
+            [Value::Predicate { text, name, args }] => {
+                self.predicate(expression, *text, name, args, convert, step)?
+            }
+            args if !args.is_empty() && args.len() <= MAX_ARGUMENTS => {
+                // An emitted property has a name and a value. Null literals never match it.
+                let mut values = Vec::new();
+                for value in args {
+                    if matches!(value, Value::Null) {
+                        continue;
+                    }
+                    let value = convert(value).ok_or_else(|| {
+                        QueryError(format!(
+                            "{step} requires supported literals or one predicate"
+                        ))
+                    })?;
+                    values.push(self.parameter(value));
+                }
+                membership_test(expression, &values, false)
+            }
+            _ => {
+                return Err(QueryError(format!(
+                    "{step} requires between 1 and {MAX_ARGUMENTS} arguments"
+                )))
+            }
+        };
+        self.tail
+            .push_str(&format!(" WITH result WHERE {predicate}"));
         Ok(())
     }
 
@@ -389,15 +451,7 @@ impl Compiler {
                 .ok_or_else(|| QueryError(format!("{step} requires supported non-null values")))?;
             parameters.push(self.parameter(value));
         }
-        // A single-value equality lets FalkorDB seek IDs instead of scanning.
-        Ok(match (parameters.as_slice(), negate) {
-            ([value], false) => format!("{expression} = {value}"),
-            ([value], true) => format!("{expression} <> {value}"),
-            // `null IN []` is false, so an empty negation must still require the property.
-            ([], true) => format!("{expression} IS NOT NULL"),
-            (_, false) => format!("{expression} IN [{}]", parameters.join(", ")),
-            (_, true) => format!("NOT {expression} IN [{}]", parameters.join(", ")),
-        })
+        Ok(membership_test(expression, &parameters, negate))
     }
 
     pub(super) fn where_step(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
