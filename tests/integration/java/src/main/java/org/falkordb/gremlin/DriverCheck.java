@@ -415,6 +415,25 @@ public final class DriverCheck {
         same("property values", g -> g.V().properties().value());
         same("property values sum", g -> g.V().properties("age").value().sum());
         same("edge property keys", g -> g.E().properties().key().dedup());
+        same("vertex properties with literal keys", g -> g.V().properties().hasKey("name", "age").value());
+        same("vertex properties with a text key predicate", g -> g.V().properties()
+                .hasKey(TextP.startingWith("na")).value());
+        same("missing property key", g -> g.V().properties("missing").hasKey("missing").count());
+        same("null property key", g -> g.E().properties().hasKey((String) null).count());
+        same("null or weight key", g -> g.E().properties().hasKey(null, "weight").value());
+        same("mixed literal property values", g -> g.V().properties().hasValue(true, 37, "Alice").key());
+        same("mixed predicate property values", g -> g.V().properties()
+                .hasValue(P.within(37, "Alice")).key());
+        same("property value text predicate", g -> g.V().properties("name")
+                .hasValue(TextP.endingWith("ol")).value());
+        same("null or matching value", g -> g.V().properties().hasValue(null, "Alice").count());
+        same("edge literal value", g -> g.E().properties().hasValue(0.5).key());
+        same("filtered edge properties after dedup", g -> g.V().bothE().properties().dedup()
+                .hasKey("weight").hasValue(P.lt(1.0)).value());
+        same("filtered vertex properties after dedup", g -> g.V().both().properties().dedup()
+                .hasKey("age").hasValue(P.gte(37)).value());
+        rejected("property filter on vertex", g -> g.V().hasKey("name"));
+        rejected("property filter on scalar", g -> g.V().values("name").hasValue("Alice"));
         rejected("properties of properties", g -> g.V().properties().properties());
         rejected("properties order", g -> g.V().properties().order());
         rejected("key of a value", g -> g.V().values("name").key());

@@ -29,7 +29,7 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 
 | Scenarios | pass | unsupported | mismatch | skipped | error |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2095 | 355 | 1688 | 38 | 14 | 0 |
+| 2095 | 366 | 1673 | 42 | 14 | 0 |
 
 ## By feature
 
@@ -66,10 +66,10 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `filter/Filter.feature` | 9 | 7 | 2 | 0 | 0 | 0 |
 | `filter/Has.feature` | 51 | 38 | 10 | 3 | 0 | 0 |
 | `filter/HasId.feature` | 21 | 14 | 7 | 0 | 0 | 0 |
-| `filter/HasKey.feature` | 10 | 0 | 10 | 0 | 0 | 0 |
+| `filter/HasKey.feature` | 10 | 7 | 0 | 3 | 0 | 0 |
 | `filter/HasLabel.feature` | 16 | 8 | 8 | 0 | 0 | 0 |
 | `filter/HasNot.feature` | 1 | 1 | 0 | 0 | 0 | 0 |
-| `filter/HasValue.feature` | 5 | 0 | 5 | 0 | 0 | 0 |
+| `filter/HasValue.feature` | 5 | 4 | 0 | 1 | 0 | 0 |
 | `filter/Is.feature` | 8 | 0 | 2 | 6 | 0 | 0 |
 | `filter/None.feature` | 13 | 0 | 13 | 0 | 0 | 0 |
 | `filter/Not.feature` | 3 | 3 | 0 | 0 | 0 | 0 |
@@ -219,7 +219,6 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | 13 | rejected: 498 Unsupported merge option 'Merge.outV' |
 | 13 | rejected: 498 Unsupported traversal step 'shortestPath' |
 | 13 | rejected: 498 V() in a write traversal requires exactly one non-negative integer graph ID |
-| 13 | rejected: 498 dedup() must follow traversal steps and precede only order(), range(), skip(), limit(), tail(), count(), fold(), sum(), min(), max(), mean(), drop(), or property() |
 | 12 | rejected: 498 Unsupported GraphBinary type 0x88 (OFFSETDATETIME) |
 | 12 | rejected: 498 as() requires an element traverser |
 | 11 | rejected: 498 Unsupported traversal step 'map' |
@@ -239,11 +238,12 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | 8 | rejected: 498 Unsupported traversal step 'pageRank' |
 | 8 | rejected: 498 where() requires an element traverser |
 | 7 | dataset: initializer graph: property value type UUID is not representable in FalkorDB |
+| 7 | rejected: 498 Traversal step 'disjunct' cannot follow count(), fold(), group(), groupCount(), sum(), min(), max(), mean(), or drop() |
 
-## Passing scenarios (355)
+## Passing scenarios (366)
 
 <details>
-<summary>Show 355 scenarios</summary>
+<summary>Show 366 scenarios</summary>
 
 | Feature | Scenario | Reason |
 | --- | --- | --- |
@@ -364,6 +364,13 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `filter/HasId.feature` | `g_V_hasXid_1_2X_inList` |  |
 | `filter/HasId.feature` | `g_V_in_hasIdXneqX1XX` |  |
 | `filter/HasId.feature` | `g_V_notXhasIdXwithinXemptyXXX_count` |  |
+| `filter/HasKey.feature` | `g_E_properties_hasKeyXnullX` |  |
+| `filter/HasKey.feature` | `g_E_properties_hasKeyXnull_nullX` |  |
+| `filter/HasKey.feature` | `g_E_properties_hasKeyXnull_weightX_value` |  |
+| `filter/HasKey.feature` | `g_V_bothE_properties_dedup_hasKeyXweightX_hasValueXltX0d3XX_value` |  |
+| `filter/HasKey.feature` | `g_V_bothE_properties_dedup_hasKeyXweightX_value` |  |
+| `filter/HasKey.feature` | `g_V_properties_hasKeyXnullX` |  |
+| `filter/HasKey.feature` | `g_V_properties_hasKeyXnull_nullX` |  |
 | `filter/HasLabel.feature` | `g_EX7X_hasLabelXknowsX` |  |
 | `filter/HasLabel.feature` | `g_E_hasLabelXknowsX` |  |
 | `filter/HasLabel.feature` | `g_V_hasLabelXpersonX_hasLabelXsoftwareX` |  |
@@ -373,6 +380,10 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `filter/HasLabel.feature` | `g_V_hasLabelXpersonvarX_hasLabelXsoftwareX` |  |
 | `filter/HasLabel.feature` | `g_V_hasLabelXpersonvar_softwarevarX` |  |
 | `filter/HasNot.feature` | `g_V_hasNotXageX_name` |  |
+| `filter/HasValue.feature` | `g_V_bothE_properties_dedup_hasKeyXweightX_hasValueXltX0d3XX_value` |  |
+| `filter/HasValue.feature` | `g_V_properties_hasValueXnullX` |  |
+| `filter/HasValue.feature` | `g_V_properties_hasValueXnull_joshX_value` |  |
+| `filter/HasValue.feature` | `g_V_properties_hasValueXnull_nullX` |  |
 | `filter/Not.feature` | `g_V_notXhasXage_gt_27XX_name` |  |
 | `filter/Not.feature` | `g_V_notXhasXname_gt_27XX_name` |  |
 | `filter/Not.feature` | `g_V_notXnotXhasXage_gt_27XXX_name` |  |
@@ -605,10 +616,10 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 
 </details>
 
-## Semantic mismatches (38)
+## Semantic mismatches (42)
 
 <details>
-<summary>Show 38 scenarios</summary>
+<summary>Show 42 scenarios</summary>
 
 | Feature | Scenario | Reason |
 | --- | --- | --- |
@@ -618,6 +629,10 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `filter/Has.feature` | `g_V_hasXperson_name_markoX_age` | result: AssertionError Expected: iterable with items [&lt;29&gt;] in any order but: not matched: &lt;29L&gt; |
 | `filter/Has.feature` | `g_V_hasXperson_name_markovarX_age` | result: AssertionError Expected: iterable with items [&lt;29&gt;] in any order but: not matched: &lt;29L&gt; |
 | `filter/Has.feature` | `g_V_hasXpersonvar_name_markoX_age` | result: AssertionError Expected: iterable with items [&lt;29&gt;] in any order but: not matched: &lt;29L&gt; |
+| `filter/HasKey.feature` | `g_V_both_dedup_properties_hasKeyXageX_value` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;29&gt;, &lt;27&gt;, &lt;32&gt;, &lt;35&gt;] in any order but: not matched: &lt;27L&gt; |
+| `filter/HasKey.feature` | `g_V_both_properties_dedup_hasKeyXageX_hasValueXgtX30XX_value` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;32&gt;, &lt;35&gt;] in any order but: not matched: &lt;32L&gt; |
+| `filter/HasKey.feature` | `g_V_properties_hasKeyXnull_ageX_value` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;29&gt;, &lt;27&gt;, &lt;32&gt;, &lt;35&gt;] in any order but: not matched: &lt;29L&gt; |
+| `filter/HasValue.feature` | `g_V_both_properties_dedup_hasKeyXageX_hasValueXgtX30XX_value` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;32&gt;, &lt;35&gt;] in any order but: not matched: &lt;32L&gt; |
 | `filter/Is.feature` | `g_V_valuesXageX_isX32X` | result: AssertionError Expected: iterable with items [&lt;32&gt;] in any order but: not matched: &lt;32L&gt; |
 | `filter/Is.feature` | `g_V_valuesXageX_isX32varX` | result: AssertionError Expected: iterable with items [&lt;32&gt;] in any order but: not matched: &lt;32L&gt; |
 | `filter/Is.feature` | `g_V_valuesXageX_isXgte_29X_isXlt_34X` | result: AssertionError Expected: iterable with items [&lt;29&gt;, &lt;32&gt;] in any order but: not matched: &lt;29L&gt; |

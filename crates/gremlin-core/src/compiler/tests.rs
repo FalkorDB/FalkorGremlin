@@ -31,6 +31,43 @@ fn step(operator: &str, args: Vec<Value>) -> Instruction {
 }
 
 #[test]
+fn rejects_unsupported_property_filter_arguments_and_mutations() {
+    for (operator, arguments) in [
+        ("hasKey", vec![]),
+        ("hasKey", vec![Value::Int(1)]),
+        ("hasValue", vec![Value::List(vec![Value::Int(1)])]),
+        (
+            "hasValue",
+            vec![
+                Value::Predicate {
+                    text: false,
+                    name: "gt".into(),
+                    args: vec![Value::Int(1)],
+                },
+                Value::Int(2),
+            ],
+        ),
+    ] {
+        let traversal = request(vec![
+            step("V", vec![]),
+            step("properties", vec![]),
+            step(operator, arguments),
+        ]);
+        assert!(compile(&traversal).unwrap_err().0.contains(operator));
+    }
+    let drop = request(vec![
+        step("V", vec![]),
+        step("properties", vec![]),
+        step("hasKey", vec![Value::String("name".into())]),
+        step("drop", vec![]),
+    ]);
+    assert!(compile(&drop)
+        .unwrap_err()
+        .0
+        .contains("directly follow properties()"));
+}
+
+#[test]
 fn compiles_count_with_parameterized_label() {
     let request = request(vec![
         step("V", vec![]),
