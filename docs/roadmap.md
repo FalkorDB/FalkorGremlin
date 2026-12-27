@@ -47,14 +47,14 @@ alongside the upstream scenario count. [Compatibility matrix](compatibility-matr
 
 ## Priorities after 0.2.0
 
-Production readiness comes first. The order below records how to evaluate the
-post-release work and follow its results.
+Production readiness comes first. These results are on `main` after 0.2.0,
+listed in roadmap priority order.
 
-1. Verify a representative read and write workload in both drivers on Valkey and Redis. [#84](https://github.com/FalkorDB/FalkorGremlin/issues/84)
-2. Expose aggregate connection and request outcomes through `INFO`. [#85](https://github.com/FalkorDB/FalkorGremlin/issues/85)
-3. Measure the two repeat-count timeouts and evaluate a count-only optimization that preserves edge reuse and exact counts. [#86](https://github.com/FalkorDB/FalkorGremlin/issues/86)
-4. Extend traversal coverage with property filters after `properties()`. [#87](https://github.com/FalkorDB/FalkorGremlin/issues/87)
-5. Compare properties on labeled elements with `where().by()`. [#88](https://github.com/FalkorDB/FalkorGremlin/issues/88)
+1. Added an application read and write workload to both drivers' tests on Valkey and Redis. [#84](https://github.com/FalkorDB/FalkorGremlin/issues/84)
+2. Exposed aggregate connection and request outcomes through `INFO`. [#85](https://github.com/FalkorDB/FalkorGremlin/issues/85)
+3. Reproduced the two repeat-count timeouts and benchmarked a count-only optimization that preserves edge reuse and both expected counts. [#86](https://github.com/FalkorDB/FalkorGremlin/issues/86)
+4. Added property filters after `properties()`. [#87](https://github.com/FalkorDB/FalkorGremlin/issues/87)
+5. Added property comparison on labeled elements with `where().by()`. [#88](https://github.com/FalkorDB/FalkorGremlin/issues/88)
 
 ## Later, when users ask
 
