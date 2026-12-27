@@ -214,13 +214,14 @@ The section exports five aggregate fields for this module instance.
 | Field | Meaning |
 | --- | --- |
 | `falkorgremlin_active_connections` | Authenticated Gremlin connections currently holding a connection slot. The count decreases when a connection closes. |
-| `falkorgremlin_completed_requests` | Traversals that returned a successful result, including empty results. |
-| `falkorgremlin_rejected_requests` | Traversal requests that received a validation or unsupported-operation error. |
-| `falkorgremlin_timed_out_requests` | Traversals that received a timeout from FalkorGremlin or FalkorDB. |
-| `falkorgremlin_backend_failures` | Traversals that received a backend or result-encoding error. |
+| `falkorgremlin_completed_requests` | Successful traversal evaluations, including empty results. |
+| `falkorgremlin_rejected_requests` | Traversal requests rejected during validation or for an unsupported operation. |
+| `falkorgremlin_timed_out_requests` | Traversals that timed out in FalkorGremlin or FalkorDB. |
+| `falkorgremlin_backend_failures` | Traversals that failed in the backend or during result encoding. |
 
-Request counters cover replies sent on authenticated connections. Each
-traversal contributes one outcome, even when its reply spans several messages.
+Request counters cover requests processed on authenticated connections. Each
+traversal contributes one outcome, including when a reply spans several messages
+or the connection closes during delivery.
 The counters reset when the module is loaded, including after a server restart
 or module reload. Each cluster node reports its own totals. The section contains
 only counts.

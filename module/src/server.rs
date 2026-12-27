@@ -428,11 +428,11 @@ async fn serve_connection(
                             return;
                         };
                         let response = encode_error(id, 498, &error);
-                        if send_response(&mut socket, response).await.is_err() {
-                            return;
-                        }
                         if backend.is_some() {
                             metrics::record(Outcome::Rejected);
+                        }
+                        if send_response(&mut socket, response).await.is_err() {
+                            return;
                         }
                         decode_errors += 1;
                         if backend.is_none() && decode_errors >= MAX_UNAUTHENTICATED_DECODE_ERRORS {
@@ -681,13 +681,13 @@ async fn handle_request(
     request: Request,
 ) -> Result<(), tokio_tungstenite::tungstenite::Error> {
     let (reply, outcome) = execute_request(connection, config, request).await;
-    let batch_encoding_failed = send_reply(socket, reply).await?;
+    let (sent, batch_encoding_failed) = send_reply(socket, reply).await;
     metrics::record(if batch_encoding_failed {
         Outcome::BackendFailure
     } else {
         outcome
     });
-    Ok(())
+    sent
 }
 
 async fn execute_request(
@@ -772,7 +772,7 @@ async fn send_response(
     socket: &mut ClientSocket,
     bytes: Vec<u8>,
 ) -> Result<(), tokio_tungstenite::tungstenite::Error> {
-    send_reply(socket, Reply::Message(bytes)).await.map(|_| ())
+    send_reply(socket, Reply::Message(bytes)).await.0
 }
 
 /// Sends all messages of a reply within one deadline, so that a client cannot hold its place longer
@@ -781,9 +781,9 @@ async fn send_response(
 async fn send_reply(
     socket: &mut ClientSocket,
     reply: Reply,
-) -> Result<bool, tokio_tungstenite::tungstenite::Error> {
+) -> (Result<(), tokio_tungstenite::tungstenite::Error>, bool) {
+    let mut encoding_failed = false;
     let send = async {
-        let mut encoding_failed = false;
         match reply {
             Reply::Message(bytes) => socket.feed(Message::Binary(bytes.into())).await?,
             Reply::Batches {
@@ -805,12 +805,14 @@ async fn send_reply(
                 }
             }
         }
-        socket.flush().await?;
-        Ok(encoding_failed)
+        socket.flush().await
     };
-    timeout(Duration::from_secs(5), send)
+    let sent = timeout(Duration::from_secs(5), send)
         .await
-        .map_err(|error| std::io::Error::new(std::io::ErrorKind::TimedOut, error))?
+        .unwrap_or_else(|error| {
+            Err(std::io::Error::new(std::io::ErrorKind::TimedOut, error).into())
+        });
+    (sent, encoding_failed)
 }
 
 #[cfg(test)]
