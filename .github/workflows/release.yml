@@ -1,8 +1,11 @@
 name: Release
 
 # Builds and tests the packages. Pushing a version tag also publishes them.
+# A pull request builds and tests amd64 only; a push to main, a tag and a manual
+# run build both architectures, so an arm64 break shows up on main before a tag.
 on:
   push:
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
   pull_request:
@@ -17,11 +20,7 @@ jobs:
   build:
     strategy:
       matrix:
-        include:
-          - arch: amd64
-            runner: ubuntu-24.04
-          - arch: arm64
-            runner: ubuntu-24.04-arm
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"arch":"amd64","runner":"ubuntu-24.04"}]' || '[{"arch":"amd64","runner":"ubuntu-24.04"},{"arch":"arm64","runner":"ubuntu-24.04-arm"}]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     steps:
