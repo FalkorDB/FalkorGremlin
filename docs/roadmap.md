@@ -8,7 +8,7 @@ the [protocol roadmap](protocol-roadmap.md).
 
 | Release | Milestone | What shipped |
 | --- | --- | --- |
-| [0.1.0](https://github.com/FalkorDB/FalkorGremlin/tree/v0.1.0) | Install and connect | Module and container build recipes, the TinkerPop 3.8 GraphBinary endpoint, TLS for remote access, ACL authentication, common reads, and opt-in writes with a separate guard for whole-graph deletes |
+| [0.1.0](https://github.com/FalkorDB/FalkorGremlin/tree/v0.1.0) | Install and connect | Module and container build recipes, the TinkerPop 3.8 GraphBinary endpoint, TLS for remote access, ACL authentication, common reads, and opt-in writes |
 | [0.2.0](https://github.com/FalkorDB/FalkorGremlin/releases/tag/v0.2.0) | Everyday filters | Comparison and combined predicates, `has(key)`, `hasNot()`, `is()`, nested filters, and more forms of `has()`, `hasLabel()`, `values()`, and edge traversal |
 | 0.2.0 | Aggregation and projection | `fold()`, numeric reductions, `group()`, `groupCount()`, `project()`, `unfold()`, local collection operations, `coalesce()`, `optional()`, `constant()`, `tail()`, `local()`, and `properties()` with property deletion |
 | 0.2.0 | Bounded loops and pattern matching | `repeat()` with `times()`, `until()`, and `emit()` up to 10 loops, `simplePath()`, `cyclicPath()`, and `match()` patterns that follow from one variable |
@@ -16,11 +16,13 @@ the [protocol roadmap](protocol-roadmap.md).
 | 0.2.0 | Distribution | Published Linux modules and container images for x86-64 and arm64 |
 
 FalkorGremlin compiles each traversal to one parameterized FalkorDB query.
-Writes require `allow-writes`. Whole-graph and whole-property deletes also require
-`allow-drop-all`. The module listens on loopback by default and requires TLS for
-remote access. CI tests FalkorDB 6.4.0 on Valkey and Redis, and fuzzes the
-GraphBinary decoder and compiler. See the [changelog](../CHANGELOG.md) for release
-details and upgrade notes.
+Writes require `allow-writes` and the corresponding ACL permissions. The
+`allow-drop-all` option guards recognized traversal forms that can delete every
+element or property. [Write behavior](../README.md#opt-in-writes)
+
+The module listens on loopback by default and requires TLS for remote access.
+CI tests FalkorDB 6.4.0 on Valkey and Redis, and fuzzes the GraphBinary decoder
+and compiler. See the [changelog](../CHANGELOG.md) for release details and upgrade notes.
 
 The design discussions record the pre-release review and the tradeoffs behind
 aggregation and bounded loops. [#21](https://github.com/FalkorDB/FalkorGremlin/issues/21) ·
