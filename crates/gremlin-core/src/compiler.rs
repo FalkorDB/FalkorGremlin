@@ -13,7 +13,7 @@ mod tests;
 mod traverse;
 mod writes;
 
-use crate::options::{graph_name, request_options};
+use crate::options::{graph_name, request_options, RequestOptions};
 use crate::protocol::{Column, Instruction, Merge, Order, Request, Scope, Value};
 use crate::{Direction, Token};
 use branches::identity;
@@ -116,6 +116,14 @@ pub struct CompiledQuery {
     /// The last row is all nulls. Without it, FalkorDB truncated the result.
     pub has_end_marker: bool,
     pub output: Output,
+}
+
+/// A compiled traversal together with the client metadata validated during compilation.
+#[derive(Debug)]
+pub struct CompiledRequest<'a> {
+    pub query: CompiledQuery,
+    pub options: RequestOptions,
+    pub graph: &'a str,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -837,6 +845,14 @@ pub fn compile_with_result_limit(
     request: &Request,
     max_results: usize,
 ) -> Result<CompiledQuery, QueryError> {
+    compile_request(request, max_results).map(|compiled| compiled.query)
+}
+
+/// Compiles with the given result limit and returns the validated graph and request options.
+pub fn compile_request(
+    request: &Request,
+    max_results: usize,
+) -> Result<CompiledRequest<'_>, QueryError> {
     if max_results == 0 || max_results > 100_000 {
         return Err(QueryError(
             "Maximum results must be between 1 and 100000".into(),
@@ -858,8 +874,8 @@ pub fn compile_with_result_limit(
             "Request must contain Gremlin bytecode in 'gremlin'".into(),
         ));
     };
-    request_options(request)?;
-    graph_name(request)?;
+    let options = request_options(request)?;
+    let graph = graph_name(request)?;
     if steps.len() > 32 {
         return Err(QueryError("Traversals are limited to 32 steps".into()));
     }
@@ -907,7 +923,11 @@ pub fn compile_with_result_limit(
         compiled.output = Output::Nothing;
     }
     compiled.drops_all = drops_all(steps);
-    Ok(compiled)
+    Ok(CompiledRequest {
+        query: compiled,
+        options,
+        graph,
+    })
 }
 
 fn window_bound(value: &Value) -> Option<i64> {
