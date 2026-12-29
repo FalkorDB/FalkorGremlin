@@ -13,6 +13,80 @@ const MAX_LOOPS: i64 = 10;
 const ROW_START: usize = 7;
 
 impl Compiler {
+    /// Counts bounded outgoing walks without enumerating them, when the rest of the traversal
+    /// observes only the count. Each vertex carries the number of ways to reach it.
+    pub(super) fn count_walks(&mut self, steps: &[Instruction]) -> Option<CompiledQuery> {
+        let [start, repeat, times, tail @ .., count] = steps else {
+            return None;
+        };
+        if start.operator != "V"
+            || !start.args.is_empty()
+            || repeat.operator != "repeat"
+            || times.operator != "times"
+            || count.operator != "count"
+            || !count.args.is_empty()
+        {
+            return None;
+        }
+        let [Value::Bytecode { steps, sources }] = repeat.args.as_slice() else {
+            return None;
+        };
+        let [hop] = steps.as_slice() else { return None };
+        if !sources.is_empty() || hop.operator != "out" || !hop.args.is_empty() {
+            return None;
+        }
+        let [bound] = times.args.as_slice() else {
+            return None;
+        };
+        let times = window_bound(bound).filter(|times| (1..=MAX_LOOPS).contains(times))?;
+        let last_edge = match tail {
+            [] => None,
+            [first, out, last, select]
+                if first.operator == "as"
+                    && out.operator == "out"
+                    && last.operator == "as"
+                    && select.operator == "select" =>
+            {
+                let ([a @ Value::String(_)], [Value::String(label)], [b @ Value::String(_)]) = (
+                    first.args.as_slice(),
+                    out.args.as_slice(),
+                    last.args.as_slice(),
+                ) else {
+                    return None;
+                };
+                if a == b
+                    || !matches!(select.args.as_slice(), [first, last] if first == a && last == b)
+                {
+                    return None;
+                }
+                Some(self.parameter(Scalar::String(label.clone())))
+            }
+            _ => return None,
+        };
+
+        // Each edge belongs to one source. Keep its identity through DISTINCT so parallel
+        // edges contribute separately, and use a fresh MATCH for each hop to allow edge reuse.
+        // reduce() keeps the accumulator an integer, including above the precision of sum().
+        const ADD_WEIGHTS: &str = "reduce(total = 0, weight IN weights | total + weight)";
+        let mut query = "MATCH (v0) WITH v0, 1 AS ways".to_owned();
+        let hops = times + i64::from(last_edge.is_some());
+        for hop in 0..hops {
+            let next = hop + 1;
+            query.push_str(&format!(" MATCH (v{hop})-[e{next}]->(v{next})"));
+            if let Some(label) = last_edge.as_ref().filter(|_| hop == times) {
+                query.push_str(&format!(" WHERE type(e{next}) = {label}"));
+            }
+            query.push_str(&format!(
+                " WITH DISTINCT v{next}, e{next}, ways WITH v{next}, collect(ways) AS weights \
+                 WITH v{next}, {ADD_WEIGHTS} AS ways"
+            ));
+        }
+        query.push_str(&format!(
+            " WITH collect(ways) AS weights RETURN {ADD_WEIGHTS}"
+        ));
+        Some(self.finish(query, ResultKind::Scalar, false))
+    }
+
     /// Compiles the steps of a nested traversal.
     pub(super) fn nested_steps(
         &mut self,

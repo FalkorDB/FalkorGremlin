@@ -850,7 +850,9 @@ pub fn compile_with_result_limit(
         .last()
         .is_some_and(|step| matches!(step.operator.as_str(), "sum" | "min" | "max" | "mean"));
     compiler.count = discard && !reduces;
-    let mut compiled = if steps
+    let mut compiled = if let Some(query) = compiler.count_walks(steps) {
+        query
+    } else if steps
         .iter()
         .any(|step| matches!(step.operator.as_str(), "mergeV" | "mergeE"))
     {

@@ -1,6 +1,17 @@
 # Repeat-count timeouts
 
-The TinkerPop 3.8.3 compatibility suite has two repeat-count timeouts on the Grateful
+FalkorGremlin now compiles the two count-only traversal shapes below by carrying
+one weight per vertex. Each hop keeps the relationship identity through `DISTINCT`
+so parallel edges contribute separately. Separate `MATCH` clauses still allow
+walks to reuse an edge. The query sums the incoming weights with Cypher's integer
+`reduce()` and returns zero for an empty frontier.
+
+The integer accumulator returned `9,007,199,254,740,993` and
+`9,223,372,036,854,775,807` exactly on FalkorDB 6.4.0. The integration fixture
+counts `78^10 + 1` walks through parallel self-loops and checks the labeled count
+with one matching outgoing relationship per vertex.
+
+The TinkerPop 3.8.3 compatibility suite previously had two repeat-count timeouts on the Grateful
 Dead graph. Both reproduced with FalkorDB 6.4.0 on Valkey and the harness's
 20,000 ms budget. The table combines Cucumber scenario durations with direct query
 times measured on the same fixture and timeout. The proposed queries were run
@@ -83,7 +94,7 @@ produced the same results in FalkorGremlin and TinkerGraph: one walk across
 eight hops on a single self-loop and 28 results for a five-hop traversal followed
 by a labeled edge and selection.
 
-Before implementing this optimization, establish exact multiplicity arithmetic
-for counts above `2^53`. FalkorDB's `sum()` uses doubles and rounding would
-change valid 64-bit counts. Also test empty frontiers, parallel edges, and
-traversals that rely on deduplication or path history before expanding the rewrite's scope.
+The original proposal used `sum()`, which uses doubles and can round valid
+64-bit counts. The implemented query uses integer `reduce()`. Traversals that
+observe path history or change multiplicity through a step such as `dedup()`
+continue to use the original compiler path.
