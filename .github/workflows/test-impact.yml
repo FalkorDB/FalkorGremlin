@@ -1,0 +1,41 @@
+name: Test impact
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-impact-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  rust-test-impact:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        env:
+          GIT_DEFAULT_HASH: sha256
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Rust test prerequisites
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libclang-dev
+          rustup toolchain install
+      - name: Record Rust test coverage
+        uses: FalkorDB/auryn-test-impact@8db9dd5e09e2cfce41d301788cd1cf07f606e45c # v1.15.1
+        with:
+          auryn-version: '1.15.0'
+          runners: cargo
+          languages: rust
+          comment: 'false'
