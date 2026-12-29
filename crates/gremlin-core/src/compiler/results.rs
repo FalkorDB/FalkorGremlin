@@ -1,6 +1,7 @@
 //! Steps that work on the whole result: `dedup()`, `order()`, paging, and `count()`.
 
 use super::*;
+use crate::result_tag::{LIST, VALUE};
 
 impl Compiler {
     pub(super) fn dedup(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
@@ -484,8 +485,9 @@ impl Compiler {
                     "{step}() of values supports no by() except by(count()) for the values of a group"
                 )));
             }
-            self.tail
-                .push_str(" WITH [[2, result], [2, result]] AS result");
+            self.tail.push_str(&format!(
+                " WITH [[{VALUE}, result], [{VALUE}, result]] AS result"
+            ));
             if counts || count {
                 self.entry = (Shape::Value, Shape::Value);
                 self.combine_entries(Grouping::Count);
@@ -513,44 +515,45 @@ impl Compiler {
             // Leaves out elements without the property.
             key => (self.modulated(&binding, key)?, Shape::of_modulator(key)),
         };
-        let (value, grouping, value_shape) =
-            match value {
-                _ if counts || count => ("null".to_owned(), Grouping::Count, Shape::Value),
-                [Value::Bytecode { steps, sources }] if sources.is_empty() => {
-                    match steps.split_last() {
-                        Some((last, [])) if last.operator == "fold" && last.args.is_empty() => {
-                            let object = self.modulated(&binding, &[])?;
-                            (object, Grouping::Collect, Shape::ObjectList)
-                        }
-                        Some((last, _)) if last.operator == "count" => {
-                            nested = true;
-                            (self.by_traversal(steps)?.0, Grouping::Sum, Shape::Value)
-                        }
-                        Some((last, _)) if last.operator == "fold" => {
-                            nested = true;
-                            let (lists, shape) = self.by_traversal(steps)?;
-                            (lists, Grouping::Concatenate, shape)
-                        }
-                        _ => return Err(QueryError(
+        let (value, grouping, value_shape) = match value {
+            _ if counts || count => ("null".to_owned(), Grouping::Count, Shape::Value),
+            [Value::Bytecode { steps, sources }] if sources.is_empty() => {
+                match steps.split_last() {
+                    Some((last, [])) if last.operator == "fold" && last.args.is_empty() => {
+                        let object = self.modulated(&binding, &[])?;
+                        (object, Grouping::Collect, Shape::ObjectList)
+                    }
+                    Some((last, _)) if last.operator == "count" => {
+                        nested = true;
+                        (self.by_traversal(steps)?.0, Grouping::Sum, Shape::Value)
+                    }
+                    Some((last, _)) if last.operator == "fold" => {
+                        nested = true;
+                        let (lists, shape) = self.by_traversal(steps)?;
+                        (lists, Grouping::Concatenate, shape)
+                    }
+                    _ => {
+                        return Err(QueryError(
                             "A traversal for the values of group() must end in count() or fold()"
                                 .into(),
-                        )),
+                        ))
                     }
                 }
-                [Value::String(key)] => {
-                    let expression = format!("{}.{}", binding.variable, cypher_identifier(key)?);
-                    let object =
-                        format!("CASE WHEN {expression} IS NOT NULL THEN [2, {expression}] END");
-                    (object, Grouping::Collect, Shape::ValueList)
-                }
-                value => {
-                    let shape = match Shape::of_modulator(value) {
-                        Shape::Value => Shape::ValueList,
-                        _ => Shape::ObjectList,
-                    };
-                    (self.modulated(&binding, value)?, Grouping::Collect, shape)
-                }
-            };
+            }
+            [Value::String(key)] => {
+                let expression = format!("{}.{}", binding.variable, cypher_identifier(key)?);
+                let object =
+                    format!("CASE WHEN {expression} IS NOT NULL THEN [{VALUE}, {expression}] END");
+                (object, Grouping::Collect, Shape::ValueList)
+            }
+            value => {
+                let shape = match Shape::of_modulator(value) {
+                    Shape::Value => Shape::ValueList,
+                    _ => Shape::ObjectList,
+                };
+                (self.modulated(&binding, value)?, Grouping::Collect, shape)
+            }
+        };
         if nested && !self.order_keys.is_empty() {
             let sort = format!(" ORDER BY {}", self.order_keys.join(", "));
             self.sequence(&sort);
@@ -574,9 +577,9 @@ impl Compiler {
         };
         let rows = format!("{value} WITH result[0] AS key, {key_type} AS key_type, value");
         let object = match grouping {
-            Grouping::Count => "[2, count(*)]",
-            Grouping::Sum => "[2, toInteger(sum(value[1]))]",
-            Grouping::Collect | Grouping::Concatenate => "[3, collect(value)]",
+            Grouping::Count => format!("[{VALUE}, count(*)]"),
+            Grouping::Sum => format!("[{VALUE}, toInteger(sum(value[1]))]"),
+            Grouping::Collect | Grouping::Concatenate => format!("[{LIST}, collect(value)]"),
         };
         self.tail.push_str(&format!(
             "{rows} WITH key, key_type, {object} AS object WITH [key, object] AS result"
@@ -610,7 +613,7 @@ fn value_types(value: &str) -> String {
 /// The same for a tagged object, which can also be a list of tagged objects from `fold()`.
 fn object_types(object: &str) -> String {
     format!(
-        "CASE {object}[0] WHEN 3 THEN [part IN {object}[1] | {}] ELSE {} END",
+        "CASE {object}[0] WHEN {LIST} THEN [part IN {object}[1] | {}] ELSE {} END",
         value_types("part[1]"),
         value_types(&format!("{object}[1]"))
     )

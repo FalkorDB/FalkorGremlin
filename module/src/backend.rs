@@ -1,4 +1,5 @@
 use crate::valkey::{BackendConnection, CommandError};
+use gremlin_core::result_tag;
 use gremlin_core::{
     CompiledQuery, Direction, GraphValue, Output, Reduce, ResultKind, Token, Vertex,
 };
@@ -533,42 +534,45 @@ fn pairs(value: GraphValue) -> Result<Vec<(GraphValue, GraphValue)>, String> {
         .collect()
 }
 
-/// Converts a vertex `[0, id, label]`, an edge `[1, id, label, in id, in label, out id,
-/// out label]`, a value `[2, value]`, or a list `[3, [object, ...]]` into its Gremlin object.
+/// Converts the compiler's tagged arrays into Gremlin objects.
 fn tagged_object(value: GraphValue, folded: &mut usize) -> Result<GraphValue, String> {
     use GraphValue::{List, Long, Set, String as Text};
+    let invalid = || "FalkorDB returned an invalid object".to_owned();
     let List(columns) = value else {
-        return Err("FalkorDB returned an invalid object".into());
+        return Err(invalid());
     };
-    match columns.as_slice() {
-        [Long(0), Long(id), Text(label)] => Ok(GraphValue::Vertex(Vertex {
-            id: *id,
-            label: label.clone(),
-        })),
-        [Long(1), Long(id), Text(label), Long(in_id), Text(in_label), Long(out_id), Text(out_label)] => {
+    let mut columns = columns.into_iter();
+    let tag = columns.next();
+    let vertex = |columns: &mut std::vec::IntoIter<GraphValue>| {
+        let (Some(Long(id)), Some(Text(label))) = (columns.next(), columns.next()) else {
+            return Err(invalid());
+        };
+        Ok(Vertex { id, label })
+    };
+    match (tag, columns.len()) {
+        (Some(Long(result_tag::VERTEX)), 2) => vertex(&mut columns).map(GraphValue::Vertex),
+        (Some(Long(result_tag::EDGE)), 6) => {
+            let Vertex { id, label } = vertex(&mut columns)?;
             Ok(GraphValue::Edge {
-                id: *id,
-                label: label.clone(),
-                in_vertex: Vertex {
-                    id: *in_id,
-                    label: in_label.clone(),
-                },
-                out_vertex: Vertex {
-                    id: *out_id,
-                    label: out_label.clone(),
-                },
+                id,
+                label,
+                in_vertex: vertex(&mut columns)?,
+                out_vertex: vertex(&mut columns)?,
             })
         }
-        [Long(2), value] => Ok(value.clone()),
-        [Long(tag @ (3 | 4)), List(objects)] => {
+        (Some(Long(result_tag::VALUE)), 1) => columns.next().ok_or_else(invalid),
+        (Some(Long(tag @ (result_tag::LIST | result_tag::SET))), 1) => {
+            let Some(List(objects)) = columns.next() else {
+                return Err(invalid());
+            };
             *folded += objects.len();
             objects
-                .iter()
-                .map(|object| tagged_object(object.clone(), folded))
+                .into_iter()
+                .map(|object| tagged_object(object, folded))
                 .collect::<Result<_, _>>()
-                .map(if *tag == 3 { List } else { Set })
+                .map(if tag == result_tag::LIST { List } else { Set })
         }
-        _ => Err("FalkorDB returned an invalid object".into()),
+        _ => Err(invalid()),
     }
 }
 
@@ -952,6 +956,32 @@ mod tests {
         assert!(parse_rows(vec![row(), row()], &compiled).is_ok());
         compiled.output = Output::List;
         assert!(parse_rows(vec![row(), row()], &compiled).is_err());
+    }
+
+    #[test]
+    fn decodes_nested_tagged_collections_and_counts_their_members() {
+        use GraphValue::{Double, List, Long, Set};
+        let nested = List(vec![
+            Long(result_tag::LIST),
+            List(vec![List(vec![
+                Long(result_tag::SET),
+                List(vec![
+                    List(vec![Long(result_tag::VALUE), Long(9_007_199_254_740_993)]),
+                    List(vec![Long(result_tag::VALUE), Double(1.5)]),
+                ]),
+            ])]),
+        ]);
+        let mut folded = 0;
+        assert_eq!(
+            tagged_object(nested, &mut folded).unwrap(),
+            List(vec![Set(vec![Long(9_007_199_254_740_993), Double(1.5)])])
+        );
+        assert_eq!(folded, 3);
+        let malformed = List(vec![Long(result_tag::SET), List(vec![Long(1)])]);
+        assert_eq!(
+            tagged_object(malformed, &mut folded).unwrap_err(),
+            "FalkorDB returned an invalid object"
+        );
     }
 
     #[test]
