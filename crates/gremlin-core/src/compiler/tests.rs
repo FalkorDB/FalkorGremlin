@@ -31,6 +31,47 @@ fn step(operator: &str, args: Vec<Value>) -> Instruction {
 }
 
 #[test]
+fn counts_bounded_outgoing_walks_without_materializing_paths() {
+    let prefix = [
+        step("V", vec![]),
+        step("repeat", vec![nested(vec![step("out", vec![])])]),
+        step("times", vec![Value::Int(2)]),
+    ];
+    let mut steps = prefix.to_vec();
+    steps.push(step("count", vec![]));
+    let query = compile(&request(steps)).unwrap();
+    assert_eq!(query.kind, ResultKind::Scalar);
+    assert!(query.text.contains("WITH DISTINCT v1, e1, ways"));
+    assert!(query.text.contains("MATCH (v1)-[e2]->(v2)"));
+    assert!(query
+        .text
+        .ends_with("RETURN reduce(total = 0, weight IN weights | total + weight)"));
+
+    let mut labeled = prefix.to_vec();
+    labeled.extend([
+        step("as", vec![string("a")]),
+        step("out", vec![string("writtenBy")]),
+        step("as", vec![string("b")]),
+        step("select", vec![string("a"), string("b")]),
+        step("count", vec![]),
+    ]);
+    let query = compile(&request(labeled)).unwrap();
+    assert!(query.text.starts_with("CYPHER p0=\"writtenBy\" "));
+    assert!(query
+        .text
+        .contains("MATCH (v2)-[e3]->(v3) WHERE type(e3) = $p0"));
+
+    for tail in ["dedup", "simplePath"] {
+        let mut steps = prefix.to_vec();
+        steps.extend([step(tail, vec![]), step("count", vec![])]);
+        assert!(!compile(&request(steps))
+            .unwrap()
+            .text
+            .contains("collect(ways)"));
+    }
+}
+
+#[test]
 fn where_by_requires_a_single_property_key_and_a_label_predicate() {
     let predicate = Value::Predicate {
         text: false,

@@ -33,15 +33,14 @@ aggregation and bounded loops. [#21](https://github.com/FalkorDB/FalkorGremlin/i
 
 | Result | Scenarios |
 | --- | ---: |
-| Pass | 367 |
+| Pass | 369 |
 | Unsupported | 1,672 |
-| Mismatch | 42 |
+| Mismatch | 40 |
 | Skipped upstream | 14 |
 | Harness error | 0 |
 | Total | 2,095 |
 
-Forty mismatches reflect FalkorDB's 64-bit integer representation. The other
-two reach the query timeout while counting walks on the Grateful Dead graph.
+All forty mismatches reflect FalkorDB's 64-bit integer representation.
 The compatibility suite also includes graph algorithms and data types outside the
 supported subset. Application smoke tests measure representative driver queries
 alongside the upstream scenario count. [Compatibility matrix](compatibility-matrix.md) ·
@@ -57,6 +56,7 @@ listed in roadmap priority order.
 3. Reproduced the two repeat-count timeouts and benchmarked a count-only optimization that preserves edge reuse and both expected counts. [#86](https://github.com/FalkorDB/FalkorGremlin/issues/86)
 4. Added property filters after `properties()`. [#87](https://github.com/FalkorDB/FalkorGremlin/issues/87)
 5. Added property comparison on labeled elements with `where().by()`. [#88](https://github.com/FalkorDB/FalkorGremlin/issues/88)
+6. Fixed the two Grateful Dead repeat-count timeouts by aggregating walk multiplicities with exact integer arithmetic. [#97](https://github.com/FalkorDB/FalkorGremlin/issues/97)
 
 ## Later, when users ask
 

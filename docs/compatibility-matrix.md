@@ -29,7 +29,7 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 
 | Scenarios | pass | unsupported | mismatch | skipped | error |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2095 | 367 | 1672 | 42 | 14 | 0 |
+| 2095 | 369 | 1672 | 40 | 14 | 0 |
 
 ## By feature
 
@@ -94,7 +94,7 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `map/Conjoin.feature` | 13 | 0 | 13 | 0 | 0 | 0 |
 | `map/ConnectedComponent.feature` | 4 | 0 | 4 | 0 | 0 | 0 |
 | `map/Constant.feature` | 3 | 1 | 1 | 1 | 0 | 0 |
-| `map/Count.feature` | 15 | 9 | 4 | 2 | 0 | 0 |
+| `map/Count.feature` | 15 | 11 | 4 | 0 | 0 | 0 |
 | `map/DateAdd.feature` | 6 | 0 | 6 | 0 | 0 | 0 |
 | `map/DateDiff.feature` | 5 | 0 | 5 | 0 | 0 | 0 |
 | `map/Difference.feature` | 19 | 0 | 19 | 0 | 0 | 0 |
@@ -240,10 +240,10 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | 7 | dataset: initializer graph: property value type UUID is not representable in FalkorDB |
 | 7 | rejected: 498 Traversal step 'disjunct' cannot follow count(), fold(), group(), groupCount(), sum(), min(), max(), mean(), or drop() |
 
-## Passing scenarios (367)
+## Passing scenarios (369)
 
 <details>
-<summary>Show 367 scenarios</summary>
+<summary>Show 369 scenarios</summary>
 
 | Feature | Scenario | Reason |
 | --- | --- | --- |
@@ -453,6 +453,8 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `map/Count.feature` | `g_V_order_byXnoX_count` |  |
 | `map/Count.feature` | `g_V_out_count` |  |
 | `map/Count.feature` | `g_V_repeatXoutX_timesX3X_count` |  |
+| `map/Count.feature` | `g_V_repeatXoutX_timesX5X_asXaX_outXwrittenByX_asXbX_selectXa_bX_count` |  |
+| `map/Count.feature` | `g_V_repeatXoutX_timesX8X_count` |  |
 | `map/Edge.feature` | `g_E` |  |
 | `map/Edge.feature` | `g_EX11AsStringX` |  |
 | `map/Edge.feature` | `g_EX11X` |  |
@@ -617,10 +619,10 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 
 </details>
 
-## Semantic mismatches (42)
+## Semantic mismatches (40)
 
 <details>
-<summary>Show 42 scenarios</summary>
+<summary>Show 40 scenarios</summary>
 
 | Feature | Scenario | Reason |
 | --- | --- | --- |
@@ -641,8 +643,6 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | `filter/Is.feature` | `g_V_valuesXageX_isXlte_30X` | result: AssertionError Expected: iterable with items [&lt;27&gt;, &lt;29&gt;] in any order but: not matched: &lt;29L&gt; |
 | `filter/Is.feature` | `g_V_valuesXageX_isXlte_30varX` | result: AssertionError Expected: iterable with items [&lt;27&gt;, &lt;29&gt;] in any order but: not matched: &lt;29L&gt; |
 | `map/Constant.feature` | `g_V_constantX123X` | result: AssertionError Expected: iterable with items [&lt;123&gt;, &lt;123&gt;, &lt;123&gt;, &lt;123&gt;, &lt;123&gt;, &lt;123&gt;] in any order but: not matched: &lt;123L&gt; |
-| `map/Count.feature` | `g_V_repeatXoutX_timesX5X_asXaX_outXwrittenByX_asXbX_selectXa_bX_count` | server error: 500 Traversal exceeded its timeout |
-| `map/Count.feature` | `g_V_repeatXoutX_timesX8X_count` | server error: 500 FalkorDB query failed: Valkey command failed: Query timed out |
 | `map/ElementMap.feature` | `g_V_elementMap` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;{name=marko, label=person, id=0, age=29}&gt;, &lt;{name=josh, label=person, id=2, age=32... |
 | `map/ElementMap.feature` | `g_V_elementMapXname_ageX` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;{name=marko, label=person, id=0, age=29}&gt;, &lt;{name=josh, label=person, id=2, age=32... |
 | `map/Max.feature` | `g_V_age_max` | result: AssertionError Expected: iterable with items [&lt;35&gt;] in any order but: not matched: &lt;35L&gt; |

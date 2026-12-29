@@ -852,8 +852,8 @@ map/Count.feature	g_V_order_byXlangX_count	pass
 map/Count.feature	g_V_order_byXnoX_count	pass	
 map/Count.feature	g_V_out_count	pass	
 map/Count.feature	g_V_repeatXoutX_timesX3X_count	pass	
-map/Count.feature	g_V_repeatXoutX_timesX5X_asXaX_outXwrittenByX_asXbX_selectXa_bX_count	mismatch	server error: 500 Traversal exceeded its timeout
-map/Count.feature	g_V_repeatXoutX_timesX8X_count	mismatch	server error: 500 FalkorDB query failed: Valkey command failed: Query timed out
+map/Count.feature	g_V_repeatXoutX_timesX5X_asXaX_outXwrittenByX_asXbX_selectXa_bX_count	pass	
+map/Count.feature	g_V_repeatXoutX_timesX8X_count	pass	
 map/Count.feature	g_V_sampleX1X_byXageX_count	unsupported	rejected: 498 Unsupported traversal step 'sample'
 map/Count.feature	g_V_whereXinXkknowsX_outXcreatedX_count_is_0XX_name	unsupported	rejected: 498 Unsupported step 'count' inside where()
 map/DateAdd.feature	g_injectXdatetimeXstrXX_dateAddXDT_hour_2X	unsupported	rejected: 498 Unsupported GraphBinary type 0x88 (OFFSETDATETIME)
