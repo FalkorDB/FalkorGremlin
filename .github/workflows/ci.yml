@@ -18,15 +18,7 @@ jobs:
           GIT_DEFAULT_HASH: sha256
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-          cache: maven
-      - run: sudo apt-get update -qq && sudo apt-get install -y libclang-dev redis-tools
+      - run: sudo apt-get update -qq && sudo apt-get install -y libclang-dev
       # The version and components come from rust-toolchain.toml.
       - run: rustup toolchain install
       # Restores the dependencies' build output, so each run compiles only the workspace crates.
@@ -46,22 +38,23 @@ jobs:
           disable_search: true
           disable_telem: true
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
-      - run: tests/integration/run.sh
-      - name: Run TinkerPop 3.8 compatibility suite
-        run: tests/compat/run.sh
-      - name: Upload compatibility results
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: compat-results
-          path: target/compat/
-          if-no-files-found: ignore
 
-  redis:
+  # The live suites take most of CI's time, so each server/suite pair runs on its own runner.
+  live:
+    name: ${{ matrix.suite }} (${{ matrix.server }})
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        server: [valkey, redis]
+        suite: [integration, compat]
+        include:
+          - server: redis
+            image: falkordb/falkordb:6.4.0-redis@sha256:1b91c60c377b91a444e7b9dbc6c43afe5fb00134b5f007dd415b3f1010ebbc29
     env:
-      FALKORGREMLIN_IMAGE: falkordb/falkordb:6.4.0-redis@sha256:1b91c60c377b91a444e7b9dbc6c43afe5fb00134b5f007dd415b3f1010ebbc29
+      # Empty = the scripts' default, FalkorDB 6.4.0 on Valkey.
+      FALKORGREMLIN_IMAGE: ${{ matrix.image }}
     steps:
       - uses: actions/checkout@v4
         env:
@@ -79,5 +72,16 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y libclang-dev redis-tools
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: tests/integration/run.sh
-      - run: tests/compat/run.sh
+      - name: Run integration checks
+        if: matrix.suite == 'integration'
+        run: tests/integration/run.sh
+      - name: Run TinkerPop 3.8 compatibility suite
+        if: matrix.suite == 'compat'
+        run: tests/compat/run.sh
+      - name: Upload compatibility results
+        if: failure() && matrix.suite == 'compat'
+        uses: actions/upload-artifact@v4
+        with:
+          name: compat-results-${{ matrix.server }}
+          path: target/compat/
+          if-no-files-found: ignore
