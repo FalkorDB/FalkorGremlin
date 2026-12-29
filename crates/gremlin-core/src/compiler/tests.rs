@@ -105,6 +105,66 @@ fn where_by_requires_a_single_property_key_and_a_label_predicate() {
 }
 
 #[test]
+fn enforces_the_shared_nested_traversal_budget() {
+    let vertex = step("V", vec![]);
+    let identities = |count| vec![step("identity", vec![]); count];
+    for extra in [0, 1] {
+        let mut comparison = identities(MAX_NESTED_STEPS - 3 + extra);
+        comparison.extend([
+            step("where", vec![predicate(false, "eq", vec![string("a")])]),
+            step("by", vec![string("name")]),
+        ]);
+        let local = vec![
+            vertex.clone(),
+            step(
+                "local",
+                vec![nested(identities(MAX_NESTED_STEPS - 1 + extra))],
+            ),
+        ];
+        let where_by = vec![
+            vertex.clone(),
+            step("as", vec![string("a")]),
+            step("filter", vec![nested(comparison)]),
+        ];
+        let projection = vec![
+            vertex.clone(),
+            step("project", vec![string("a")]),
+            step("by", vec![nested(identities(MAX_NESTED_STEPS - 1 + extra))]),
+        ];
+        let inner_repeat = nested(vec![
+            step("repeat", vec![nested(identities(MAX_NESTED_STEPS / 2 - 4))]),
+            step("times", vec![Value::Int(1)]),
+        ]);
+        let mut repeat = vec![
+            vertex.clone(),
+            step("repeat", vec![inner_repeat]),
+            step("times", vec![Value::Int(2)]),
+        ];
+        if extra == 1 {
+            // An empty branch costs one step after both iterations used the entire budget.
+            repeat.push(step("where", vec![nested(vec![])]));
+        }
+        for (name, steps) in [
+            ("local", local),
+            ("where by", where_by),
+            ("project", projection),
+            ("repeat", repeat),
+        ] {
+            let compiled = compile(&request(steps));
+            if extra == 0 {
+                assert!(compiled.is_ok(), "{name}: {compiled:?}");
+            } else {
+                let message = compiled.unwrap_err().to_string();
+                assert!(
+                    message.starts_with("Nested traversals are limited to 64 steps"),
+                    "{name}: {message}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn rejects_unsupported_property_filter_arguments_and_mutations() {
     for (operator, arguments) in [
         ("hasKey", vec![]),

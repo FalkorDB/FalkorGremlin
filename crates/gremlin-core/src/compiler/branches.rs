@@ -23,9 +23,7 @@ impl Compiler {
             Value::Bytecode { steps, sources } if sources.is_empty() => steps,
             _ => return Err(QueryError(format!("{step} requires anonymous traversals"))),
         };
-        // Each branch costs a step, so empty branches cannot multiply the query for free.
-        self.nested_steps += steps.len() + 1;
-        if self.nested_steps > MAX_NESTED_STEPS {
+        if !self.allocation.charge(steps) {
             return Err(QueryError(format!(
                 "Nested traversals are limited to {MAX_NESTED_STEPS} steps in total"
             )));
@@ -35,18 +33,8 @@ impl Compiler {
             // An importing WITH cannot carry WHERE, so a second one accepts the first filter.
             clauses: format!("WITH {bound} WITH {bound} "),
             predicates: guard.into_iter().collect(),
-            params: std::mem::take(&mut self.params),
-            bound: self.bound.clone(),
-            current: self.current.clone(),
-            kind: self.kind,
-            edge: self.edge.clone(),
-            result_kind: self.result_kind,
-            variable_index: self.variable_index,
-            labels: self.labels.clone(),
-            nested_steps: self.nested_steps,
             nested: true,
-            loops: self.loops,
-            ..Compiler::new()
+            ..self.subquery()
         };
         branch.nested_steps(steps, step)?;
         branch.flush_predicates();
@@ -58,9 +46,7 @@ impl Compiler {
 
     /// Takes back the parameters and counters that a finished branch extended.
     pub(super) fn join(&mut self, branch: Compiler) {
-        self.params = branch.params;
-        self.variable_index = branch.variable_index;
-        self.nested_steps = branch.nested_steps;
+        self.allocation = branch.allocation;
     }
 
     /// The branch's clauses, with a projected value bound to `value`.

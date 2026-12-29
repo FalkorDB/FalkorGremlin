@@ -182,10 +182,33 @@ fn by_modulators<'a>(
     std::iter::from_fn(|| remaining.next_if(|next| next.operator == "by")).collect()
 }
 
+#[derive(Default)]
+struct Allocation {
+    params: Vec<Scalar>,
+    variable_index: usize,
+    nested_steps: usize,
+}
+
+impl Allocation {
+    fn subquery(&mut self) -> Self {
+        Self {
+            params: std::mem::take(&mut self.params),
+            variable_index: self.variable_index,
+            nested_steps: self.nested_steps,
+        }
+    }
+
+    fn charge(&mut self, steps: &[Instruction]) -> bool {
+        // Each branch costs a step, so empty branches cannot multiply the query for free.
+        self.nested_steps += steps.len() + 1;
+        self.nested_steps <= MAX_NESTED_STEPS
+    }
+}
+
 struct Compiler {
     clauses: String,
     predicates: Vec<String>,
-    params: Vec<Scalar>,
+    allocation: Allocation,
     bound: Vec<String>,
     current: String,
     kind: Element,
@@ -213,7 +236,6 @@ struct Compiler {
     simple: usize,
     /// Branches visit different elements, so the path after them is not known statically.
     path_lost: bool,
-    nested_steps: usize,
     /// The variables of a `match()` whose map of them is not compiled yet, because the next steps
     /// may use only some of them.
     matched: Option<Vec<String>>,
@@ -249,7 +271,6 @@ struct Compiler {
     terminal: bool,
     drop_null: bool,
     max_results: usize,
-    variable_index: usize,
     /// FalkorDB collapses parallel edges whose alias is never referenced, so traversed edges
     /// must be projected before the result to preserve Gremlin traverser multiplicity.
     project_edges: bool,
@@ -260,7 +281,7 @@ impl Compiler {
         Self {
             clauses: String::new(),
             predicates: Vec::new(),
-            params: Vec::new(),
+            allocation: Allocation::default(),
             bound: Vec::new(),
             current: String::new(),
             kind: Element::Vertex,
@@ -279,7 +300,6 @@ impl Compiler {
             labels: Vec::new(),
             simple: 0,
             path_lost: false,
-            nested_steps: 0,
             matched: None,
             shifts: Vec::new(),
             ended_early: false,
@@ -299,14 +319,28 @@ impl Compiler {
             terminal: false,
             drop_null: false,
             max_results: 10_000,
-            variable_index: 0,
             project_edges: false,
         }
     }
 
+    /// Starts a subquery at the current traverser. Callers decide whether it follows the same path.
+    fn subquery(&mut self) -> Self {
+        Self {
+            allocation: self.allocation.subquery(),
+            bound: self.bound.clone(),
+            current: self.current.clone(),
+            kind: self.kind,
+            edge: self.edge.clone(),
+            result_kind: self.result_kind,
+            labels: self.labels.clone(),
+            loops: self.loops,
+            ..Self::new()
+        }
+    }
+
     fn parameter(&mut self, value: Scalar) -> String {
-        let name = format!("p{}", self.params.len());
-        self.params.push(value);
+        let name = format!("p{}", self.allocation.params.len());
+        self.allocation.params.push(value);
         format!("${name}")
     }
 
@@ -336,8 +370,8 @@ impl Compiler {
     }
 
     fn fresh(&mut self, prefix: char) -> String {
-        let name = format!("{prefix}{}", self.variable_index);
-        self.variable_index += 1;
+        let name = format!("{prefix}{}", self.allocation.variable_index);
+        self.allocation.variable_index += 1;
         name
     }
 
@@ -390,7 +424,7 @@ impl Compiler {
                 first.operator
             )));
         }
-        self.variable_index = 1;
+        self.allocation.variable_index = 1;
         if edges {
             let out_vertex = "v0".to_owned();
             let edge = self.fresh('e');
@@ -780,7 +814,7 @@ impl Compiler {
 
     fn finish(&self, query: String, kind: ResultKind, is_write: bool) -> CompiledQuery {
         let mut params = String::new();
-        for (index, value) in self.params.iter().enumerate() {
+        for (index, value) in self.allocation.params.iter().enumerate() {
             params.push_str(&format!("p{index}={} ", cypher_literal(value)));
         }
         CompiledQuery {
