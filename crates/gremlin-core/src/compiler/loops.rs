@@ -171,22 +171,21 @@ impl Compiler {
         let clauses = self.clauses.clone();
         let predicates = self.predicates.clone();
         let bound = self.bound.clone();
-        let (params, project_edges) = (self.params.len(), self.project_edges);
+        let (params, project_edges) = (self.allocation.params.len(), self.project_edges);
         // The same steps may already count, so this has a limit of its own.
-        let nested_steps = std::mem::take(&mut self.nested_steps);
+        let nested_steps = std::mem::take(&mut self.allocation.nested_steps);
         self.condition(condition, "repeat()")?;
         self.clauses = clauses;
         self.predicates = predicates;
         self.bound = bound;
-        self.params.truncate(params);
+        self.allocation.params.truncate(params);
         self.project_edges = project_edges;
-        self.nested_steps = nested_steps;
+        self.allocation.nested_steps = nested_steps;
         Ok(())
     }
 
     pub(super) fn count_steps(&mut self, steps: &[Instruction]) -> Result<(), QueryError> {
-        self.nested_steps += steps.len() + 1;
-        if self.nested_steps > MAX_NESTED_STEPS {
+        if !self.allocation.charge(steps) {
             return Err(QueryError(format!(
                 "Nested traversals are limited to {MAX_NESTED_STEPS} steps in total, where repeat() counts its steps once per loop"
             )));
@@ -198,27 +197,17 @@ impl Compiler {
     /// clauses start, and takes the parameters back with `join()`.
     pub(super) fn on_same_path(&mut self) -> Compiler {
         Compiler {
-            params: std::mem::take(&mut self.params),
-            bound: self.bound.clone(),
-            current: self.current.clone(),
-            kind: self.kind,
-            edge: self.edge.clone(),
-            result_kind: self.result_kind,
-            variable_index: self.variable_index,
             history: self.history.clone(),
-            labels: self.labels.clone(),
             simple: self.simple,
             path_lost: self.path_lost,
             shifts: self.shifts.clone(),
             ended_early: self.ended_early,
             imported: self.bound.clone(),
             can_end_early: self.can_end_early,
-            nested_steps: self.nested_steps,
             nested: self.nested,
-            loops: self.loops,
             max_results: self.max_results,
             is_write: self.is_write,
-            ..Compiler::new()
+            ..self.subquery()
         }
     }
 
