@@ -1,6 +1,7 @@
 //! Steps that turn elements into values: labels, `select()`, `path()`, and properties.
 
 use super::*;
+use crate::result_tag::{EDGE, LIST, VALUE, VERTEX};
 
 impl Compiler {
     pub(super) fn label_step(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
@@ -57,14 +58,14 @@ impl Compiler {
         match args {
             [] => Ok(match &binding.edge {
                 Some(edge) => format!(
-                    "[1, id({variable}), type({variable}), id({in_vertex}), coalesce(head(labels({in_vertex})), ''), id({out_vertex}), coalesce(head(labels({out_vertex})), '')]",
+                    "[{EDGE}, id({variable}), type({variable}), id({in_vertex}), coalesce(head(labels({in_vertex})), ''), id({out_vertex}), coalesce(head(labels({out_vertex})), '')]",
                     in_vertex = edge.in_vertex,
                     out_vertex = edge.out_vertex
                 ),
-                None => format!("[0, id({variable}), {}]", label_expression(binding)),
+                None => format!("[{VERTEX}, id({variable}), {}]", label_expression(binding)),
             }),
-            [Value::Token(Token::Id)] => Ok(format!("[2, id({variable})]")),
-            [Value::Token(Token::Label)] => Ok(format!("[2, {}]", label_expression(binding))),
+            [Value::Token(Token::Id)] => Ok(format!("[{VALUE}, id({variable})]")),
+            [Value::Token(Token::Label)] => Ok(format!("[{VALUE}, {}]", label_expression(binding))),
             [Value::String(key)] => {
                 let expression = format!("{variable}.{}", cypher_identifier(key)?);
                 // Gremlin drops traversers for which a by() modulator produces nothing.
@@ -72,7 +73,7 @@ impl Compiler {
                     Some(present) => format!("(NOT ({present}) OR {expression} IS NOT NULL)"),
                     None => format!("{expression} IS NOT NULL"),
                 });
-                Ok(format!("[2, {expression}]"))
+                Ok(format!("[{VALUE}, {expression}]"))
             }
             _ => Err(QueryError(
                 "This by() supports a property key, T.id, or T.label".into(),
@@ -196,7 +197,7 @@ impl Compiler {
                 [Value::String(key)] => {
                     let expression = format!("{}.{}", binding.variable, cypher_identifier(key)?);
                     shapes.push(Shape::Value);
-                    format!("CASE WHEN {expression} IS NOT NULL THEN [2, {expression}] END")
+                    format!("CASE WHEN {expression} IS NOT NULL THEN [{VALUE}, {expression}] END")
                 }
                 [] | [Value::Token(Token::Id | Token::Label)] => {
                     shapes.push(Shape::of_modulator(args));
@@ -253,7 +254,7 @@ impl Compiler {
             _ => Shape::Object,
         };
         let object = if branch.kind == Element::Value {
-            format!("[2, {value}]")
+            format!("[{VALUE}, {value}]")
         } else {
             let binding = Binding {
                 present: None,
@@ -268,13 +269,13 @@ impl Compiler {
         let (body, object) = match reducer {
             Some("count") => (
                 format!("WITH {object} AS object RETURN count(object) AS {output}"),
-                format!("[2, {output}]"),
+                format!("[{VALUE}, {output}]"),
             ),
             Some(_) => {
                 self.nested_lists = true;
                 (
                     format!("WITH {object} AS object RETURN collect(object) AS {output}"),
-                    format!("[3, {output}]"),
+                    format!("[{LIST}, {output}]"),
                 )
             }
             None => (

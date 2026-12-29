@@ -1,6 +1,7 @@
 mod compiler;
 mod options;
 mod protocol;
+pub mod result_tag;
 mod value;
 
 pub use compiler::{
