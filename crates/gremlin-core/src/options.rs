@@ -172,6 +172,53 @@ mod tests {
     }
 
     #[test]
+    fn compilation_returns_validated_metadata_and_preserves_error_order() {
+        use crate::{compile_request, compile_with_result_limit};
+
+        let mut request = request(
+            Some(("withStrategies", "batchSize", Value::Int(9))),
+            &[
+                ("batchSize", Value::Int(2)),
+                (
+                    "aliases",
+                    Value::Map(BTreeMap::from([(
+                        "g".into(),
+                        Value::String("social network".into()),
+                    )])),
+                ),
+            ],
+        );
+        let Some(Value::Bytecode { steps, .. }) = request.args.get_mut("gremlin") else {
+            unreachable!("the test request has bytecode");
+        };
+        steps.push(Instruction {
+            operator: "V".into(),
+            args: Vec::new(),
+        });
+
+        let compiled = compile_request(&request, 20).unwrap();
+        assert_eq!(compiled.graph, "social network");
+        assert_eq!(compiled.options.batch_size, Some(2));
+        assert_eq!(compiled.query.max_results, 20);
+        assert_eq!(
+            compiled.query,
+            compile_with_result_limit(&request, 20).unwrap()
+        );
+
+        request.args.insert("aliases".into(), Value::Null);
+        request.args.insert("batchSize".into(), Value::Int(0));
+        assert_eq!(
+            compile_request(&request, 20).unwrap_err().0,
+            "batchSize must be a positive integer"
+        );
+        request.args.remove("batchSize");
+        assert_eq!(
+            compile_request(&request, 20).unwrap_err().0,
+            "Traversal aliases must be a map"
+        );
+    }
+
+    #[test]
     fn reads_the_graph_name() {
         let named = |aliases| request(None, &[("aliases", aliases)]);
         let map = |entries: &[(&str, Value)]| {

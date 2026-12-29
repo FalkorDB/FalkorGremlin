@@ -6,9 +6,9 @@ use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use futures_util::{SinkExt, StreamExt};
 use gremlin_core::{
-    compile_with_result_limit, decode_request, encode_authenticate, encode_batches, encode_error,
-    encode_success, graph_name, is_graph_name, request_id, request_options, CompiledQuery,
-    GraphValue, Request, Value,
+    compile_request, decode_request, encode_authenticate, encode_batches, encode_error,
+    encode_success, is_graph_name, request_id, CompiledQuery, CompiledRequest, GraphValue, Request,
+    Value,
 };
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
@@ -702,17 +702,17 @@ async fn execute_request(
         )
     };
     let reject = |message: &str| failure(498, message, Outcome::Rejected);
-    let compiled = compile_with_result_limit(&request, config.max_results);
-    let (compiled, options) = match (compiled, request_options(&request)) {
-        (Ok(compiled), Ok(options)) => (compiled, options),
-        (Err(error), _) | (_, Err(error)) => return reject(&error.to_string()),
-    };
-    let graph = match graph_name(&request) {
-        Ok(name) => match config.served_graph(name) {
-            Ok(graph) => graph,
-            Err(error) => return reject(&error),
-        },
+    let CompiledRequest {
+        query: compiled,
+        options,
+        graph,
+    } = match compile_request(&request, config.max_results) {
+        Ok(compiled) => compiled,
         Err(error) => return reject(&error.to_string()),
+    };
+    let graph = match config.served_graph(graph) {
+        Ok(graph) => graph,
+        Err(error) => return reject(&error),
     };
     if compiled.is_write && !config.allow_writes {
         return reject("Gremlin writes are disabled");
