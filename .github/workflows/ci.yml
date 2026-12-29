@@ -17,6 +17,7 @@ jobs:
         env:
           GIT_DEFAULT_HASH: sha256
         with:
+          fetch-depth: 0
           persist-credentials: false
       - run: sudo apt-get update -qq && sudo apt-get install -y libclang-dev
       # The version and components come from rust-toolchain.toml.
@@ -28,13 +29,76 @@ jobs:
         with:
           tool: cargo-llvm-cov@0.9.4
       - run: cargo fmt --all -- --check
+      - name: Check out the pinned Auryn action
+        id: auryn-checkout
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          repository: FalkorDB/auryn-test-impact
+          ref: 8db9dd5e09e2cfce41d301788cd1cf07f606e45c # v1.15.1
+          path: .auryn-test-impact-action
+          persist-credentials: false
+      - name: Capture PR reports as text
+        id: auryn-capture
+        if: steps.auryn-checkout.outcome == 'success'
+        continue-on-error: true
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          action = Path(".auryn-test-impact-action/action.yml")
+          content = action.read_text(encoding="utf-8")
+          command = '"$GITHUB_ACTION_PATH/scripts/run.sh"'
+          if content.count(command) != 1:
+              raise SystemExit("Review the PR summary handling when updating the Auryn action")
+          # Auryn action 1.15.1 renders PR-controlled paths and reasons directly into Markdown.
+          capture = 'GITHUB_STEP_SUMMARY="$RUNNER_TEMP/auryn-pr-report.txt"'
+          action.write_text(content.replace(command, f"{capture} {command}"), encoding="utf-8")
+          PY
+      - name: Select affected Rust tests
+        id: auryn
+        if: steps.auryn-capture.outcome == 'success'
+        continue-on-error: true
+        uses: ./.auryn-test-impact-action
+        with:
+          auryn-version: '1.15.0'
+          runners: cargo
+          languages: rust
+          comment: 'false'
+      - name: Publish the PR report as plain text
+        if: steps.auryn.outcome == 'success'
+        continue-on-error: true
+        run: |
+          python3 - <<'PY'
+          from html import escape
+          import os
+          from pathlib import Path
+
+          report = Path(os.environ["RUNNER_TEMP"]) / "auryn-pr-report.txt"
+          with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as summary:
+              summary.write("### Auryn test impact\n\n<pre>\n")
+              summary.write(escape(report.read_text(encoding="utf-8", errors="replace")))
+              summary.write("\n</pre>\n")
+          PY
       - name: Run Rust tests with coverage
-        run: cargo llvm-cov --locked --workspace --lcov --output-path target/lcov.info
+        id: rust-coverage
+        env:
+          # Keep the Cargo layout cargo-llvm-cov can use for list-then-run coverage.
+          __CARGO_TEMPORARY_BUILD_DIR_NEW_LAYOUT_OPT_OUT: '1'
+          AURYN_OUTCOME: ${{ steps.auryn.outcome }}
+          AURYN_RUN_ALL: ${{ steps.auryn.outputs.run-all }}
+          AURYN_TOTAL: ${{ steps.auryn.outputs.total }}
+          AURYN_SELECTED: ${{ steps.auryn.outputs.selected }}
+          AURYN_TESTS_FILE: ${{ steps.auryn.outputs.tests-file }}
+        run: python3 .github/scripts/rust-coverage.py
       - name: Upload Rust coverage to Codecov
+        if: steps.rust-coverage.outputs.flag != ''
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: target/lcov.info
+          flags: ${{ steps.rust-coverage.outputs.flag }}
           disable_search: true
           disable_telem: true
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings

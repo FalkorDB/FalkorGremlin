@@ -1,7 +1,6 @@
 name: Test impact
 
 on:
-  pull_request:
   push:
     branches: [main]
   workflow_dispatch:
@@ -11,11 +10,11 @@ permissions:
 
 concurrency:
   group: test-impact-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 jobs:
   rust-test-impact:
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -29,51 +28,14 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install Rust test prerequisites
-        if: github.event_name != 'pull_request'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y libclang-dev
           rustup toolchain install
-      - name: Check out the pinned Auryn action
-        uses: actions/checkout@v4
-        with:
-          repository: FalkorDB/auryn-test-impact
-          ref: 8db9dd5e09e2cfce41d301788cd1cf07f606e45c # v1.15.1
-          path: .auryn-test-impact-action
-          persist-credentials: false
-      - name: Capture PR reports as text
-        if: github.event_name == 'pull_request'
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-
-          action = Path(".auryn-test-impact-action/action.yml")
-          content = action.read_text(encoding="utf-8")
-          command = '"$GITHUB_ACTION_PATH/scripts/run.sh"'
-          if content.count(command) != 1:
-              raise SystemExit("Review the PR summary handling when updating the Auryn action")
-          # Auryn action 1.15.1 renders PR-controlled paths and reasons directly into Markdown.
-          capture = 'GITHUB_STEP_SUMMARY="$RUNNER_TEMP/auryn-pr-report.txt"'
-          action.write_text(content.replace(command, f"{capture} {command}"), encoding="utf-8")
-          PY
-      - name: Record or report Rust test impact
-        uses: ./.auryn-test-impact-action
+      - name: Record Rust test coverage
+        uses: FalkorDB/auryn-test-impact@8db9dd5e09e2cfce41d301788cd1cf07f606e45c # v1.15.1
         with:
           auryn-version: '1.15.0'
           runners: cargo
           languages: rust
           comment: 'false'
-      - name: Publish the PR report as plain text
-        if: github.event_name == 'pull_request'
-        run: |
-          python3 - <<'PY'
-          from html import escape
-          import os
-          from pathlib import Path
-
-          report = Path(os.environ["RUNNER_TEMP"]) / "auryn-pr-report.txt"
-          with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as summary:
-              summary.write("### Auryn test impact\n\n<pre>\n")
-              summary.write(escape(report.read_text(encoding="utf-8", errors="replace")))
-              summary.write("\n</pre>\n")
-          PY

@@ -1,0 +1,4 @@
+flag_management:
+  individual_flags:
+    - name: rust
+      carryforward: true
