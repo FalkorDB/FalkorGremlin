@@ -11,7 +11,7 @@ RUN RUSTUP_TOOLCHAIN=1.100.1 cargo build --locked --release -p falkorgremlin-mod
 FROM scratch AS module
 COPY --from=build /src/target/release/libfalkorgremlin_module.so /
 
-FROM falkordb/falkordb:6.4.0@sha256:581f33b16b77e4eaf07ad5c862c470d02bd53113b06aad9b8030620e730d8977
+FROM falkordb/falkordb:6.4.2@sha256:3a6c93812690b582ce53557111b00511f678c7a00537c2b3743d11635b1e86e6
 COPY LICENSE /usr/share/doc/falkorgremlin/LICENSE
 COPY --chmod=755 packaging/run-gremlin.sh /usr/local/bin/run-gremlin.sh
 COPY --from=module --chmod=755 /libfalkorgremlin_module.so /usr/local/lib/libfalkorgremlin_module.so

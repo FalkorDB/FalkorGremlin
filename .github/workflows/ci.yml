@@ -115,9 +115,9 @@ jobs:
         suite: [integration, compat]
         include:
           - server: redis
-            image: falkordb/falkordb:6.4.0-redis@sha256:1b91c60c377b91a444e7b9dbc6c43afe5fb00134b5f007dd415b3f1010ebbc29
+            image: falkordb/falkordb:6.4.2-redis@sha256:87865e049048085a0186ac8517c30624f38d5970d47451b7594aa1aec9ea59ee
     env:
-      # Empty = the scripts' default, FalkorDB 6.4.0 on Valkey.
+      # Empty = the scripts' default, FalkorDB 6.4.2 on Valkey.
       FALKORGREMLIN_IMAGE: ${{ matrix.image }}
     steps:
       - uses: actions/checkout@v4
