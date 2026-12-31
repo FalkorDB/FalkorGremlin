@@ -1,6 +1,7 @@
 //! Compiles Gremlin bytecode to one parameterized Cypher query.
 
 mod branches;
+mod clauses;
 mod collections;
 mod filters;
 mod local;
@@ -17,6 +18,7 @@ use crate::options::{graph_name, request_options, RequestOptions};
 use crate::protocol::{Column, Instruction, Merge, Order, Request, Scope, Value};
 use crate::{Direction, Token};
 use branches::identity;
+use clauses::{Clauses, Pattern, Variable};
 use collections::Shape;
 use results::reduce_clause;
 use std::collections::VecDeque;
@@ -214,11 +216,7 @@ impl Allocation {
 }
 
 struct Compiler {
-    clauses: String,
-    /// Where a label can be added to each new variable of the last MATCH, as offsets in `clauses`.
-    slots: Vec<(String, usize)>,
-    /// The length of `clauses` after the last MATCH. Once a clause follows, the slots are closed.
-    match_end: usize,
+    clauses: Clauses,
     predicates: Vec<String>,
     allocation: Allocation,
     bound: Vec<String>,
@@ -291,9 +289,7 @@ struct Compiler {
 impl Compiler {
     fn new() -> Self {
         Self {
-            clauses: String::new(),
-            slots: Vec::new(),
-            match_end: 0,
+            clauses: Clauses::default(),
             predicates: Vec::new(),
             allocation: Allocation::default(),
             bound: Vec::new(),
@@ -395,66 +391,12 @@ impl Compiler {
         self.fresh('v')
     }
 
-    /// Adds a MATCH. `variables` are the ones it introduces, which can still get a label.
-    fn push_match(&mut self, pattern: &str, variables: &[&str]) {
-        self.clauses.push_str("MATCH ");
-        let start = self.clauses.len();
-        self.clauses.push_str(pattern);
-        self.clauses.push(' ');
-        self.match_end = self.clauses.len();
-        self.slots = variables
-            .iter()
-            .filter_map(|variable| {
-                let end = [')', ']']
-                    .iter()
-                    .find_map(|close| pattern.find(&format!("{variable}{close}")))?;
-                Some(((*variable).to_owned(), start + end + variable.len()))
-            })
-            .collect();
-    }
-
-    /// Starts the query text again. Label positions in the old text would be wrong in the new one.
-    fn replace_clauses(&mut self, clauses: String) {
-        self.clauses = clauses;
-        self.slots.clear();
-    }
-
-    /// Requires one of these labels in the MATCH that introduced the variable, where FalkorDB can
-    /// use its label matrices and indexes. Returns false if they need a test in WHERE instead.
-    fn match_labels(&mut self, variable: &str, labels: &[&str]) -> bool {
-        if self.clauses.len() != self.match_end {
-            return false;
-        }
-        let Some(slot) = self.slots.iter().position(|(name, _)| name == variable) else {
-            return false;
-        };
-        let mut names = Vec::with_capacity(labels.len());
-        for label in labels {
-            let Some(name) = quoted_label(label) else {
-                return false;
-            };
-            if !names.contains(&name) {
-                names.push(name);
-            }
-        }
-        let text = format!(":{}", names.join("|"));
-        let (_, offset) = self.slots.swap_remove(slot);
-        self.clauses.insert_str(offset, &text);
-        self.match_end += text.len();
-        for (_, other) in &mut self.slots {
-            if *other > offset {
-                *other += text.len();
-            }
-        }
-        true
-    }
-
     /// Attaches pending predicates to the preceding MATCH clauses.
     fn flush_predicates(&mut self) {
         if !self.predicates.is_empty() {
             self.clauses.push_str("WHERE ");
             self.clauses.push_str(&self.predicates.join(" AND "));
-            self.clauses.push(' ');
+            self.clauses.push_str(" ");
             self.predicates.clear();
         }
     }
@@ -472,7 +414,7 @@ impl Compiler {
         variable
     }
 
-    fn start(&mut self, first: &Instruction) -> Result<String, QueryError> {
+    fn start(&mut self, first: &Instruction) -> Result<(), QueryError> {
         let edges = match first.operator.as_str() {
             "V" => false,
             "E" => true,
@@ -493,10 +435,12 @@ impl Compiler {
             let out_vertex = "v0".to_owned();
             let edge = self.fresh('e');
             let in_vertex = self.fresh_vertex();
-            self.push_match(
-                &format!("({out_vertex})-[{edge}]->({in_vertex})"),
-                &[&out_vertex, &edge, &in_vertex],
-            );
+            self.clauses.push_match(Pattern::Edge {
+                from: Variable::new(&out_vertex),
+                edge: Variable::new(&edge),
+                to: Variable::new(&in_vertex),
+                directed: true,
+            });
             self.project_edges = true;
             self.bound = vec![out_vertex.clone(), edge.clone(), in_vertex.clone()];
             self.current = edge;
@@ -509,11 +453,12 @@ impl Compiler {
             });
         } else {
             self.current = "v0".into();
-            self.push_match("(v0)", &["v0"]);
+            self.clauses
+                .push_match(Pattern::Vertex(Variable::new("v0")));
             self.bound = vec!["v0".into()];
         }
         if first.args.is_empty() {
-            return Ok(String::new());
+            return Ok(());
         }
         let mut ids = Vec::with_capacity(first.args.len());
         for id in &first.args {
@@ -527,7 +472,7 @@ impl Compiler {
         }
         self.predicates
             .push(format!("id({}) = requested_id", self.current));
-        self.replace_clauses(format!(
+        self.clauses = Clauses::from(format!(
             "UNWIND [{}] AS requested_id {}",
             ids.join(", "),
             self.clauses
@@ -538,14 +483,14 @@ impl Compiler {
         self.clauses
             .push_str(&format!("WITH {} ", self.bound.join(", ")));
         self.project_edges = false;
-        Ok(String::new())
+        Ok(())
     }
 
     fn compile(mut self, instructions: &[Instruction]) -> Result<CompiledQuery, QueryError> {
         let Some(first) = instructions.first() else {
             return Err(QueryError("Traversal bytecode must contain V()".into()));
         };
-        let prefix = self.start(first)?;
+        self.start(first)?;
         self.visit();
 
         let mut remaining = instructions[1..].iter().peekable();
@@ -633,7 +578,7 @@ impl Compiler {
             self.clauses
                 .push_str(&format!("WITH {} ", self.bound.join(", ")));
         }
-        let mut query = format!("{prefix}{}", self.clauses);
+        let mut query = self.clauses.to_string();
         if self.drop && matches!(self.result_kind, ResultKind::Properties { .. }) {
             let variable = &self.current;
             let removals = if self.property_keys.is_empty() {
@@ -1061,16 +1006,6 @@ fn cypher_literal(value: &Scalar) -> String {
             encoded
         }
     }
-}
-
-/// A label or relationship type for a pattern, unless FalkorDB cannot express it as an identifier.
-fn quoted_label(label: &str) -> Option<String> {
-    // FalkorDB rejects longer identifiers, and has no way to escape a backtick inside one.
-    const MAX_IDENTIFIER: usize = 512;
-    let plain = !label.is_empty()
-        && label.len() <= MAX_IDENTIFIER
-        && !label.chars().any(|ch| ch == '`' || ch.is_control());
-    plain.then(|| format!("`{label}`"))
 }
 
 fn cypher_identifier(value: &str) -> Result<String, QueryError> {

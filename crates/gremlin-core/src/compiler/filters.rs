@@ -33,7 +33,8 @@ impl Compiler {
             .collect::<Option<Vec<_>>>();
         // A pattern can require any of several relationship types, but not any of several labels.
         if names.is_some_and(|names| {
-            (names.len() == 1 || self.kind == Element::Edge) && self.match_labels(&variable, &names)
+            (names.len() == 1 || self.kind == Element::Edge)
+                && self.clauses.match_labels(&variable, &names)
         }) {
             return Ok(());
         }

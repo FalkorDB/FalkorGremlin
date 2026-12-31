@@ -1,6 +1,6 @@
 //! Connections to the local Valkey server and, in a cluster, to the nodes it redirects to.
 
-use crate::backend::{write_command, RespDecoder, RespReply, MAX_RESPONSE_BYTES};
+use crate::resp::{write_command, RespDecoder, RespReply, MAX_RESPONSE_BYTES};
 use redis::Value as RedisValue;
 use std::collections::HashMap;
 use std::sync::Arc;

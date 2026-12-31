@@ -24,14 +24,18 @@ impl Compiler {
         let next = self.fresh_vertex();
         let edge = self.fresh('e');
         let operator = instruction.operator.as_str();
-        let pattern = if operator.starts_with("out") {
-            format!("({from})-[{edge}]->({next})")
-        } else if operator.starts_with("in") {
-            format!("({next})-[{edge}]->({from})")
+        let (start, end) = (Variable::bound(&from), Variable::new(&next));
+        let (first, last) = if operator.starts_with("in") {
+            (end, start)
         } else {
-            format!("({from})-[{edge}]-({next})")
+            (start, end)
         };
-        self.push_match(&pattern, &[&edge, &next]);
+        self.clauses.push_match(Pattern::Edge {
+            from: first,
+            edge: Variable::new(&edge),
+            to: last,
+            directed: !operator.starts_with("both"),
+        });
         self.project_edges = true;
         self.bound.push(edge.clone());
         self.bound.push(next.clone());
@@ -47,7 +51,7 @@ impl Compiler {
                 };
                 labels.push(label.as_str());
             }
-            if !self.match_labels(&edge, &labels) {
+            if !self.clauses.match_labels(&edge, &labels) {
                 let labels = labels
                     .into_iter()
                     .map(|label| self.parameter(Scalar::String(label.to_owned())))

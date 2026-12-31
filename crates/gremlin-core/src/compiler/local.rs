@@ -35,7 +35,7 @@ impl Compiler {
         self.close_clause();
         let base = self.bound.join(", ");
         let mut inner = self.on_same_path();
-        inner.replace_clauses(format!("WITH {base} WITH {base} "));
+        inner.clauses = format!("WITH {base} WITH {base} ").into();
         let (steps, count) = match steps.split_last() {
             Some((last, steps)) if last.operator == "count" => {
                 if !last.args.is_empty() {

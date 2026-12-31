@@ -157,12 +157,12 @@ pub fn request_id(bytes: &[u8]) -> Option<[u8; 16]> {
 }
 
 pub fn encode_authenticate(id: [u8; 16]) -> Vec<u8> {
-    encode_response(id, 407, None, None)
+    encode_empty_response(id, 407, None)
 }
 
 pub fn encode_error(id: [u8; 16], status: i32, message: &str) -> Vec<u8> {
     let message = message.chars().take(4096).collect::<String>();
-    encode_response(id, status, Some(&message), None)
+    encode_empty_response(id, status, Some(&message))
 }
 
 pub fn encode_success(id: [u8; 16], values: &[GraphValue]) -> Result<Vec<u8>, String> {
@@ -197,24 +197,9 @@ fn encode_results(id: [u8; 16], status: i32, values: &[GraphValue]) -> Result<Ve
     Ok(out)
 }
 
-fn encode_response(
-    id: [u8; 16],
-    status: i32,
-    message: Option<&str>,
-    data: Option<&[GraphValue]>,
-) -> Vec<u8> {
+fn encode_empty_response(id: [u8; 16], status: i32, message: Option<&str>) -> Vec<u8> {
     let mut out = response_header(id, status, message);
-    if let Some(values) = data {
-        out.extend_from_slice(&[TYPE_LIST, 0]);
-        let _ = write_length(values.len(), &mut out);
-        for value in values {
-            out.extend_from_slice(&[TYPE_TRAVERSER, 0]);
-            out.extend_from_slice(&1_i64.to_be_bytes());
-            let _ = write_graph_value(value, &mut out);
-        }
-    } else {
-        out.extend_from_slice(&[TYPE_NULL, 1]);
-    }
+    out.extend_from_slice(&[TYPE_NULL, 1]);
     out
 }
 
