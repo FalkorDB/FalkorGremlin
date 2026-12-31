@@ -20,7 +20,8 @@ Results of running the upstream Apache TinkerPop 3.8.3 Gherkin feature suite (`g
 | WebSocket, sessionless, SASL PLAIN authentication | Supported |
 | GraphBinary v1 | Supported for the value types listed in the README; other types are rejected with status 498 |
 | GraphSON, scripts, sessions, transactions | Unsupported (not exercised by the suite) |
-| Traversal strategies and source instructions | Unsupported (rejected with status 498) |
+| Traversal source `with()` options (`OptionsStrategy`) | Supported for the options listed in the README; other options are rejected with status 498 |
+| Other traversal strategies and source instructions | Unsupported (rejected with status 498) |
 | Writes | `allow-writes true` and `allow-drop-all true`; only the README's write subset |
 
 Datasets are copied from TinkerGraph into the single FalkorDB graph the module serves. Empty-graph initializers run on a local TinkerGraph and are copied the same way, so only the scenario's traversal is sent to FalkorGremlin. FalkorDB assigns its own element IDs and stores integers as 64-bit values.
