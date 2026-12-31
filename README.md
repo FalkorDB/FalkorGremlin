@@ -7,8 +7,8 @@ parameterized Cypher. It is read-only by default.
 
 ## Quick start
 
-The image `ghcr.io/falkordb/falkorgremlin` is FalkorDB 6.4.2 (6.4.0 in releases up to 0.2.0) with the module added, for
-x86-64 and arm64. Its tags are versions, such as `0.2.0`, and `latest`. Start it on Linux, add some data, and run an example from
+The image `ghcr.io/falkordb/falkorgremlin` is FalkorDB with the module added, for
+x86-64 and arm64. Version `0.2.0` contains FalkorDB 6.4.0; the next release will contain 6.4.2. Its tags are versions, such as `0.2.0`, and `latest`. Start it on Linux, add some data, and run an example from
 [Driver connection](#driver-connection):
 
 ```sh
