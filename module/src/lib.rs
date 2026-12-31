@@ -3,6 +3,7 @@
 mod backend;
 mod limits;
 mod metrics;
+mod resp;
 mod server;
 mod valkey;
 

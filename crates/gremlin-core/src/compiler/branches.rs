@@ -31,7 +31,7 @@ impl Compiler {
         let bound = self.bound.join(", ");
         let mut branch = Compiler {
             // An importing WITH cannot carry WHERE, so a second one accepts the first filter.
-            clauses: format!("WITH {bound} WITH {bound} "),
+            clauses: format!("WITH {bound} WITH {bound} ").into(),
             predicates: guard.into_iter().collect(),
             nested: true,
             ..self.subquery()
@@ -65,7 +65,7 @@ impl Compiler {
             );
         }
         match &self.projection {
-            None => self.clauses.clone(),
+            None => self.clauses.to_string(),
             Some(Projection::Expression(expression)) => format!(
                 "{}WITH {expression} AS {value} WHERE {value} IS NOT NULL ",
                 self.clauses

@@ -174,7 +174,7 @@ impl Compiler {
         // The same steps may already count, so this has a limit of its own.
         let nested_steps = std::mem::take(&mut self.allocation.nested_steps);
         self.condition(condition, "repeat()")?;
-        self.replace_clauses(clauses);
+        self.clauses = clauses;
         self.predicates = predicates;
         self.bound = bound;
         self.allocation.params.truncate(params);
@@ -249,7 +249,7 @@ impl Compiler {
                 }
                 None => format!("WITH {base} WITH {base} "),
             };
-            inner.replace_clauses(clauses);
+            inner.clauses = clauses.into();
             if depth > 0 {
                 inner.count_steps(steps)?;
                 inner.nested_steps(steps, "repeat()")?;

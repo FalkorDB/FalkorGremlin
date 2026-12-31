@@ -384,8 +384,6 @@ async fn serve_connection(
     valkey: Arc<Valkey>,
     connection: PendingConnection,
 ) {
-    let mut unauthenticated = Some(connection);
-    let mut _connection_permit = None;
     let handshake = async {
         let secure = tls.is_some();
         let stream: Box<dyn ClientStream> = match tls {
@@ -398,139 +396,153 @@ async fn serve_connection(
         Ok(Some(socket)) => socket,
         _ => return,
     };
+    let Some(Authenticated {
+        mut backend,
+        _permit,
+        pending,
+    }) = authenticate(&mut socket, &valkey, connection).await
+    else {
+        return;
+    };
+    for request in pending {
+        if handle_request(&mut socket, &mut backend, &config, request)
+            .await
+            .is_err()
+        {
+            return;
+        }
+    }
+
+    // Pooled driver connections stay idle between requests.
+    let idle_timeout = Duration::from_secs(config.idle_timeout_s);
+    while let Some(received) = receive(&mut socket, || Instant::now() + idle_timeout).await {
+        let sent = match received {
+            Received::Request(request, _) => {
+                handle_request(&mut socket, &mut backend, &config, request)
+                    .await
+                    .is_ok()
+            }
+            Received::Undecodable(id, error) => {
+                metrics::record(Outcome::Rejected);
+                send_response(&mut socket, encode_error(id, 498, &error))
+                    .await
+                    .is_ok()
+            }
+        };
+        if !sent {
+            return;
+        }
+    }
+}
+
+/// What a client gets by logging in.
+struct Authenticated {
+    backend: BackendConnection,
+    /// Holds the place among the active connections.
+    _permit: ActiveConnection,
+    /// The requests that arrived before the login, in order.
+    pending: Vec<Request>,
+}
+
+/// Challenges the first request and waits for the login. Returns nothing if the connection must
+/// close, after telling the client why where the protocol allows it.
+async fn authenticate(
+    socket: &mut ClientSocket,
+    valkey: &Arc<Valkey>,
+    connection: PendingConnection,
+) -> Option<Authenticated> {
+    let deadline = Instant::now() + AUTHENTICATION_TIMEOUT;
     let mut pending: Vec<Request> = Vec::new();
     let mut pending_bytes = 0;
-    let deadline = Instant::now() + AUTHENTICATION_TIMEOUT;
-    let mut backend: Option<BackendConnection> = None;
     let mut decode_errors = 0;
-
     loop {
-        let received = if backend.is_some() {
-            // Pooled driver connections stay idle between requests.
-            timeout(Duration::from_secs(config.idle_timeout_s), socket.next()).await
-        } else {
-            timeout_at(deadline, socket.next()).await
+        let (request, size) = match receive(socket, || deadline).await? {
+            Received::Request(request, size) => (request, size),
+            Received::Undecodable(id, error) => {
+                send_response(socket, encode_error(id, 498, &error))
+                    .await
+                    .ok()?;
+                decode_errors += 1;
+                if decode_errors >= MAX_UNAUTHENTICATED_DECODE_ERRORS {
+                    return None;
+                }
+                continue;
+            }
         };
-        let message = match received {
-            Ok(Some(Ok(message))) => message,
-            _ => return,
-        };
+        if request.op != "authentication" {
+            // Drivers send several requests at once on a new connection. Only the first is
+            // challenged; the others wait for the same authentication.
+            pending_bytes += size;
+            if pending.len() >= MAX_PENDING_REQUESTS || pending_bytes > MAX_REQUEST_BYTES {
+                let message = "Too many requests before authentication";
+                let _ = send_response(socket, encode_error(request.id, 401, message)).await;
+                return None;
+            }
+            let id = request.id;
+            pending.push(request);
+            if pending.len() == 1 {
+                send_response(socket, encode_authenticate(id)).await.ok()?;
+            }
+            continue;
+        }
 
-        match message {
-            Message::Binary(bytes) if bytes.len() <= MAX_REQUEST_BYTES => {
-                let request = match decode_request(bytes.as_ref()) {
-                    Ok(request) => request,
+        // The challenge names the first request, so its failure does too.
+        let Some(challenged) = pending.first().map(|request| request.id) else {
+            let message = "Authentication is required";
+            let _ = send_response(socket, encode_error(request.id, 401, message)).await;
+            return None;
+        };
+        let backend = match authenticate_connection(&request, valkey, &connection, deadline).await {
+            Ok(backend) => backend,
+            Err(message) => {
+                let _ = send_response(socket, encode_error(challenged, 401, &message)).await;
+                return None;
+            }
+        };
+        let Some(permit) = connection.log_in() else {
+            let message = "The server has reached max-connections";
+            let _ = send_response(socket, encode_error(challenged, 500, message)).await;
+            return None;
+        };
+        return Some(Authenticated {
+            backend,
+            _permit: ActiveConnection::new(permit),
+            pending,
+        });
+    }
+}
+
+enum Received {
+    /// A request and the size of its message.
+    Request(Request, usize),
+    /// The ID of a request that cannot be decoded, and why.
+    Undecodable([u8; 16], String),
+}
+
+/// Waits for the next request and answers pings. `deadline` is asked before each message. Returns
+/// nothing if the connection must close.
+async fn receive(socket: &mut ClientSocket, deadline: impl Fn() -> Instant) -> Option<Received> {
+    loop {
+        match timeout_at(deadline(), socket.next()).await {
+            Ok(Some(Ok(Message::Binary(bytes)))) if bytes.len() <= MAX_REQUEST_BYTES => {
+                return match decode_request(bytes.as_ref()) {
+                    Ok(request) => Some(Received::Request(request, bytes.len())),
+                    // WebSocket messages delimit requests, so a rejected one does not affect the
+                    // next. Closing here would fail requests that a pooled driver connection has
+                    // already sent.
                     Err(error) => {
-                        // WebSocket messages delimit requests, so a rejected one does not
-                        // affect the next. Closing here would fail requests that a pooled
-                        // driver connection has already sent.
-                        let Some(id) = request_id(bytes.as_ref()) else {
-                            return;
-                        };
-                        let response = encode_error(id, 498, &error);
-                        if backend.is_some() {
-                            metrics::record(Outcome::Rejected);
-                        }
-                        if send_response(&mut socket, response).await.is_err() {
-                            return;
-                        }
-                        decode_errors += 1;
-                        if backend.is_none() && decode_errors >= MAX_UNAUTHENTICATED_DECODE_ERRORS {
-                            return;
-                        }
-                        continue;
+                        request_id(bytes.as_ref()).map(|id| Received::Undecodable(id, error))
                     }
                 };
-                if let Some(connection) = backend.as_mut() {
-                    if handle_request(&mut socket, connection, &config, request)
-                        .await
-                        .is_err()
-                    {
-                        return;
-                    }
-                } else if request.op == "authentication" {
-                    // The challenge names the first request, so its failure does too.
-                    let Some(challenged) = pending.first().map(|request| request.id) else {
-                        let _ = send_response(
-                            &mut socket,
-                            encode_error(request.id, 401, "Authentication is required"),
-                        )
-                        .await;
-                        return;
-                    };
-                    let connection = unauthenticated
-                        .take()
-                        .expect("a connection authenticates once");
-                    match authenticate_connection(&request, &valkey, &connection, deadline).await {
-                        Ok(authenticated) => backend = Some(authenticated),
-                        Err(message) => {
-                            let response = encode_error(challenged, 401, &message);
-                            let _ = send_response(&mut socket, response).await;
-                            return;
-                        }
-                    }
-                    let Some(permit) = connection.log_in() else {
-                        let message = "The server has reached max-connections";
-                        let response = encode_error(challenged, 500, message);
-                        let _ = send_response(&mut socket, response).await;
-                        return;
-                    };
-                    _connection_permit = Some(ActiveConnection::new(permit));
-                    pending_bytes = 0;
-                    for request in std::mem::take(&mut pending) {
-                        if handle_request(
-                            &mut socket,
-                            backend.as_mut().expect("authenticated connection exists"),
-                            &config,
-                            request,
-                        )
-                        .await
-                        .is_err()
-                        {
-                            return;
-                        }
-                    }
-                } else {
-                    // Drivers send several requests at once on a new connection. Only the first is
-                    // challenged; the others wait for the same authentication.
-                    pending_bytes += bytes.len();
-                    if pending.len() >= MAX_PENDING_REQUESTS || pending_bytes > MAX_REQUEST_BYTES {
-                        let _ = send_response(
-                            &mut socket,
-                            encode_error(
-                                request.id,
-                                401,
-                                "Too many requests before authentication",
-                            ),
-                        )
-                        .await;
-                        return;
-                    }
-                    let id = request.id;
-                    pending.push(request);
-                    if pending.len() == 1
-                        && send_response(&mut socket, encode_authenticate(id))
-                            .await
-                            .is_err()
-                    {
-                        return;
-                    }
-                }
             }
-            Message::Binary(_) => {
-                return;
+            Ok(Some(Ok(Message::Ping(payload)))) => {
+                timeout(Duration::from_secs(5), socket.send(Message::Pong(payload)))
+                    .await
+                    .ok()?
+                    .ok()?;
             }
-            Message::Ping(payload) => {
-                if !matches!(
-                    timeout(Duration::from_secs(5), socket.send(Message::Pong(payload))).await,
-                    Ok(Ok(()))
-                ) {
-                    return;
-                }
-            }
-            Message::Pong(_) => {}
-            Message::Close(_) => return,
-            Message::Text(_) | Message::Frame(_) => return,
+            Ok(Some(Ok(Message::Pong(_)))) => {}
+            _ => return None,
         }
     }
 }
