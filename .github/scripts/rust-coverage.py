@@ -46,6 +46,23 @@ def selected_names():
     return sorted(matching)
 
 
+def write_summary(flag):
+    """Show the line coverage on the run's page. Codecov does not process this repository's
+    reports, because its commits have SHA-256 IDs: https://github.com/codecov/feedback/issues/1004"""
+    found = hit = 0
+    for line in Path("target/lcov.info").read_text(encoding="utf-8").splitlines():
+        if line.startswith("LF:"):
+            found += int(line[3:])
+        elif line.startswith("LH:"):
+            hit += int(line[3:])
+    if not found:
+        return
+    scope = "full suite" if flag == "rust" else "selected tests only"
+    text = f"Rust line coverage ({scope}): {100 * hit / found:.2f}% ({hit} of {found} lines)"
+    print(text, flush=True)
+    with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as summary:
+        print(f"### {text}", file=summary)
+
 def main():
     names = selected_names()
     if names is None:
@@ -62,6 +79,7 @@ def main():
 
     with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
         print(f"flag={flag}", file=output)
+    write_summary(flag)
 
 
 if __name__ == "__main__":
