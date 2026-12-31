@@ -135,6 +135,7 @@ impl Drop for PendingConnection {
 
 /// One IPv6 client usually controls a whole /64 network, so its addresses count as one.
 fn client_network(address: IpAddr) -> IpAddr {
+    let address: IpAddr = address;
     match address.to_canonical() {
         IpAddr::V6(address) => {
             IpAddr::V6(Ipv6Addr::from_bits(address.to_bits() & (u128::MAX << 64)))
