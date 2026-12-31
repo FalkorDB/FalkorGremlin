@@ -6,6 +6,7 @@ import redis
 from gremlin_python.driver.driver_remote_connection import DriverRemoteConnection
 from gremlin_python.process.anonymous_traversal import traversal
 from gremlin_python.process.graph_traversal import __
+from gremlin_python.process.traversal import T
 
 valkey = redis.Redis(
     port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="secret", decode_responses=True
@@ -57,8 +58,28 @@ try:
     assert start.clone().union(__.out("LC"), __.out("LC2")).count().next() == 3
     assert g.V().has("LabelCheck", "uid", 3).both("LC").count().next() == 4
     assert g.E().has_label("LC").count().next() == 5
+    assert g.E().has_label("LC", "LC2", "LC").count().next() == 6
+    assert g.V().has_label("LabelCheck").count().next() == 2000
+    assert g.V().count().next() == before + 2000
+    assert g.V().has_label("Nope").count().next() == g.E().has_label("Nope").count().next() == 0
     assert g.V().has_label("LabelCheck").has_label("Nope").count().next() == 0
     assert g.V().has_label("LabelCheck").out("Nope").count().next() == 0
+
+    # Equal numbers of different types are different keys, also inside lists, which
+    # the driver returns as tuples.
+    cypher("UNWIND [1, 1.0, 1, 'a'] AS k CREATE (:GroupCheck {labelCheck: true, k: k})")
+    cypher("CREATE (:GroupCheck {labelCheck: true, k: [1]}), (:GroupCheck {labelCheck: true, k: [1.0]}), (:GroupCheck {labelCheck: true})")
+    keyed = g.V().has_label("GroupCheck").has("k")
+    expected = [("1", 2), ("1.0", 1), ("'a'", 1), ("(1.0,)", 1), ("(1,)", 1)]
+    for groups in (
+        keyed.clone().group_count().by("k"),
+        keyed.clone().values("k").group_count(),
+        keyed.clone().group().by("k").by(__.count()),
+    ):
+        entries = groups.unfold().to_list()
+        found = sorted((repr(key), count) for entry in entries for key, count in entry.items())
+        assert found == sorted(expected), found
+    assert g.V().has_label("GroupCheck").group_count().by(T.label).next() == {"GroupCheck": 7}
 
     # The update changes the property whose index finds the vertices.
     g.V().has("LabelCheck", "uid", 2000).property("uid", 2001).iterate()
