@@ -8,6 +8,10 @@
   FalkorDB keeps instead of visiting every element. For edges, several labels work too.
 - `groupCount()` and `group().by(key).by(count())` are about twice as fast for values and
   property keys.
+- `max-results` now also applies to `limit()`, `range()`, and `tail()` inside nested traversals such
+  as `union(local(limit(n)))`. Before, those were checked against the default of 10,000.
+- `identity()` with an argument, and `by()` after `select(Column.keys)` or `select(Column.values)`,
+  are errors instead of being ignored.
 
 ## 0.2.0 (2026-12-26)
 

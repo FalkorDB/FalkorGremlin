@@ -3252,3 +3252,151 @@ fn counts_groups_by_plain_values() {
         assert!(query.contains(&format!("{projection}{counted}")), "{query}");
     }
 }
+
+#[test]
+fn nested_traversals_use_the_result_limit_of_the_request() {
+    let local = |limit| {
+        step(
+            "local",
+            vec![nested(vec![
+                step("out", vec![]),
+                step("limit", vec![Value::Int(limit)]),
+            ])],
+        )
+    };
+    let union = |inner| step("union", vec![nested(vec![inner])]);
+    let coalesce = |inner| step("coalesce", vec![nested(vec![inner])]);
+    let compiles = |steps: Vec<Instruction>, max| {
+        let steps = [vec![step("V", vec![])], steps].concat();
+        compile_with_result_limit(&request(steps), max).is_ok()
+    };
+    for wrap in [|inner| inner, union, coalesce] {
+        assert!(compiles(vec![wrap(local(1))], 1));
+        assert!(!compiles(vec![wrap(local(2))], 1));
+        assert!(compiles(vec![wrap(local(15_000))], 20_000));
+        assert!(!compiles(vec![wrap(local(20_001))], 20_000));
+        // Writes are exempt from the limit.
+        assert!(compiles(vec![wrap(local(2)), step("drop", vec![])], 1));
+    }
+}
+
+#[test]
+fn rejects_arguments_that_a_step_would_ignore() {
+    let v = || step("V", vec![]);
+    let out_e = || vec![v(), step("outE", vec![])];
+    let values = || vec![v(), step("values", vec![string("k")])];
+    let counts = || vec![v(), step("groupCount", vec![])];
+    let mut ignored = Vec::new();
+    for (before, operator) in [
+        (vec![v()], "identity"),
+        (vec![v()], "id"),
+        (vec![v()], "label"),
+        (vec![v()], "count"),
+        (vec![v()], "fold"),
+        (vec![v()], "path"),
+        (vec![v()], "simplePath"),
+        (vec![v()], "cyclicPath"),
+        (vec![v()], "order"),
+        (vec![v()], "dedup"),
+        (vec![v()], "drop"),
+        (vec![v()], "group"),
+        (vec![v()], "groupCount"),
+        (vec![v()], "discard"),
+        (out_e(), "inV"),
+        (out_e(), "outV"),
+        (out_e(), "bothV"),
+        (out_e(), "otherV"),
+        (values(), "sum"),
+        (values(), "min"),
+        (values(), "max"),
+        (values(), "mean"),
+        (counts(), "unfold"),
+        (vec![v(), step("properties", vec![])], "key"),
+        (vec![v(), step("properties", vec![])], "value"),
+    ] {
+        let with = |args| {
+            compile(&request(
+                [before.clone(), vec![step(operator, args)]].concat(),
+            ))
+        };
+        assert!(with(vec![]).is_ok(), "{operator}: {:?}", with(vec![]).err());
+        if with(vec![Value::Int(7)]).is_ok() {
+            ignored.push(operator);
+        }
+    }
+    assert!(ignored.is_empty(), "{ignored:?}");
+
+    let by = || step("by", vec![string("name")]);
+    let keys = || step("select", vec![Value::Column(Column::Keys)]);
+    for steps in [
+        [counts(), vec![keys(), by()]].concat(),
+        [counts(), vec![step("unfold", vec![]), keys(), by()]].concat(),
+        vec![
+            v(),
+            step("where", vec![nested(vec![step("out", vec![])])]),
+            by(),
+        ],
+        vec![
+            v(),
+            step(
+                "union",
+                vec![nested(vec![step("identity", vec![Value::Int(7)])])],
+            ),
+        ],
+        vec![
+            v(),
+            step(
+                "match",
+                vec![nested(vec![
+                    step("as", vec![string("a")]),
+                    step("identity", vec![Value::Int(7)]),
+                    step("as", vec![string("b")]),
+                ])],
+            ),
+        ],
+    ] {
+        let name = format!("{steps:?}");
+        assert!(compile(&request(steps)).is_err(), "{name}");
+    }
+}
+
+#[test]
+fn an_explicit_global_scope_compiles_like_none() {
+    let count = |args| step("count", args);
+    let traversals = |args: Vec<Value>| {
+        let out = nested(vec![step("out", vec![])]);
+        [
+            vec![
+                step("V", vec![]),
+                step("repeat", vec![out]),
+                step("times", vec![Value::Int(2)]),
+                count(args.clone()),
+            ],
+            vec![step("E", vec![]), count(args.clone())],
+            vec![
+                step("V", vec![]),
+                step("group", vec![]),
+                step("by", vec![string("k")]),
+                step("by", vec![nested(vec![count(args.clone())])]),
+            ],
+            vec![
+                step("V", vec![]),
+                step(
+                    "match",
+                    vec![nested(vec![
+                        step("as", vec![string("a")]),
+                        step("out", vec![]),
+                        step("as", vec![string("b")]),
+                    ])],
+                ),
+                count(args),
+            ],
+        ]
+    };
+    for (plain, global) in traversals(vec![])
+        .into_iter()
+        .zip(traversals(vec![Value::Scope(Scope::Global)]))
+    {
+        assert_eq!(text(global), text(plain));
+    }
+}

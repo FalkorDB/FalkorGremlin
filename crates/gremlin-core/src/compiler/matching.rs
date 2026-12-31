@@ -137,8 +137,9 @@ impl Compiler {
                 self.materialize_match()
             }
             ("where", [Value::String(_), _])
-            | ("count" | "identity", [])
+            | ("identity", [])
             | ("limit" | "range" | "skip", _) => Ok(()),
+            _ if collections::is_global_count(next) => Ok(()),
             _ => self.materialize_match(),
         }
     }

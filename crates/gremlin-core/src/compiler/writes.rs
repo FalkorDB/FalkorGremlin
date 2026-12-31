@@ -386,9 +386,7 @@ fn keeps_all(steps: &[Instruction], keeps: Keeps) -> bool {
     // count() has a result even without input, so the steps before it do not matter.
     let counted = steps
         .iter()
-        .rposition(|step| {
-            step.operator == "count" && collections::without_global(&step.args).is_empty()
-        })
+        .rposition(collections::is_global_count)
         .filter(|_| any);
     let steps = counted.map_or(steps, |index| &steps[index + 1..]);
     // Whether there can be several results for an element, so that skip() can leave the element itself.

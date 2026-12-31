@@ -23,8 +23,7 @@ impl Compiler {
             || !start.args.is_empty()
             || repeat.operator != "repeat"
             || times.operator != "times"
-            || count.operator != "count"
-            || !count.args.is_empty()
+            || !collections::is_global_count(count)
         {
             return None;
         }
@@ -205,8 +204,6 @@ impl Compiler {
             imported: self.bound.clone(),
             can_end_early: self.can_end_early,
             nested: self.nested,
-            max_results: self.max_results,
-            is_write: self.is_write,
             ..self.subquery()
         }
     }
