@@ -3382,6 +3382,30 @@ fn an_explicit_global_scope_compiles_like_none() {
             ],
             vec![
                 step("V", vec![]),
+                step("group", vec![]),
+                step("by", vec![string("k")]),
+                step(
+                    "by",
+                    vec![nested(vec![step("out", vec![]), count(args.clone())])],
+                ),
+            ],
+            vec![
+                step("V", vec![]),
+                step("project", vec![string("n")]),
+                step(
+                    "by",
+                    vec![nested(vec![step("out", vec![]), count(args.clone())])],
+                ),
+            ],
+            vec![
+                step("V", vec![]),
+                step(
+                    "local",
+                    vec![nested(vec![step("out", vec![]), count(args.clone())])],
+                ),
+            ],
+            vec![
+                step("V", vec![]),
                 step(
                     "match",
                     vec![nested(vec![
