@@ -36,7 +36,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: FalkorDB/auryn-test-impact
-          ref: 8db9dd5e09e2cfce41d301788cd1cf07f606e45c # v1.15.1
+          ref: ae87c3c411655c6887e959f4822abe93289dd9b8 # v1.18.1
           path: .auryn-test-impact-action
           persist-credentials: false
       - name: Capture PR reports as text
@@ -52,7 +52,7 @@ jobs:
           command = '"$GITHUB_ACTION_PATH/scripts/run.sh"'
           if content.count(command) != 1:
               raise SystemExit("Review the PR summary handling when updating the Auryn action")
-          # Auryn action 1.15.1 renders PR-controlled paths and reasons directly into Markdown.
+          # Auryn action 1.18.1 renders PR-controlled paths and reasons directly into Markdown.
           capture = 'GITHUB_STEP_SUMMARY="$RUNNER_TEMP/auryn-pr-report.txt"'
           action.write_text(content.replace(command, f"{capture} {command}"), encoding="utf-8")
           PY
@@ -62,7 +62,6 @@ jobs:
         continue-on-error: true
         uses: ./.auryn-test-impact-action
         with:
-          auryn-version: '1.15.0'
           runners: cargo
           languages: rust
           comment: 'false'

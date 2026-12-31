@@ -33,9 +33,8 @@ jobs:
           sudo apt-get install -y libclang-dev
           rustup toolchain install
       - name: Record Rust test coverage
-        uses: FalkorDB/auryn-test-impact@8db9dd5e09e2cfce41d301788cd1cf07f606e45c # v1.15.1
+        uses: FalkorDB/auryn-test-impact@ae87c3c411655c6887e959f4822abe93289dd9b8 # v1.18.1
         with:
-          auryn-version: '1.15.0'
           runners: cargo
           languages: rust
           comment: 'false'
