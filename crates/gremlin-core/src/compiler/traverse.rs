@@ -31,7 +31,7 @@ impl Compiler {
         } else {
             format!("({from})-[{edge}]-({next})")
         };
-        self.push_match(&pattern);
+        self.push_match(&pattern, &[&edge, &next]);
         self.project_edges = true;
         self.bound.push(edge.clone());
         self.bound.push(next.clone());
@@ -45,14 +45,19 @@ impl Compiler {
                         instruction.operator
                     )));
                 };
-                labels.push(self.parameter(Scalar::String(label.clone())));
+                labels.push(label.as_str());
             }
-            let predicate = if labels.len() == 1 {
-                format!("type({edge}) = {}", labels[0])
-            } else {
-                format!("type({edge}) IN [{}]", labels.join(", "))
-            };
-            self.predicates.push(predicate);
+            if !self.match_labels(&edge, &labels) {
+                let labels = labels
+                    .into_iter()
+                    .map(|label| self.parameter(Scalar::String(label.to_owned())))
+                    .collect::<Vec<_>>();
+                self.predicates.push(if let [label] = labels.as_slice() {
+                    format!("type({edge}) = {label}")
+                } else {
+                    format!("type({edge}) IN [{}]", labels.join(", "))
+                });
+            }
         }
 
         let context = if operator.starts_with("out") {

@@ -513,6 +513,20 @@ in Python, or the driver's request options:
 | `materializeProperties` | Only `tokens`, which is how elements are always returned |
 | `userAgent` | Accepted and ignored |
 
+### Indexes
+
+FalkorGremlin uses the indexes of FalkorDB when a traversal starts with one label and filters on an
+indexed property, such as `g.V().has("Person", "uid", 5)` or
+`g.V().hasLabel("Person").has("uid", 5)`. Create the index with Cypher:
+
+```sh
+redis-cli GRAPH.QUERY g "CREATE INDEX FOR (p:Person) ON (p.uid)"
+```
+
+Without a label, as in `g.V().has("uid", 5)`, or with several labels in one `hasLabel()`, FalkorDB
+scans all vertices. The same applies to label names that contain a backtick or control characters,
+or are longer than 512 bytes.
+
 ### Opt-in writes
 
 Set `allow-writes true` when loading the module. Each write runs as one

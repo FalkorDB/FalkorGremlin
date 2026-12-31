@@ -182,6 +182,9 @@ FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
 FALKORGREMLIN_TEST_VALKEY_PORT="$VALKEY_PORT" \
 FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
   "$TEMP_DIR/python/bin/python" "$ROOT/tests/integration/python/repeat_count_check.py"
+
+FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" FALKORGREMLIN_TEST_VALKEY_PORT="$VALKEY_PORT" \
+  "$TEMP_DIR/python/bin/python" "$ROOT/tests/integration/python/label_check.py"
 redis-cli -e -p "$VALKEY_PORT" -a secret --no-auth-warning GRAPH.QUERY g "CREATE (:Tmp)" >/dev/null
 FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
 java -cp "$ROOT/tests/integration/java/target/classes:$(cat "$TEMP_DIR/java-classpath")" \

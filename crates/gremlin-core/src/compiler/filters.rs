@@ -24,6 +24,11 @@ impl Compiler {
         if args.is_empty() {
             return Err(QueryError(format!("{step} requires at least one label")));
         }
+        if let [Value::String(label)] = args {
+            if self.match_labels(&variable, &[label]) {
+                return Ok(());
+            }
+        }
         let filter = match args {
             [Value::Predicate { text, name, args }] if self.kind == Element::Edge => {
                 let expression = format!("type({variable})");
