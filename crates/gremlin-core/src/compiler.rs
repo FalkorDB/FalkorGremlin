@@ -348,6 +348,8 @@ impl Compiler {
             result_kind: self.result_kind,
             labels: self.labels.clone(),
             loops: self.loops,
+            max_results: self.max_results,
+            is_write: self.is_write,
             ..Self::new()
         }
     }
@@ -796,10 +798,14 @@ impl Compiler {
             "elementMap" => self.property_map(instruction, true)?,
             "dedup" => self.dedup(instruction)?,
             "order" => self.order(instruction, modulators)?,
-            "identity" => {}
+            "identity" => {
+                if !instruction.args.is_empty() {
+                    return Err(QueryError("identity() does not accept arguments".into()));
+                }
+            }
             "as" => self.label_step(instruction)?,
             "select" => match instruction.args.as_slice() {
-                [Value::Column(column)] => self.select_column(*column)?,
+                [Value::Column(column)] => self.select_column(*column, modulators)?,
                 _ => self.select(instruction, modulators)?,
             },
             "unfold" => self.unfold(instruction)?,

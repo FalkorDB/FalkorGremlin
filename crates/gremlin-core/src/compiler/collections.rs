@@ -63,6 +63,11 @@ pub(super) fn without_global(args: &[Value]) -> &[Value] {
     }
 }
 
+/// `count()` of all traversers, not of a list or map in each result.
+pub(super) fn is_global_count(step: &Instruction) -> bool {
+    step.operator == "count" && without_global(&step.args).is_empty()
+}
+
 impl Compiler {
     /// A step on the only list or map after `fold()` or `group()`. A local step on it is the same as
     /// the global step on its elements.
@@ -89,7 +94,7 @@ impl Compiler {
                     Column::Keys => Output::Set,
                     Column::Values => Output::List,
                 };
-                self.select_column(*column)
+                self.select_column(*column, modulators)
             }
             ("count" | "order" | "limit" | "range" | "skip" | "tail", [Value::Scope(Scope::Local), args @ ..]) => {
                 one_scope(step, args)?;
@@ -179,7 +184,16 @@ impl Compiler {
         }
     }
 
-    pub(super) fn select_column(&mut self, column: Column) -> Result<(), QueryError> {
+    pub(super) fn select_column(
+        &mut self,
+        column: Column,
+        modulators: &[&Instruction],
+    ) -> Result<(), QueryError> {
+        if !modulators.is_empty() {
+            return Err(QueryError(
+                "select() of Column.keys or Column.values does not accept by()".into(),
+            ));
+        }
         let (tag, index) = match column {
             Column::Keys => (SET, 0),
             Column::Values => (LIST, 1),

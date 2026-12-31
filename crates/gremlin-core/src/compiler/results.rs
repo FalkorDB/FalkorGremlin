@@ -460,10 +460,7 @@ impl Compiler {
             [start, filter, count] => (start, Some(filter), count),
             _ => return None,
         };
-        if !start.args.is_empty()
-            || count.operator != "count"
-            || !matches!(count.args.as_slice(), [] | [Value::Scope(Scope::Global)])
-        {
+        if !start.args.is_empty() || !collections::is_global_count(count) {
             return None;
         }
         let mut compiler = Self::new();
@@ -508,7 +505,7 @@ impl Compiler {
         let key = modulators.next().unwrap_or(&[]);
         let value = modulators.next().unwrap_or(&[]);
         let count = matches!(value, [Value::Bytecode { steps, sources }]
-            if sources.is_empty() && matches!(steps.as_slice(), [step] if step.operator == "count" && step.args.is_empty()));
+            if sources.is_empty() && matches!(steps.as_slice(), [step] if collections::is_global_count(step)));
         self.terminal = true;
         if self.kind == Element::Value {
             if !matches!(self.result_kind, ResultKind::Scalar | ResultKind::Property)
