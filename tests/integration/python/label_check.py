@@ -49,6 +49,11 @@ try:
     assert start.clone().out("LC").has_label("LabelCheck").values("uid").to_list() == [2, 2]
     assert start.clone().out_e().has_label("LC").in_v().has_label("LabelCheck").count().next() == 2
     assert start.clone().repeat(__.out("LC")).times(2).count().next() == 4
+    # Each loop starts a new query text, where label positions of the loop before are wrong.
+    for length in range(1, 60):
+        loop = __.has_label("LabelCheck").out("LC", "R" * length)
+        walks = start.clone().repeat(loop).emit().times(3).count().next()
+        assert walks == 2 + 4 + 4, (length, walks)
     assert start.clone().union(__.out("LC"), __.out("LC2")).count().next() == 3
     assert g.V().has("LabelCheck", "uid", 3).both("LC").count().next() == 4
     assert g.E().has_label("LC").count().next() == 5

@@ -175,7 +175,7 @@ impl Compiler {
         // The same steps may already count, so this has a limit of its own.
         let nested_steps = std::mem::take(&mut self.allocation.nested_steps);
         self.condition(condition, "repeat()")?;
-        self.clauses = clauses;
+        self.replace_clauses(clauses);
         self.predicates = predicates;
         self.bound = bound;
         self.allocation.params.truncate(params);
@@ -241,7 +241,7 @@ impl Compiler {
         let mut simple = self.simple;
         let mut ends = Vec::new();
         for depth in from..=times {
-            inner.clauses = match lists.last() {
+            let clauses = match lists.last() {
                 Some(list) => {
                     let row = inner.fresh('r');
                     let columns = inner.bound[self.bound.len()..].iter().enumerate();
@@ -252,6 +252,7 @@ impl Compiler {
                 }
                 None => format!("WITH {base} WITH {base} "),
             };
+            inner.replace_clauses(clauses);
             if depth > 0 {
                 inner.count_steps(steps)?;
                 inner.nested_steps(steps, "repeat()")?;

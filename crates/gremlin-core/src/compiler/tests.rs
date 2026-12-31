@@ -3133,3 +3133,32 @@ fn keeps_labels_that_cannot_be_quoted_as_parameters() {
         "{tricky}"
     );
 }
+
+#[test]
+fn a_loop_does_not_reuse_label_positions_of_the_loop_before() {
+    // A label position from the loop before would only be used if the lengths happen to match.
+    for length in 1..=200 {
+        let edge = "R".repeat(length);
+        let query = text(vec![
+            step("V", vec![]),
+            step(
+                "repeat",
+                vec![nested(vec![
+                    step("hasLabel", vec![string("Mark")]),
+                    step("out", vec![string(&edge)]),
+                ])],
+            ),
+            step("emit", vec![]),
+            step("times", vec![Value::Int(3)]),
+        ]);
+        for (index, _) in query.match_indices(":`Mark`") {
+            let variable = query[..index].rsplit('(').next().unwrap();
+            assert!(
+                query[..index].ends_with(&format!("MATCH ({variable}"))
+                    || query[..index].ends_with(&format!("]->({variable}")),
+                "{length}: {query}"
+            );
+        }
+        assert_eq!(query.matches("IN labels(").count(), 3, "{length}: {query}");
+    }
+}

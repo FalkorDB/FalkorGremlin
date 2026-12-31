@@ -411,6 +411,12 @@ impl Compiler {
             .collect();
     }
 
+    /// Starts the query text again. Label positions in the old text would be wrong in the new one.
+    fn replace_clauses(&mut self, clauses: String) {
+        self.clauses = clauses;
+        self.slots.clear();
+    }
+
     /// Requires one of these labels in the MATCH that introduced the variable, where FalkorDB can
     /// use its label matrices and indexes. Returns false if they need a test in WHERE instead.
     fn match_labels(&mut self, variable: &str, labels: &[&str]) -> bool {
@@ -519,11 +525,11 @@ impl Compiler {
         }
         self.predicates
             .push(format!("id({}) = requested_id", self.current));
-        self.clauses = format!(
+        self.replace_clauses(format!(
             "UNWIND [{}] AS requested_id {}",
             ids.join(", "),
             self.clauses
-        );
+        ));
         // FalkorDB drops the UNWIND input when a later MATCH follows the anchored one, so close
         // the ID lookup with WITH before any traversal.
         self.flush_predicates();
