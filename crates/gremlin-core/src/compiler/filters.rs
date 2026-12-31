@@ -24,10 +24,18 @@ impl Compiler {
         if args.is_empty() {
             return Err(QueryError(format!("{step} requires at least one label")));
         }
-        if let [Value::String(label)] = args {
-            if self.match_labels(&variable, &[label]) {
-                return Ok(());
-            }
+        let names = args
+            .iter()
+            .map(|label| match label {
+                Value::String(label) => Some(label.as_str()),
+                _ => None,
+            })
+            .collect::<Option<Vec<_>>>();
+        // A pattern can require any of several relationship types, but not any of several labels.
+        if names.is_some_and(|names| {
+            (names.len() == 1 || self.kind == Element::Edge) && self.match_labels(&variable, &names)
+        }) {
+            return Ok(());
         }
         let filter = match args {
             [Value::Predicate { text, name, args }] if self.kind == Element::Edge => {

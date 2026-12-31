@@ -452,8 +452,42 @@ impl Compiler {
         Ok(())
     }
 
+    /// Counts all vertices or edges, or those with a label. FalkorDB answers this from its
+    /// statistics, but only if nothing comes between MATCH and RETURN.
+    pub(super) fn count_elements(&self, steps: &[Instruction]) -> Option<CompiledQuery> {
+        let (start, filter, count) = match steps {
+            [start, count] => (start, None, count),
+            [start, filter, count] => (start, Some(filter), count),
+            _ => return None,
+        };
+        if !start.args.is_empty()
+            || count.operator != "count"
+            || !matches!(count.args.as_slice(), [] | [Value::Scope(Scope::Global)])
+        {
+            return None;
+        }
+        let mut compiler = Self::new();
+        compiler.start(start).ok()?;
+        if let Some(filter) = filter {
+            match (filter.operator.as_str(), filter.args.as_slice()) {
+                ("hasLabel", _) | ("has", [Value::Token(Token::Label), _]) => {
+                    compiler.apply(filter, &[]).ok()?;
+                }
+                _ => return None,
+            }
+        }
+        // A label that does not fit in the pattern is a predicate.
+        if !compiler.predicates.is_empty() {
+            return None;
+        }
+        compiler.max_results = self.max_results;
+        let query = format!("{}RETURN count({})", compiler.clauses, compiler.current);
+        Some(compiler.finish(query, ResultKind::Scalar, false))
+    }
+
     /// `group()` and `groupCount()`. Each traverser becomes a `[key, value]` pair of tagged objects,
     /// which `group_clause` combines.
+    /// Counts of plain values use `count_values()` instead.
     pub(super) fn group(
         &mut self,
         instruction: &Instruction,
@@ -485,13 +519,12 @@ impl Compiler {
                     "{step}() of values supports no by() except by(count()) for the values of a group"
                 )));
             }
-            self.tail.push_str(&format!(
-                " WITH [[{VALUE}, result], [{VALUE}, result]] AS result"
-            ));
             if counts || count {
-                self.entry = (Shape::Value, Shape::Value);
-                self.combine_entries(Grouping::Count);
+                self.count_values();
             } else {
+                self.tail.push_str(&format!(
+                    " WITH [[{VALUE}, result], [{VALUE}, result]] AS result"
+                ));
                 self.entry = (Shape::Value, Shape::ValueList);
                 self.combine_entries(Grouping::Collect);
             }
@@ -504,6 +537,18 @@ impl Compiler {
             kind: self.kind,
             edge: self.edge.clone(),
         };
+        if let ([Value::String(_) | Value::Token(_)], true) = (key, counts || count) {
+            let tagged = self.modulated(&binding, key)?;
+            let plain = tagged
+                .strip_prefix(&format!("[{VALUE}, "))
+                .and_then(|key| key.strip_suffix(']'))
+                .expect("a property, an ID, or a label is a tagged value");
+            self.projection = Some(Projection::Expression(plain.to_owned()));
+            self.kind = Element::Value;
+            self.edge = None;
+            self.count_values();
+            return Ok(());
+        }
         let mut nested = false;
         let (key, key_shape) = match key {
             [Value::Bytecode { steps, sources }] if sources.is_empty() => {
@@ -564,6 +609,18 @@ impl Compiler {
         Ok(())
     }
 
+    /// Counts how often each value occurs. Grouping by the plain value is much faster than by the
+    /// tagged keys of `combine_entries()`.
+    fn count_values(&mut self) {
+        self.tail.push_str(&format!(
+            " WITH result AS key, {} AS key_type WITH key, key_type, count(*) AS total \
+             WITH [[{VALUE}, key], [{VALUE}, total]] AS result",
+            value_types("result")
+        ));
+        self.entry = (Shape::Value, Shape::Value);
+        self.finish_groups();
+    }
+
     /// Combines `[key, value]` rows. The type separates keys such as 1 and 1.0, which FalkorDB treats
     /// as equal.
     fn combine_entries(&mut self, grouping: Grouping) {
@@ -584,6 +641,10 @@ impl Compiler {
         self.tail.push_str(&format!(
             "{rows} WITH key, key_type, {object} AS object WITH [key, object] AS result"
         ));
+        self.finish_groups();
+    }
+
+    fn finish_groups(&mut self) {
         self.order_keys.clear();
         self.ordered = false;
         self.output = Output::Map;

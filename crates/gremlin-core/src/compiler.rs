@@ -959,6 +959,8 @@ pub fn compile_request(
     compiler.count = discard && !reduces;
     let mut compiled = if let Some(query) = compiler.count_walks(steps) {
         query
+    } else if let Some(query) = compiler.count_elements(steps) {
+        query
     } else if steps
         .iter()
         .any(|step| matches!(step.operator.as_str(), "mergeV" | "mergeE"))

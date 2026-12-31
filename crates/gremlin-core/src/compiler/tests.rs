@@ -211,7 +211,7 @@ fn compiles_count_with_quoted_label() {
     let query = compile(&request).unwrap();
     assert_eq!(
         query.text,
-        "CYPHER MATCH (v0:`Person' MATCH (x)`) WITH v0 AS result RETURN count(result)"
+        "CYPHER MATCH (v0:`Person' MATCH (x)`) RETURN count(v0)"
     );
     assert_eq!(query.kind, ResultKind::Scalar);
 }
@@ -2058,11 +2058,11 @@ fn compiles_group_and_group_count() {
     for (steps, part) in [
         (
             vec![step("groupCount", vec![]), label()],
-            "[2, count(*)] AS object",
+            "WITH [[2, key], [2, total]] AS result",
         ),
         (
             vec![step("group", vec![]), label(), by(count())],
-            "[2, count(*)] AS object",
+            "WITH [[2, key], [2, total]] AS result",
         ),
         (
             vec![step("group", vec![]), label(), by(out("count"))],
@@ -2083,15 +2083,18 @@ fn compiles_group_and_group_count() {
         (vec![step("group", vec![]), by(out("count"))], "IS NOT NULL"),
         (
             vec![step("id", vec![]), step("groupCount", vec![])],
-            "[[2, result], [2, result]]",
+            "WITH [[2, key], [2, total]] AS result",
         ),
     ] {
         let query = on_vertices(steps).unwrap();
         assert_eq!((query.kind, query.output), (ResultKind::Entry, Output::Map));
         // The type keeps keys such as 1 and 1.0 apart.
-        assert!(query
-            .text
-            .contains("ELSE typeOf(result[0][1]) END END AS key_type"));
+        assert!(
+            query
+                .text
+                .contains("ELSE typeOf(result[0][1]) END END AS key_type")
+                || query.text.contains("ELSE typeOf(result) END AS key_type")
+        );
         assert!(
             query.has_end_marker && query.text.contains(part),
             "{part}: {}",
@@ -2174,7 +2177,8 @@ fn compiles_steps_on_collections() {
         ),
         (
             vec![fold(), local("count", vec![])],
-            vec![step("count", vec![])],
+            // identity() keeps this off the shorter query for counting all elements.
+            vec![step("identity", vec![]), step("count", vec![])],
         ),
         (
             vec![
@@ -3160,5 +3164,91 @@ fn a_loop_does_not_reuse_label_positions_of_the_loop_before() {
             );
         }
         assert_eq!(query.matches("IN labels(").count(), 3, "{length}: {query}");
+    }
+}
+
+#[test]
+fn counts_all_elements_with_the_query_that_falkordb_answers_from_its_statistics() {
+    let count = || step("count", vec![]);
+    let label = |names: &[&str]| step("hasLabel", names.iter().map(|name| string(name)).collect());
+    for (steps, expected) in [
+        (vec![step("V", vec![])], "MATCH (v0) RETURN count(v0)"),
+        (
+            vec![step("V", vec![]), label(&["P"])],
+            "MATCH (v0:`P`) RETURN count(v0)",
+        ),
+        (
+            vec![step("E", vec![])],
+            "MATCH (v0)-[e1]->(v2) RETURN count(e1)",
+        ),
+        (
+            vec![step("E", vec![]), label(&["K"])],
+            "MATCH (v0)-[e1:`K`]->(v2) RETURN count(e1)",
+        ),
+        (
+            vec![step("E", vec![]), label(&["K", "L", "K"])],
+            "MATCH (v0)-[e1:`K`|`L`]->(v2) RETURN count(e1)",
+        ),
+        (
+            vec![
+                step("E", vec![]),
+                step("has", vec![Value::Token(Token::Label), string("K")]),
+            ],
+            "MATCH (v0)-[e1:`K`]->(v2) RETURN count(e1)",
+        ),
+    ] {
+        let mut steps = steps;
+        steps.push(count());
+        let query = compile(&request(steps)).unwrap();
+        assert_eq!(query.text, format!("CYPHER {expected}"));
+        assert_eq!(query.kind, ResultKind::Scalar);
+        assert!(!query.has_end_marker && !query.is_write);
+    }
+    // Everything else still counts the traversers.
+    for steps in [
+        vec![step("V", vec![Value::Int(1)])],
+        vec![step("V", vec![]), label(&["A", "B"])],
+        vec![step("V", vec![]), label(&["a`b"])],
+        vec![step("V", vec![]), step("has", vec![string("age")])],
+        vec![step("V", vec![]), label(&["A"]), label(&["B"])],
+        vec![step("V", vec![]), step("dedup", vec![])],
+        vec![step("V", vec![]), step("limit", vec![Value::Int(1)])],
+    ] {
+        let mut steps = steps;
+        steps.push(count());
+        let query = text(steps);
+        assert!(query.contains("RETURN count(result)"), "{query}");
+    }
+}
+
+#[test]
+fn counts_groups_by_plain_values() {
+    let by = |args| step("by", args);
+    let counted = " WITH result AS key, CASE typeOf(result) WHEN 'List' THEN [item IN result | typeOf(item)] ELSE typeOf(result) END AS key_type WITH key, key_type, count(*) AS total WITH [[2, key], [2, total]] AS result ";
+    for (steps, projection) in [
+        (
+            vec![step("groupCount", vec![]), by(vec![string("age")])],
+            "WHERE v0.`age` IS NOT NULL WITH v0.`age` AS result",
+        ),
+        (
+            vec![
+                step("group", vec![]),
+                by(vec![Value::Token(Token::Label)]),
+                by(vec![nested(vec![step("count", vec![])])]),
+            ],
+            "WITH coalesce(head(labels(v0)), '') AS result",
+        ),
+        (
+            vec![
+                step("values", vec![string("age")]),
+                step("groupCount", vec![]),
+            ],
+            "WITH v0.`age` AS result WHERE result IS NOT NULL",
+        ),
+    ] {
+        let mut traversal = vec![step("V", vec![])];
+        traversal.extend(steps);
+        let query = text(traversal);
+        assert!(query.contains(&format!("{projection}{counted}")), "{query}");
     }
 }

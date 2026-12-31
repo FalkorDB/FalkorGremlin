@@ -4,6 +4,10 @@
 
 - Traversals that start with a label can now use FalkorDB indexes, and edge labels are matched
   natively. Before, every read with a label scanned all vertices.
+- `count()` of all vertices or edges, also with one label in `hasLabel()`, uses the counts that
+  FalkorDB keeps instead of visiting every element. For edges, several labels work too.
+- `groupCount()` and `group().by(key).by(count())` are about twice as fast for values and
+  property keys.
 
 ## 0.2.0 (2026-12-26)
 
