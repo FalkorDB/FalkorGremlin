@@ -3349,6 +3349,7 @@ fn rejects_arguments_that_a_step_would_ignore() {
                 "match",
                 vec![nested(vec![
                     step("as", vec![string("a")]),
+                    step("out", vec![]),
                     step("identity", vec![Value::Int(7)]),
                     step("as", vec![string("b")]),
                 ])],
