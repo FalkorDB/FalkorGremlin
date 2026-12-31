@@ -452,8 +452,6 @@ impl Compiler {
         Ok(())
     }
 
-    /// `group()` and `groupCount()`. Each traverser becomes a `[key, value]` pair of tagged objects,
-    /// which `group_clause` combines.
     /// Counts all vertices or edges, or those with a label. FalkorDB answers this from its
     /// statistics, but only if nothing comes between MATCH and RETURN.
     pub(super) fn count_elements(&self, steps: &[Instruction]) -> Option<CompiledQuery> {
@@ -487,6 +485,9 @@ impl Compiler {
         Some(compiler.finish(query, ResultKind::Scalar, false))
     }
 
+    /// `group()` and `groupCount()`. Each traverser becomes a `[key, value]` pair of tagged objects,
+    /// which `group_clause` combines.
+    /// Counts of plain values use `count_values()` instead.
     pub(super) fn group(
         &mut self,
         instruction: &Instruction,
