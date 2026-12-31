@@ -1,9 +1,49 @@
+[![CI](https://github.com/FalkorDB/FalkorGremlin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/FalkorDB/FalkorGremlin/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/FalkorDB/FalkorGremlin)](https://github.com/FalkorDB/FalkorGremlin/releases/latest)
+[![License: AGPL v3](https://img.shields.io/badge/license-AGPL--v3-blue)](LICENSE)
+
 # FalkorGremlin
 
-FalkorGremlin is a loadable Valkey module that exposes a Gremlin endpoint for
-FalkorDB graphs. It accepts sessionless TinkerPop 3.8 bytecode over
-WebSocket using GraphBinary v1 and compiles supported traversals to
-parameterized Cypher. It is read-only by default.
+A Valkey and Redis module that adds a Gremlin endpoint to [FalkorDB](https://www.falkordb.com/), so
+you can query your graphs with the standard Apache TinkerPop drivers.
+
+## Overview
+
+FalkorGremlin runs inside the database server, next to FalkorDB. It provides:
+
+- **Standard drivers**: Connect with the TinkerPop 3.8 drivers for Java and Python, over WebSocket and GraphBinary v1
+- **Gremlin compiled to Cypher**: Each supported traversal becomes one parameterized FalkorDB query
+- **Read-only by default**: [Writes](#opt-in-writes) are opt-in, and need permission from the Valkey ACL of the user
+- **Your existing users**: Clients log in with their Valkey ACL username and password, and [remote connections](#remote-connections) require TLS
+- **One graph or many**: Serve a single graph, or let clients [choose the graph](#choosing-a-graph), also on a [Valkey Cluster](#valkey-cluster)
+- **Tested against the TinkerPop suite**: A [subset of Gremlin](#supported-traversal-subset), measured on every pull request with the official TinkerPop 3.8 scenarios. Many steps are not supported yet; the [compatibility matrix](docs/compatibility-matrix.md) shows what passes and what doesn't
+
+Scripts, lambdas, sessions, and transactions are not supported. The [roadmap](docs/roadmap.md) shows what is planned.
+
+## Architecture
+
+The project is a Cargo workspace with two crates:
+
+- **`gremlin-core`**: Decodes GraphBinary requests, compiles traversals to Cypher, and encodes the results
+- **`falkorgremlin-module`**: The loadable module, with the WebSocket server, login, limits, metrics, and the connection to Valkey
+
+```text
+        TinkerPop driver (Java, Python)
+                      │  Gremlin bytecode, GraphBinary v1 over WebSocket
+┌─────────────────────▼──────────────────────────────┐
+│ Valkey or Redis server                             │
+│  ┌──────────────────────────────────────────────┐  │
+│  │ FalkorGremlin                                │  │
+│  │   login and limits     falkorgremlin-module  │  │
+│  │   Gremlin → Cypher     gremlin-core          │  │
+│  └───────────────────┬──────────────────────────┘  │
+│                      │  GRAPH.RO_QUERY, or         │
+│                      │  GRAPH.QUERY for writes     │
+│  ┌───────────────────▼──────────────────────────┐  │
+│  │ FalkorDB                                     │  │
+│  └──────────────────────────────────────────────┘  │
+└────────────────────────────────────────────────────┘
+```
 
 ## Quick start
 
