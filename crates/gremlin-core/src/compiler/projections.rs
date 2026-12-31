@@ -229,7 +229,7 @@ impl Compiler {
     ) -> Result<(String, Shape), QueryError> {
         let (steps, reducer) = match steps.split_last() {
             Some((last, rest)) if matches!(last.operator.as_str(), "count" | "fold") => {
-                if !last.args.is_empty() {
+                if !last.args.is_empty() && !collections::is_global_count(last) {
                     return Err(QueryError(format!(
                         "{}() does not accept arguments",
                         last.operator
