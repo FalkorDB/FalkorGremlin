@@ -3,8 +3,8 @@ set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 MODULE="$ROOT/target/release/libfalkorgremlin_module.so"
-# CI also runs this with FalkorDB 6.4.0 on Redis.
-IMAGE=${FALKORGREMLIN_IMAGE:-falkordb/falkordb:6.4.0@sha256:581f33b16b77e4eaf07ad5c862c470d02bd53113b06aad9b8030620e730d8977}
+# CI also runs this with FalkorDB 6.4.2 on Redis.
+IMAGE=${FALKORGREMLIN_IMAGE:-falkordb/falkordb:6.4.2@sha256:3a6c93812690b582ce53557111b00511f678c7a00537c2b3743d11635b1e86e6}
 VALKEY_PORT=${FALKORGREMLIN_TEST_VALKEY_PORT:-16379}
 GREMLIN_PORT=${FALKORGREMLIN_TEST_GREMLIN_PORT:-18182}
 TLS_PORT=${FALKORGREMLIN_TEST_TLS_PORT:-18183}

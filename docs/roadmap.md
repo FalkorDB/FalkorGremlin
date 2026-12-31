@@ -21,7 +21,7 @@ Writes require `allow-writes` and the corresponding ACL permissions. The
 element or property. [Write behavior](../README.md#opt-in-writes)
 
 The module listens on loopback by default and requires TLS for remote access.
-CI tests FalkorDB 6.4.0 on Valkey and Redis, and fuzzes the GraphBinary decoder
+CI tests FalkorDB 6.4.2 on Valkey and Redis, and fuzzes the GraphBinary decoder
 and compiler. See the [changelog](../CHANGELOG.md) for release details and upgrade notes.
 
 The design discussions record the pre-release review and the tradeoffs behind
