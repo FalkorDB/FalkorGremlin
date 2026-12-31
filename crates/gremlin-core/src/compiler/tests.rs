@@ -202,7 +202,7 @@ fn rejects_unsupported_property_filter_arguments_and_mutations() {
 }
 
 #[test]
-fn compiles_count_with_parameterized_label() {
+fn compiles_count_with_quoted_label() {
     let request = request(vec![
         step("V", vec![]),
         step("hasLabel", vec![Value::String("Person' MATCH (x)".into())]),
@@ -211,7 +211,7 @@ fn compiles_count_with_parameterized_label() {
     let query = compile(&request).unwrap();
     assert_eq!(
         query.text,
-        "CYPHER p0=\"Person' MATCH (x)\" MATCH (v0) WHERE ($p0 IN labels(v0)) WITH v0 AS result RETURN count(result)"
+        "CYPHER MATCH (v0:`Person' MATCH (x)`) WITH v0 AS result RETURN count(result)"
     );
     assert_eq!(query.kind, ResultKind::Scalar);
 }
@@ -232,11 +232,9 @@ fn compiles_has_out_values_without_interpolating_identifiers() {
     ]);
     let query = compile(&request).unwrap();
     assert!(query.text.contains("v0.`name'{};` = $p0"));
-    assert!(query.text.contains("type(e2) = $p1"));
+    assert!(query.text.contains("-[e2:`KNOWS`]->"));
     assert!(query.text.contains("v1.`name` AS result"));
-    assert!(query
-        .text
-        .starts_with("CYPHER p0=\"Ada\" p1=\"KNOWS\" p2=10001 "));
+    assert!(query.text.starts_with("CYPHER p0=\"Ada\" p1=10001 "));
 }
 
 #[test]
@@ -248,8 +246,7 @@ fn compiles_edge_direction_and_endpoint_steps() {
         step("id", vec![]),
     ]))
     .unwrap();
-    assert!(query.text.contains("MATCH (v0)-[e2]->(v1)"));
-    assert!(query.text.contains("type(e2) = $p0"));
+    assert!(query.text.contains("MATCH (v0)-[e2:`LIKES`]->(v1)"));
     assert!(query.text.contains("WITH id(v1) AS result"));
 
     let revisit = compile(&request(vec![
@@ -260,7 +257,7 @@ fn compiles_edge_direction_and_endpoint_steps() {
     .unwrap();
     assert!(revisit
         .text
-        .contains("MATCH (v0)-[e2]->(v1) MATCH (v3)-[e4]->(v1)"));
+        .contains("MATCH (v0)-[e2:`KNOWS`]->(v1) MATCH (v3)-[e4:`KNOWS`]->(v1)"));
 }
 
 #[test]
@@ -595,7 +592,7 @@ fn compiles_branches_to_subqueries() {
     ]))
     .unwrap();
     assert!(filtered.text.contains(
-        "MATCH (v0) WITH v0 CALL { WITH v0 WITH v0 MATCH (v0)-[e2]->(v1) WHERE type(e2) = $p0 WITH v0, e2, v1 WITH 1 AS u3 UNWIND [0] AS barrier WITH u3 LIMIT 1 RETURN count(*) AS w4 } WITH v0, w4 WHERE w4 > 0 WITH v0, w4 CALL {"
+        "MATCH (v0) WITH v0 CALL { WITH v0 WITH v0 MATCH (v0)-[e2:`K`]->(v1) WITH v0, e2, v1 WITH 1 AS u3 UNWIND [0] AS barrier WITH u3 LIMIT 1 RETURN count(*) AS w4 } WITH v0, w4 WHERE w4 > 0 WITH v0, w4 CALL {"
     ), "{}", filtered.text);
 
     let edge_values = compile(&request(vec![
@@ -855,7 +852,7 @@ fn updates_every_selected_element() {
     assert!(query.is_write);
     assert_eq!(query.kind, ResultKind::Edge);
     assert!(query.text.ends_with(&format!(
-        "WITH e2 AS result, v1 AS in_vertex, v0 AS out_vertex SET result.`a` = $p2, result.`b` = $p3 RETURN {EDGE_COLUMNS}"
+        "WITH e2 AS result, v1 AS in_vertex, v0 AS out_vertex SET result.`a` = $p1, result.`b` = $p2 RETURN {EDGE_COLUMNS}"
     )), "{}", query.text);
 
     let ids = step("E", vec![Value::Int(1), Value::Int(2)]);
@@ -1371,7 +1368,7 @@ fn duplicates_self_loops_for_undirected_traversals() {
     ]))
     .unwrap();
     assert!(query.text.contains(
-        "MATCH (v0)-[e2]-(v1) WHERE type(e2) = $p0 UNWIND CASE WHEN id(startNode(e2)) = id(endNode(e2)) THEN [0, 1] ELSE [0] END AS d3 WITH v0, e2, v1 WHERE e2.`weight` = $p1 WITH v0, e2, v1, endNode(e2) AS v4 WITH v4 AS result"
+        "MATCH (v0)-[e2:`LIKES`]-(v1) UNWIND CASE WHEN id(startNode(e2)) = id(endNode(e2)) THEN [0, 1] ELSE [0] END AS d3 WITH v0, e2, v1 WHERE e2.`weight` = $p0 WITH v0, e2, v1, endNode(e2) AS v4 WITH v4 AS result"
     ));
 
     let edge = compile(&request(vec![step("V", vec![]), step("bothE", vec![])])).unwrap();
@@ -1719,7 +1716,7 @@ fn compiles_filter_steps() {
                 "has",
                 vec![string("Person"), string("age"), Value::Int(7)],
             )],
-            "WHERE ($p0 IN labels(v0)) AND v0.`age` = $p1",
+            "MATCH (v0:`Person`) WHERE v0.`age` = $p0 WITH",
         ),
         (
             vec![step("values", vec![string("age")]), step("is", above())],
@@ -1855,7 +1852,7 @@ fn compiles_label_predicates_tokens_and_both_vertices() {
                 "has",
                 vec![Value::Token(Token::Label), string("Person")],
             )],
-            "WHERE ($p0 IN labels(v0)) WITH",
+            "MATCH (v0:`Person`) WITH",
         ),
         (
             vec![step("has", vec![Value::Token(Token::Id), Value::Int(7)])],
@@ -3036,5 +3033,132 @@ fn local_dedup_drops_sort_keys_out_of_scope() {
         .unwrap();
         let after_local = query.text.split("DISTINCT").last().unwrap();
         assert_eq!(after_local.contains("ORDER BY"), sorted, "{}", query.text);
+    }
+}
+
+fn text(steps: Vec<Instruction>) -> String {
+    compile(&request(steps)).unwrap().text
+}
+
+#[test]
+fn matches_a_vertex_label_natively_so_an_index_can_be_used() {
+    let query = text(vec![
+        step("V", vec![]),
+        step("has", vec![string("Person"), string("uid"), Value::Int(5)]),
+        step("count", vec![]),
+    ]);
+    assert_eq!(
+        query,
+        "CYPHER p0=5 MATCH (v0:`Person`) WHERE v0.`uid` = $p0 WITH v0 AS result RETURN count(result)"
+    );
+}
+
+#[test]
+fn matches_edge_labels_natively_and_projects_every_edge() {
+    let query = text(vec![
+        step("V", vec![]),
+        step("out", vec![string("knows")]),
+        step("in", vec![string("a"), string("b"), string("a")]),
+        step("count", vec![]),
+    ]);
+    assert!(query.contains("(v0)-[e2:`knows`]->(v1)"), "{query}");
+    assert!(query.contains("(v3)-[e4:`a`|`b`]->(v1)"), "{query}");
+    // Without this, FalkorDB merges parallel edges.
+    assert!(query.contains("WITH v0, e2, v1, e4, v3 "), "{query}");
+}
+
+#[test]
+fn matches_labels_natively_only_in_the_open_match() {
+    let edges = text(vec![
+        step("E", vec![]),
+        step("hasLabel", vec![string("knows")]),
+        step("inV", vec![]),
+        step("hasLabel", vec![string("Person")]),
+    ]);
+    assert!(
+        edges.contains("MATCH (v0)-[e1:`knows`]->(v2:`Person`) WITH"),
+        "{edges}"
+    );
+    // both() closes its MATCH, and a second label needs a test of its own.
+    let both = text(vec![
+        step("V", vec![]),
+        step("hasLabel", vec![string("A")]),
+        step("hasLabel", vec![string("B")]),
+        step("both", vec![]),
+        step("hasLabel", vec![string("C")]),
+    ]);
+    assert!(
+        both.contains("MATCH (v0:`A`) MATCH (v0)-[e2]-(v1) WHERE ($p0 IN labels(v0))"),
+        "{both}"
+    );
+    assert!(both.contains("WHERE ($p1 IN labels(v1))"), "{both}");
+    let either = text(vec![
+        step("V", vec![]),
+        step("hasLabel", vec![string("A"), string("B")]),
+    ]);
+    assert!(
+        either.contains("MATCH (v0) WHERE ($p0 IN labels(v0) OR $p1 IN labels(v0))"),
+        "{either}"
+    );
+}
+
+#[test]
+fn keeps_labels_that_cannot_be_quoted_as_parameters() {
+    for label in ["", "a`) DETACH DELETE (b", "a\nb", "a\0b", &"é".repeat(257)] {
+        let vertices = text(vec![
+            step("V", vec![]),
+            step("hasLabel", vec![string(label)]),
+        ]);
+        assert!(
+            vertices.contains("MATCH (v0) WHERE ($p0 IN labels(v0))"),
+            "{vertices}"
+        );
+        let edges = text(vec![
+            step("V", vec![]),
+            step("out", vec![string("knows"), string(label)]),
+        ]);
+        assert!(
+            edges.contains("-[e2]->(v1) WHERE type(e2) IN [$p0, $p1]"),
+            "{edges}"
+        );
+    }
+    // Text that looks like a pattern stays inside the quotes.
+    let tricky = text(vec![
+        step("V", vec![]),
+        step("out", vec![string("x]->(v1)")]),
+        step("hasLabel", vec![string("P")]),
+    ]);
+    assert!(
+        tricky.contains("(v0)-[e2:`x]->(v1)`]->(v1:`P`) "),
+        "{tricky}"
+    );
+}
+
+#[test]
+fn a_loop_does_not_reuse_label_positions_of_the_loop_before() {
+    // A label position from the loop before would only be used if the lengths happen to match.
+    for length in 1..=200 {
+        let edge = "R".repeat(length);
+        let query = text(vec![
+            step("V", vec![]),
+            step(
+                "repeat",
+                vec![nested(vec![
+                    step("hasLabel", vec![string("Mark")]),
+                    step("out", vec![string(&edge)]),
+                ])],
+            ),
+            step("emit", vec![]),
+            step("times", vec![Value::Int(3)]),
+        ]);
+        for (index, _) in query.match_indices(":`Mark`") {
+            let variable = query[..index].rsplit('(').next().unwrap();
+            assert!(
+                query[..index].ends_with(&format!("MATCH ({variable}"))
+                    || query[..index].ends_with(&format!("]->({variable}")),
+                "{length}: {query}"
+            );
+        }
+        assert_eq!(query.matches("IN labels(").count(), 3, "{length}: {query}");
     }
 }

@@ -2,7 +2,7 @@
 //! authentication, so it must not crash, hang, or use much memory for any input.
 #![no_main]
 
-use gremlin_core::{compile, decode_request, request_id, Value};
+use gremlin_core::{compile, decode_request, request_id, Request, Value};
 use libfuzzer_sys::fuzz_target;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
@@ -53,6 +53,9 @@ fuzz_target!(|bytes: &[u8]| {
     if let Ok(query) = compiled {
         let mut harmless = request.clone();
         harmless.args.values_mut().for_each(replace_quotes);
+        if grew_too_long(&request, &harmless) {
+            return;
+        }
         let expected = compile(&harmless).expect("quotes must not decide whether a request works");
         assert_eq!(
             structure(&query.text),
@@ -75,6 +78,67 @@ fn without(quotes: &str, text: &str) -> String {
         }
     }
     replaced
+}
+
+/// The longest label that a pattern can contain. Longer ones are parameters.
+const MAX_LABEL: usize = 512;
+
+/// The steps whose string arguments are labels, or start with one.
+const LABEL_STEPS: [&str; 8] = [
+    "hasLabel", "has", "out", "in", "both", "outE", "inE", "bothE",
+];
+
+/// Calls `check` with every argument that can be a label.
+fn labels(value: &Value, check: &mut impl FnMut(&str)) {
+    match value {
+        Value::Bytecode { steps, sources } => {
+            for step in steps.iter().chain(sources) {
+                for argument in &step.args {
+                    match argument {
+                        Value::String(text) if LABEL_STEPS.contains(&step.operator.as_str()) => {
+                            check(text);
+                        }
+                        argument => labels(argument, check),
+                    }
+                }
+            }
+        }
+        Value::List(values) | Value::Predicate { args: values, .. } => {
+            values.iter().for_each(|value| labels(value, check));
+        }
+        Value::Map(entries) => entries.values().for_each(|value| labels(value, check)),
+        Value::Entries(entries) => {
+            for (key, value) in entries {
+                labels(key, check);
+                labels(value, check);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Replacing a quote makes the text longer, and the length decides how a label is written.
+fn grew_too_long(before: &Request, after: &Request) -> bool {
+    let count = |request: &Request| {
+        let mut long = 0;
+        for value in request.args.values() {
+            labels(value, &mut |label| {
+                long += usize::from(label.len() > MAX_LABEL);
+            });
+        }
+        long
+    };
+    count(before) != count(after)
+}
+
+/// Replaces quotes in a label. One with a backtick is a parameter, and so is one with a control
+/// character, which keeps the query the same.
+fn replace_label_quotes(label: &mut String) {
+    let backtick = label.contains('`');
+    *label = without("`\"\\'", label);
+    if backtick {
+        label.push('\u{1}');
+    }
 }
 
 /// Replaces the characters that could end a quoted name or string.
@@ -105,11 +169,22 @@ fn replace_quotes(value: &mut Value) {
                 replace_quotes(value);
             }
         }
-        Value::Bytecode { steps, sources } => steps
-            .iter_mut()
-            .chain(sources)
-            .flat_map(|step| &mut step.args)
-            .for_each(replace_quotes),
+        Value::Bytecode { steps, sources } => steps.iter_mut().chain(sources).for_each(|step| {
+            // has(label, key, value) and has(T.label, label) start with, or end with, a label.
+            let label = match (step.operator.as_str(), step.args.as_slice()) {
+                ("has", [_, _, _]) => 0..1,
+                ("has", [Value::Token(_), _]) => 1..2,
+                ("has", _) => 0..0,
+                (operator, args) if LABEL_STEPS.contains(&operator) => 0..args.len(),
+                _ => 0..0,
+            };
+            for (index, argument) in step.args.iter_mut().enumerate() {
+                match argument {
+                    Value::String(text) if label.contains(&index) => replace_label_quotes(text),
+                    argument => replace_quotes(argument),
+                }
+            }
+        }),
         _ => {}
     }
 }

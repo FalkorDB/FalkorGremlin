@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Traversals that start with a label can now use FalkorDB indexes, and edge labels are matched
+  natively. Before, every read with a label scanned all vertices.
+
 ## 0.2.0 (2026-12-26)
 
 Adds aggregation, grouping, loops, pattern matching, a choice of graphs, and Valkey Cluster.
