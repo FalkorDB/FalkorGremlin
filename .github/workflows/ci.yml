@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         env:
           GIT_DEFAULT_HASH: sha256
         with:
@@ -33,7 +33,7 @@ jobs:
         id: auryn-checkout
         if: github.event_name == 'pull_request' && github.base_ref == 'main'
         continue-on-error: true
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: FalkorDB/auryn-test-impact
           ref: ae87c3c411655c6887e959f4822abe93289dd9b8 # v1.18.1
@@ -119,7 +119,7 @@ jobs:
       # Empty = the scripts' default, FalkorDB 6.4.2 on Valkey.
       FALKORGREMLIN_IMAGE: ${{ matrix.image }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         env:
           GIT_DEFAULT_HASH: sha256
         with:
