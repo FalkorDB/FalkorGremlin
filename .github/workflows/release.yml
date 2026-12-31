@@ -24,7 +24,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         env:
           GIT_DEFAULT_HASH: sha256
         with:
@@ -46,7 +46,7 @@ jobs:
           mkdir "$NAME"
           cp dist/libfalkorgremlin_module.so LICENSE README.md CHANGELOG.md "$NAME"
           tar czf "$NAME.tar.gz" "$NAME"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: falkorgremlin-linux-${{ matrix.arch }}
           path: falkorgremlin-linux-${{ matrix.arch }}.tar.gz
@@ -65,7 +65,7 @@ jobs:
       contents: write
       packages: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         env:
           GIT_DEFAULT_HASH: sha256
         with:
