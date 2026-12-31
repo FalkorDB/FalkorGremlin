@@ -7,7 +7,7 @@ parameterized Cypher. It is read-only by default.
 
 ## Quick start
 
-The image `ghcr.io/falkordb/falkorgremlin` is FalkorDB 6.4.0 with the module added, for
+The image `ghcr.io/falkordb/falkorgremlin` is FalkorDB 6.4.2 (6.4.0 in releases up to 0.2.0) with the module added, for
 x86-64 and arm64. Its tags are versions, such as `0.2.0`, and `latest`. Start it on Linux, add some data, and run an example from
 [Driver connection](#driver-connection):
 
@@ -97,7 +97,7 @@ and stops its connections during module unload.
 
 | Component | Supported | Tested in CI |
 | --- | --- | --- |
-| FalkorDB | 6.4 and later | 6.4.0 on Valkey and on Redis |
+| FalkorDB | 6.4 and later | 6.4.2 on Valkey and on Redis |
 | TinkerPop drivers | Java and Python 3.8 | 3.8.3 |
 
 The module refuses to load with an earlier FalkorDB version, or without FalkorDB.

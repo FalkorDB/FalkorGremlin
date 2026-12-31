@@ -21,7 +21,7 @@ struct ServerHandle {
 
 static SERVER: Mutex<Option<ServerHandle>> = Mutex::new(None);
 
-/// The oldest tested version, 6.4.0. FalkorDB 6.0 returns too few results when a traversal revisits an
+/// The oldest supported version, 6.4.0. FalkorDB 6.0 returns too few results when a traversal revisits an
 /// edge, and version 4 rounds doubles and alters control characters.
 const MIN_FALKORDB_VERSION: i64 = 60_400;
 
