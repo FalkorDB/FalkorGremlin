@@ -252,7 +252,37 @@ public final class DriverCheck {
                 .group().by(T.label).by(__.values("name").fold()));
         rejected("group arbitrary value", g -> g.V().group().by("name").by(__.out()));
         rejected("group side effect", g -> g.V().group("x").by("name"));
-        rejected("group nested sum", g -> g.V().group().by(T.label).by(__.values("age").sum()));
+        for (String step : List.of("sum", "mean", "min", "max")) {
+            // Groups without values are left out, and one double makes the result a double.
+            same("group " + step, g -> g.V().group().by(T.label).by(reduced(step, __.values("age"))));
+            same("group some " + step, g -> g.V().group().by("name").by(reduced(step, __.values("age"))));
+            same("group traversal " + step, g -> g.V().out().group().by("name").by(reduced(step, __.out().values("age"))));
+            same("group mixed " + step, g -> g.V().group().by(T.label).by(reduced(step,
+                    __.union(__.values("age"), __.constant(0.5)))));
+            same("group mixed types " + step, g -> g.V().has("age").group().by("name").by(reduced(step,
+                    __.union(__.values("age"), __.constant(0.5)))));
+            same("group counts " + step, g -> g.V().out().group().by(T.label).by(reduced(step, __.out().id())));
+            same("group nothing " + step, g -> g.V().hasLabel("Nobody").group().by("name").by(reduced(step, __.values("age"))));
+            same("group page " + step, g -> g.V().order().by("name").limit(2).group().by(T.label)
+                    .by(reduced(step, __.values("age"))));
+            same("group unfold " + step, g -> g.V().group().by("name").by(reduced(step, __.values("age"))).unfold());
+            same("group select " + step, g -> g.V().out().group().by("name")
+                    .by(reduced(step, __.values("age"))).select(Column.values));
+            sameSequence("group top " + step, g -> g.V().group().by("name").by(reduced(step, __.values("age")))
+                    .order(Scope.local).by(Column.values, Order.desc).limit(Scope.local, 1).unfold());
+        }
+        for (String step : List.of("min", "max")) {
+            same("group text " + step, g -> g.V().group().by(T.label).by(reduced(step, __.values("name"))));
+        }
+        for (String step : List.of("sum", "mean")) {
+            failsAsExpected("group text " + step, g -> g.V().group().by(T.label).by(reduced(step, __.values("name"))));
+            // The failure must not get lost in, or become a value of, later steps.
+            failsAsExpected("group text keys " + step, g -> g.V().group().by(T.label)
+                    .by(reduced(step, __.values("name"))).select(Column.keys));
+            failsAsExpected("group text values " + step, g -> g.V().group().by(T.label)
+                    .by(reduced(step, __.values("name"))).select(Column.values));
+        }
+        rejected("group sum of elements", g -> g.V().group().by(T.label).by(__.out().sum()));
     }
 
     private static void checkCollections() {
@@ -1228,6 +1258,19 @@ public final class DriverCheck {
      * Like {@link #same}, but the result order must match too. LazyBarrierStrategy is disabled for the reference
      * because its bulking groups equal traversers and so reorders results after order().
      */
+    /** The values combined by the step {@code sum}, {@code mean}, {@code min}, or {@code max}. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static <S> GraphTraversal<S, ?> reduced(String step, GraphTraversal<S, ?> values) {
+        final GraphTraversal raw = values;
+        switch (step) {
+            case "sum": return raw.sum();
+            case "mean": return raw.mean();
+            case "min": return raw.min();
+            case "max": return raw.max();
+            default: throw new IllegalArgumentException(step);
+        }
+    }
+
     private static void sameSequence(String name, Function<GraphTraversalSource, GraphTraversal<?, ?>> traversal) {
         final List<String> expectedValues = new ArrayList<>();
         traversal.apply(expected.withoutStrategies(LazyBarrierStrategy.class)).forEachRemaining(value -> expectedValues.add(canonical(value)));

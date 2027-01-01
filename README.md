@@ -290,7 +290,7 @@ FalkorDB query. Read traversals always use `GRAPH.RO_QUERY`.
 | `otherV()` | Edges reached with `outE()`, `inE()`, or `bothE()`; not directly after `E()` |
 | `as(labels...)`, `select(labels...)` | Names vertex or edge traversers and returns to them. One label selects the element itself; several return a map |
 | `project(keys...)` | Element traversers; returns one map each. Each key takes a `by()`: nothing for the element, a property key, `T.id`, `T.label`, or a traversal. A traversal returns its first result, and may end in `count()` or `fold()`. Keys without a value are left out of the map. All lists from `fold()` together count toward `max-results` |
-| `group()` | Returns one map. The first `by()` makes the key: nothing for the element, a property key, `T.id`, `T.label`, or a traversal; elements without a key are left out. The second makes the values: the same choices, but a traversal must end in `count()` or `fold()`. After a step that returns values, only `by(count())` for the values is supported. No side-effect key. See [lists and maps](#lists-and-maps) for the steps that can follow. `max-results` limits the number of keys, and separately the number of values in all lists together |
+| `group()` | Returns one map. The first `by()` makes the key: nothing for the element, a property key, `T.id`, `T.label`, or a traversal; elements without a key are left out. The second makes the values: the same choices, but a traversal must end in `count()`, `fold()`, `sum()`, `mean()`, `min()`, or `max()`. The last four follow the rules below, and groups without values are left out. After a step that returns values, only `by(count())` for the values is supported. No side-effect key. See [lists and maps](#lists-and-maps) for the steps that can follow. `max-results` limits the number of keys, and separately the number of values in all lists together |
 | `groupCount()` | Returns one map with the number of traversers for each key. Takes one `by()` for the key, as in `group()`; none after a step that returns values |
 | `path()` | Visited vertices and edges with their labels |
 | `where(traversal)`, `filter(traversal)`, `not(traversal)` | Keeps element traversers for which the nested traversal has, or has no, results |
@@ -322,8 +322,8 @@ FalkorDB query. Read traversals always use `GRAPH.RO_QUERY`.
 | `count()` | Terminal step; counts traversers, including duplicates unless preceded by `dedup()` |
 | `fold()` | Returns all results as one list, `[]` if there are none. See [lists and maps](#lists-and-maps) for the steps that can follow. Its elements count toward `max-results` |
 | `unfold()` | Splits lists and maps; elements and single values stay the same. See [lists and maps](#lists-and-maps) |
-| `sum()`, `mean()` | Final step only, after values. Requires numbers and returns nothing without values. An integer sum outside the 64-bit range is an error |
-| `min()`, `max()` | Final step only, after values, which must be all numbers, all strings, or all booleans. Return nothing without values |
+| `sum()`, `mean()` | Final step only, after values, also in the values of `group()`. Requires numbers and returns nothing without values. An integer sum outside the 64-bit range is an error |
+| `min()`, `max()` | Final step only, after values, also in the values of `group()`. The values must be all numbers, all strings, or all booleans. Return nothing without values |
 | `discard()` | Final step only; runs the traversal and returns nothing. Drivers add it for `iterate()` |
 
 Supported predicates:
@@ -467,7 +467,9 @@ g.V().match(
 | `order(Scope.local)` | The one list or map after `fold()`, `group()`, or `groupCount()`. A map needs `by(Column.keys)` or `by(Column.values)`, and these must be single values, not elements or lists |
 
 For example, the ten most common names are
-`g.V().groupCount().by("name").order(Scope.local).by(Column.values, Order.desc).limit(Scope.local, 10)`.
+`g.V().groupCount().by("name").order(Scope.local).by(Column.values, Order.desc).limit(Scope.local, 10)`,
+and the amount sent from each account is
+`g.V().hasLabel("Account").group().by("accountId").by(outE("Transaction").values("amount").sum())`.
 
 - Apart from these, no step can follow `fold()`, `group()`, or `groupCount()`.
 - After `fold().unfold()`, traversal continues as before, but without the earlier path and `as()`

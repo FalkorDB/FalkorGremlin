@@ -121,6 +121,24 @@ pub enum Reduce {
     Mean,
 }
 
+/// Precedes the message in errors that a query raises itself.
+pub const FAILURE: &str = "FalkorGremlin: ";
+
+impl Reduce {
+    fn of(step: &Instruction) -> Option<Self> {
+        let reduce = match step.operator.as_str() {
+            "sum" => Self::Sum,
+            "min" => Self::Min,
+            "max" => Self::Max,
+            "mean" => Self::Mean,
+            _ => return None,
+        };
+        collections::without_global(&step.args)
+            .is_empty()
+            .then_some(reduce)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct QueryError(pub String);
 
@@ -908,9 +926,13 @@ pub fn compile_request(
         .any(|step| matches!(step.operator.as_str(), "drop" | "property"));
     // Evaluate without transferring discarded rows: reads return a count, writes nothing.
     // Reductions still run, because they fail for some values.
-    let reduces = steps
-        .last()
-        .is_some_and(|step| matches!(step.operator.as_str(), "sum" | "min" | "max" | "mean"));
+    let last_reduces =
+        |steps: &[Instruction]| steps.last().is_some_and(|step| Reduce::of(step).is_some());
+    let reduces = last_reduces(steps)
+        || steps.iter().any(|step| {
+            matches!((step.operator.as_str(), step.args.as_slice()),
+                ("by", [Value::Bytecode { steps, .. }]) if last_reduces(steps))
+        });
     compiler.count = discard && !reduces;
     let mut compiled = if let Some(query) = compiler.count_walks(steps) {
         query

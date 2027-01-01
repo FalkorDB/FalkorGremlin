@@ -2,7 +2,7 @@ use crate::resp::{RespReply, MAX_RESPONSE_BYTES};
 use crate::valkey::{BackendConnection, CommandError};
 use gremlin_core::result_tag;
 use gremlin_core::{
-    CompiledQuery, Direction, GraphValue, Output, Reduce, ResultKind, Token, Vertex,
+    CompiledQuery, Direction, GraphValue, Output, Reduce, ResultKind, Token, Vertex, FAILURE,
 };
 use redis::Value as RedisValue;
 use serde_json::Value as JsonValue;
@@ -52,6 +52,9 @@ pub async fn query(
             )));
         }
         Ok(RespReply::Rejected(error)) => {
+            if let Some((_, message)) = error.as_str().split_once(FAILURE) {
+                return Err(QueryError::Failed(message.to_owned()));
+            }
             let message = format!("FalkorDB query failed: Valkey command failed: {error}");
             return Err(match error.as_str() {
                 "Query timed out" | "ERR Query timed out" => {

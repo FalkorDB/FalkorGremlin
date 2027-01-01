@@ -574,18 +574,23 @@ impl Compiler {
                         let (lists, shape) = self.by_traversal(steps)?;
                         (lists, Grouping::Concatenate, shape)
                     }
-                    _ => {
-                        return Err(QueryError(
-                            "A traversal for the values of group() must end in count() or fold()"
-                                .into(),
-                        ))
+                    last => {
+                        let Some((reduce, values)) =
+                            last.and_then(|(last, values)| Some((Reduce::of(last)?, values)))
+                        else {
+                            return Err(QueryError(
+                                "A traversal for the values of group() must end in count(), fold(), sum(), min(), max(), or mean()"
+                                    .into(),
+                            ));
+                        };
+                        let (value, lists) = self.reduced_values(&binding, values)?;
+                        nested |= lists;
+                        (value, Grouping::Reduce { reduce, lists }, Shape::Value)
                     }
                 }
             }
             [Value::String(key)] => {
-                let expression = format!("{}.{}", binding.variable, cypher_identifier(key)?);
-                let object =
-                    format!("CASE WHEN {expression} IS NOT NULL THEN [{VALUE}, {expression}] END");
+                let object = property_object(&binding, key)?;
                 (object, Grouping::Collect, Shape::ValueList)
             }
             value => {
@@ -606,6 +611,37 @@ impl Compiler {
         Ok(())
     }
 
+    /// The values that `sum()`, `min()`, `max()`, or `mean()` combines in each group: a tagged value or
+    /// null for each traverser, or a list of tagged values, in which case the result has `true`.
+    fn reduced_values(
+        &mut self,
+        binding: &Binding,
+        steps: &[Instruction],
+    ) -> Result<(String, bool), QueryError> {
+        if let [step] = steps {
+            if let ("values", [Value::String(key)]) = (step.operator.as_str(), step.args.as_slice())
+            {
+                return Ok((property_object(binding, key)?, false));
+            }
+        }
+        let mut steps = steps.to_vec();
+        steps.push(Instruction {
+            operator: "fold".into(),
+            args: Vec::new(),
+        });
+        // These lists are not returned.
+        let nested_lists = self.nested_lists;
+        let (lists, shape) = self.by_traversal(&steps)?;
+        self.nested_lists = nested_lists;
+        if shape != Shape::ValueList {
+            return Err(QueryError(
+                "sum(), min(), max(), and mean() require values, such as those from values() or id()"
+                    .into(),
+            ));
+        }
+        Ok((lists, true))
+    }
+
     /// Counts how often each value occurs. Grouping by the plain value is much faster than by the
     /// tagged keys of `combine_entries()`.
     fn count_values(&mut self) {
@@ -623,7 +659,7 @@ impl Compiler {
     fn combine_entries(&mut self, grouping: Grouping) {
         let key_type = object_types("result[0]");
         let value = match grouping {
-            Grouping::Concatenate => {
+            Grouping::Concatenate | Grouping::Reduce { lists: true, .. } => {
                 " UNWIND CASE size(result[1][1]) WHEN 0 THEN [null] ELSE result[1][1] END AS value \
                  WITH result, value"
             }
@@ -631,6 +667,12 @@ impl Compiler {
         };
         let rows = format!("{value} WITH result[0] AS key, {key_type} AS key_type, value");
         let object = match grouping {
+            Grouping::Reduce { reduce, .. } => {
+                self.tail.push_str(&rows);
+                self.tail.push_str(&reduce_groups(reduce));
+                self.finish_groups();
+                return;
+            }
             Grouping::Count => format!("[{VALUE}, count(*)]"),
             Grouping::Sum => format!("[{VALUE}, toInteger(sum(value[1]))]"),
             Grouping::Collect | Grouping::Concatenate => format!("[{LIST}, collect(value)]"),
@@ -659,6 +701,76 @@ enum Grouping {
     Collect,
     /// One list from the lists of a `by()` traversal.
     Concatenate,
+    /// One value from all values, which are in lists if they come from a `by()` traversal.
+    Reduce { reduce: Reduce, lists: bool },
+}
+
+/// The tagged value of a property, or null without it.
+fn property_object(binding: &Binding, key: &str) -> Result<String, QueryError> {
+    let expression = format!("{}.{}", binding.variable, cypher_identifier(key)?);
+    Ok(format!(
+        "CASE WHEN {expression} IS NOT NULL THEN [{VALUE}, {expression}] END"
+    ))
+}
+
+/// An expression that fails the query with a message, in which the backend looks for `FAILURE`.
+/// It uses `total` so that FalkorDB does not evaluate it in advance.
+fn failure(message: &str) -> String {
+    format!("date(CASE WHEN total > 0 THEN '{FAILURE}{message}' END)")
+}
+
+/// Combines rows of `key`, `key_type`, and a tagged `value` or null into `[key, object]`. Groups without
+/// values are left out. Unlike `reduce_clause()`, this computes the value in the query, so that
+/// later steps can use it.
+fn reduce_groups(reduce: Reduce) -> String {
+    let types = "WITH key, key_type, collect(DISTINCT CASE WHEN value IS NOT NULL THEN typeOf(value[1]) END) AS types, count(value) AS total";
+    let numbers = "all(type IN types WHERE type IN ['Integer', 'Float'])";
+    let object = match reduce {
+        Reduce::Min | Reduce::Max => {
+            let function = if reduce == Reduce::Min { "min" } else { "max" };
+            let mixed = failure(
+                "min() and max() require values that are all numbers, all strings, or all booleans",
+            );
+            format!(
+                " {types}, {function}(value[1]) AS value WHERE total > 0 \
+                 WITH key, key_type, CASE \
+                 WHEN {numbers} THEN [{VALUE}, CASE WHEN 'Float' IN types THEN toFloat(value) ELSE value END] \
+                 WHEN size(types) = 1 AND types[0] IN ['String', 'Boolean'] THEN [{VALUE}, value] \
+                 ELSE {mixed} \
+                 END AS object"
+            )
+        }
+        Reduce::Sum | Reduce::Mean => {
+            let whole = "CASE WHEN typeOf(value[1]) = 'Integer' THEN value[1] END";
+            let (float, integer) = if reduce == Reduce::Mean {
+                (") / total", "toFloat(high * 17592186044416 + low) / total")
+            } else {
+                (")", "high * 17592186044416 + low")
+            };
+            let numbers_only = failure("sum() and mean() require numbers");
+            let too_many = failure("sum() and mean() have too many values");
+            let too_large = failure("The sum of the values is too large");
+            // FalkorDB adds integers as doubles. The sums of their parts are exact, and together they
+            // make `high * 2^44 + low`, where `low` is from 0 to 2^44 - 1.
+            format!(
+                " {types}, sum(CASE WHEN typeOf(value[1]) = 'Float' THEN value[1] END) AS double, \
+                 toInteger(sum({whole} / 17592186044416)) AS high, \
+                 toInteger(sum({whole} / 4194304 % 4194304)) AS middle, \
+                 toInteger(sum({whole} % 4194304)) AS low WHERE total > 0 \
+                 WITH key, key_type, types, total, double, high, middle + low / 4194304 AS middle, low % 4194304 AS low \
+                 WITH key, key_type, types, total, double, high + middle / 4194304 AS high, middle % 4194304 * 4194304 + low AS low \
+                 WITH key, key_type, types, total, double, CASE WHEN low < 0 THEN high - 1 ELSE high END AS high, \
+                 CASE WHEN low < 0 THEN low + 17592186044416 ELSE low END AS low \
+                 WITH key, key_type, CASE \
+                 WHEN NOT {numbers} THEN {numbers_only} \
+                 WHEN total >= 2147483648 THEN {too_many} \
+                 WHEN 'Float' IN types THEN [{VALUE}, (double + (toFloat(high) * 17592186044416 + low){float}] \
+                 WHEN high < -524288 OR high > 524287 THEN {too_large} \
+                 ELSE [{VALUE}, {integer}] END AS object"
+            )
+        }
+    };
+    format!("{object} WITH [key, object] AS result")
 }
 
 /// The type of a value, or the types of the elements of a list.
