@@ -117,9 +117,8 @@ initialization.
 FalkorDB cuts every result at its `RESULTSET_SIZE` setting without an error, and
 its container images set that to 10000. Set it above `max-results` with
 `GRAPH.CONFIG SET RESULTSET_SIZE`, or `-1` for no limit. If a read reaches it,
-FalkorGremlin returns an error instead of a partial result. A write that returns
-elements cannot detect this and may return only some of them, although the write
-itself is complete.
+FalkorGremlin returns an error instead of a partial result. A write is complete
+even then, and has an [error of its own](#outcomes-of-a-write).
 
 `max-results` limits what a traversal returns, not what FalkorDB reads or collects to get
 there. To bound the memory of each query, set FalkorDB's `QUERY_MEM_CAPACITY`.
@@ -586,13 +585,25 @@ Updates need a filter, a traversal, or IDs:
 `property()` directly after `V()` or `E()` is rejected, because it would change
 the whole graph. `max-results` does not apply to writes, including
 `limit()` and `range()` before `drop()` or `property()`, because the change is already made when
-results are returned. A reply over 16 MiB is still reported as an error that
-says the write may have been applied; use `iterate()` for large writes, which
-returns no elements.
+results are returned. Use `iterate()` for large writes: it returns no elements, so
+neither `RESULTSET_SIZE` nor the 16 MiB limit for replies affects it.
 
-A timeout, lost connection, or unreadable reply can leave the write outcome
-unknown. If the error says the write may have been applied, check the graph
-before retrying. The module does not automatically retry writes.
+### Outcomes of a write
+
+| The driver reports | The write | What to do |
+| --- | --- | --- |
+| Success | Was applied. All written elements were returned, except with `iterate()` | Nothing |
+| Status 599 | Was applied, but the result is incomplete or could not be returned, for example because it reached `RESULTSET_SIZE` | Do not retry. If you need the elements, read them |
+| Status 498 | Was not applied | Correct the request |
+| Status 500 that says the write may have been applied | Is unknown: it timed out, or the reply was lost or larger than 16 MiB | Check the graph before you retry |
+| Any other status 500 | Was not applied, for example because of missing permissions | Retry once the cause is fixed |
+| No status, because the connection to FalkorGremlin failed | Is unknown | Check the graph before you retry |
+
+In Python, the status is `GremlinServerError.status_code`. In Java, it is
+`ResponseException.getResponseStatusCode()`, where 599 is
+`SERVER_ERROR_SERIALIZATION`; the driver can wrap this exception in another.
+With `batchSize`, elements can arrive before the error with status 599.
+The module does not automatically retry writes.
 
 Each write request is one FalkorDB query. There are no multi-request
 transactions: `tx()`, sessions, commit, and rollback are unsupported.

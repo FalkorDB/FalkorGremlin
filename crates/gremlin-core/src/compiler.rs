@@ -117,6 +117,9 @@ pub struct CompiledQuery {
     pub drops_all: bool,
     /// The last row is all nulls. Without it, FalkorDB truncated the result.
     pub has_end_marker: bool,
+    /// The last column of every row is the number of rows that the query made, before FalkorDB
+    /// truncated the result.
+    pub has_total: bool,
     pub output: Output,
 }
 
@@ -620,15 +623,7 @@ impl Compiler {
         }
         if !self.updates.is_empty() {
             query.push_str(&self.set_clause());
-            if !self.count {
-                let columns = if self.result_kind == ResultKind::Edge {
-                    EDGE_COLUMNS
-                } else {
-                    VERTEX_COLUMNS
-                };
-                query.push_str(&format!(" RETURN {columns}"));
-            }
-            return Ok(self.finish(query, self.result_kind, true));
+            return Ok(self.finish_many_written(query, self.result_kind));
         }
         if self.count {
             if let Some(window) = self.window {
@@ -840,6 +835,7 @@ impl Compiler {
             is_write,
             drops_all: false,
             has_end_marker: false,
+            has_total: false,
             output: self.output,
         }
     }

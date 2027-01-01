@@ -697,6 +697,12 @@ fn rejects_unsupported_labels_and_branches() {
     }
 }
 
+/// Carries the number of written elements, so that a truncated result can be recognized.
+const MANY_WRITTEN: &str =
+    "WITH collect(result) AS results WITH results, size(results) AS total UNWIND results AS result";
+const WRITTEN_ENDS: &str =
+    "WITH total, result, startNode(result) AS out_vertex, endNode(result) AS in_vertex";
+
 #[test]
 fn compiles_merges_to_one_atomic_query() {
     let label = |name: &str| (Value::Token(Token::Label), string(name));
@@ -727,8 +733,9 @@ fn compiles_merges_to_one_atomic_query() {
     assert_eq!(vertex.kind, ResultKind::Vertex);
     assert_eq!(
         vertex.text,
-        format!("CYPHER p0=\"a\\\"b\" p1=1 p2=true MERGE (result:`Person` {{`name`: $p0}}) ON CREATE SET result.`created` = $p1 ON MATCH SET result.`seen` = $p2 RETURN {VERTEX_COLUMNS}")
+        format!("CYPHER p0=\"a\\\"b\" p1=1 p2=true MERGE (result:`Person` {{`name`: $p0}}) ON CREATE SET result.`created` = $p1 ON MATCH SET result.`seen` = $p2 {MANY_WRITTEN} RETURN {VERTEX_COLUMNS}, total")
     );
+    assert!(vertex.has_total);
 
     let ends = |out: Value| {
         vec![
@@ -744,7 +751,7 @@ fn compiles_merges_to_one_atomic_query() {
     .unwrap();
     assert_eq!(
         edge.text,
-        format!("CYPHER p0=1 p1=2 MATCH (out_vertex), (in_vertex) WHERE id(out_vertex) = $p0 AND id(in_vertex) = $p1 MERGE (out_vertex)-[result:`KNOWS`]->(in_vertex) RETURN {EDGE_COLUMNS}")
+        format!("CYPHER p0=1 p1=2 MATCH (out_vertex), (in_vertex) WHERE id(out_vertex) = $p0 AND id(in_vertex) = $p1 MERGE (out_vertex)-[result:`KNOWS`]->(in_vertex) {MANY_WRITTEN} {WRITTEN_ENDS} RETURN {EDGE_COLUMNS}, total")
     );
 
     let person = || {
@@ -798,12 +805,12 @@ fn compiles_merges_to_one_atomic_query() {
         (
             map(&[("k", Value::Int(1))]),
             Value::Null,
-            "MERGE (result {`k`: $p0}) ON CREATE SET result:`vertex` RETURN",
+            "MERGE (result {`k`: $p0}) ON CREATE SET result:`vertex` WITH collect",
         ),
         (
             Value::Null,
             Value::Entries(vec![label("P"), pair("k", Value::Int(1))]),
-            "MERGE (result) ON CREATE SET result:`P`, result.`k` = $p0 RETURN",
+            "MERGE (result) ON CREATE SET result:`P`, result.`k` = $p0 WITH collect",
         ),
     ] {
         let unlabeled = compile(&request(vec![
@@ -852,8 +859,9 @@ fn updates_every_selected_element() {
     assert!(query.is_write);
     assert_eq!(query.kind, ResultKind::Edge);
     assert!(query.text.ends_with(&format!(
-        "WITH e2 AS result, v1 AS in_vertex, v0 AS out_vertex SET result.`a` = $p1, result.`b` = $p2 RETURN {EDGE_COLUMNS}"
+        "WITH e2 AS result, v1 AS in_vertex, v0 AS out_vertex SET result.`a` = $p1, result.`b` = $p2 {MANY_WRITTEN} {WRITTEN_ENDS} RETURN {EDGE_COLUMNS}, total"
     )), "{}", query.text);
+    assert!(query.has_total);
 
     let ids = step("E", vec![Value::Int(1), Value::Int(2)]);
     assert!(compile(&request(vec![ids, update("a")])).unwrap().is_write);
@@ -1124,6 +1132,7 @@ fn trailing_discard_runs_the_traversal_without_results() {
             assert_eq!(discarded.text, plain.text);
         }
         assert_eq!(discarded.is_write, is_write);
+        assert!(!discarded.has_total);
         assert_eq!(discarded.kind, ResultKind::Empty);
     }
     for steps in [
