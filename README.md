@@ -49,7 +49,7 @@ The project is a Cargo workspace with two crates:
 ## Quick start
 
 The image `ghcr.io/falkordb/falkorgremlin` is FalkorDB with the module added, for
-x86-64 and arm64. Version `0.2.0` contains FalkorDB 6.4.0; the next release will contain 6.4.2. Its tags are versions, such as `0.2.0`, and `latest`. Start it on Linux, add some data, and run an example from
+x86-64 and arm64. Version `0.3.0` contains FalkorDB 6.4.2. Its tags are versions, such as `0.3.0`, and `latest`. Start it on Linux, add some data, and run an example from
 [Driver connection](#driver-connection):
 
 ```sh
@@ -719,8 +719,8 @@ The tag must be on `main`. To release a version:
 
 1. Set `version` in `Cargo.toml`, run `cargo check`, and date its section in
    `CHANGELOG.md`.
-2. Merge that change once CI passes, then push the tag, for example `v0.2.0`. **This publishes
-   the version.** A tag such as `v0.3.0-rc.1` makes a prerelease.
+2. Merge that change once CI passes, then push the tag, for example `v0.3.0`. **This publishes
+   the version.** A tag such as `v0.4.0-rc.1` makes a prerelease.
 
 The [releases](https://github.com/FalkorDB/FalkorGremlin/releases) also have the module alone, which
 needs glibc 2.34 or later. To build the image yourself, run

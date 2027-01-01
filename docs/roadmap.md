@@ -1,6 +1,6 @@
 # Roadmap
 
-Status on 2026-12-27. The latest published release is 0.2.0. The compatibility
+Status on 2027-01-01, for release 0.3.0. The compatibility
 numbers below describe the committed matrix on `main`. Protocol details live in
 the [protocol roadmap](protocol-roadmap.md).
 
@@ -14,6 +14,9 @@ the [protocol roadmap](protocol-roadmap.md).
 | 0.2.0 | Bounded loops and pattern matching | `repeat()` with `times()`, `until()`, and `emit()` up to 10 loops, `simplePath()`, `cyclicPath()`, and `match()` patterns that follow from one variable |
 | 0.2.0 | Operations and protocol options | Graph selection, Valkey Cluster, and `evaluationTimeout`, `batchSize`, `materializeProperties`, and `userAgent` |
 | 0.2.0 | Distribution | Published Linux modules and container images for x86-64 and arm64 |
+| [0.3.0](https://github.com/FalkorDB/FalkorGremlin/releases/tag/v0.3.0) | Faster reads | Index use for labels, counts from statistics, faster grouping and bounded `repeat()` counts, and large replies that do not delay other requests |
+| 0.3.0 | Richer projections | `sum()`, `mean()`, `min()`, and `max()` in the values of `group()`, `valueMap()` and `elementMap()` in `by()`, `hasKey()`, `hasValue()`, and `where().by()` |
+| 0.3.0 | Production readiness | Metrics in `INFO`, a status of its own for applied writes with incomplete results, checks with the oldest supported FalkorDB, and application workloads in the drivers' tests |
 
 FalkorGremlin compiles each traversal to one parameterized FalkorDB query.
 Writes require `allow-writes` and the corresponding ACL permissions. The
@@ -45,18 +48,6 @@ The compatibility suite also includes graph algorithms and data types outside th
 supported subset. Application smoke tests measure representative driver queries
 alongside the upstream scenario count. [Compatibility matrix](compatibility-matrix.md) ·
 [Repeat-count diagnostics](repeat-count-diagnostics.md)
-
-## Post-0.2.0 work on main
-
-Production readiness comes first. These results are on `main` after 0.2.0,
-listed in roadmap priority order.
-
-1. Added an application read and write workload to both drivers' tests on Valkey and Redis. [#84](https://github.com/FalkorDB/FalkorGremlin/issues/84)
-2. Exposed aggregate connection and request outcomes through `INFO`. [#85](https://github.com/FalkorDB/FalkorGremlin/issues/85)
-3. Reproduced the two repeat-count timeouts and benchmarked a count-only optimization that preserves edge reuse and both expected counts. [#86](https://github.com/FalkorDB/FalkorGremlin/issues/86)
-4. Added property filters after `properties()`. [#87](https://github.com/FalkorDB/FalkorGremlin/issues/87)
-5. Added property comparison on labeled elements with `where().by()`. [#88](https://github.com/FalkorDB/FalkorGremlin/issues/88)
-6. Fixed the two Grateful Dead repeat-count timeouts by aggregating walk multiplicities with exact integer arithmetic. [#97](https://github.com/FalkorDB/FalkorGremlin/issues/97)
 
 ## Later, when users ask
 
