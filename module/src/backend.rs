@@ -39,10 +39,10 @@ pub async fn query(
             ],
         )
         .await;
-    let response = match response {
-        Ok(RespReply::Value(response)) => response,
+    let (response, large) = match response {
+        Ok((RespReply::Value(response), large)) => (response, large),
         // Only reads fail this way, because a write creates the graph.
-        Ok(RespReply::Rejected(error))
+        Ok((RespReply::Rejected(error), _))
             if error
                 .to_string()
                 .contains("Invalid graph operation on empty key") =>
@@ -51,7 +51,7 @@ pub async fn query(
                 "Graph '{graph}' does not exist"
             )));
         }
-        Ok(RespReply::Rejected(error)) => {
+        Ok((RespReply::Rejected(error), _)) => {
             if let Some((_, message)) = error.as_str().split_once(FAILURE) {
                 return Err(QueryError::Failed(message.to_owned()));
             }
@@ -70,7 +70,9 @@ pub async fn query(
         }
     };
 
-    parse_query_response(response, compiled).map_err(|error| result_error(compiled, error))
+    let result = parse_query_response(response, compiled).await;
+    drop(large);
+    result.map_err(|error| result_error(compiled, error))
 }
 
 /// An error that does not tell whether FalkorDB has completed the query.
@@ -92,7 +94,7 @@ pub fn result_error(compiled: &CompiledQuery, error: String) -> QueryError {
     }
 }
 
-fn parse_query_response(
+async fn parse_query_response(
     response: RedisValue,
     compiled: &CompiledQuery,
 ) -> Result<Vec<GraphValue>, String> {
@@ -136,7 +138,7 @@ fn parse_query_response(
         let value = reduced(reduce, columns)?.filter(|_| compiled.output == Output::Rows);
         return Ok(value.into_iter().collect());
     }
-    let mut values = parse_rows(rows, compiled)?;
+    let mut values = parse_rows(rows, compiled).await?;
     if compiled.kind == ResultKind::Entry {
         let entries = values
             .into_iter()
@@ -236,9 +238,16 @@ fn reduced(reduce: Reduce, columns: &[RedisValue]) -> Result<Option<GraphValue>,
     }
 }
 
-fn parse_rows(rows: Vec<RedisValue>, compiled: &CompiledQuery) -> Result<Vec<GraphValue>, String> {
+/// The estimated size of the values that are converted before other tasks can run.
+const BYTES_BETWEEN_YIELDS: usize = 32 * 1024;
+
+async fn parse_rows(
+    rows: Vec<RedisValue>,
+    compiled: &CompiledQuery,
+) -> Result<Vec<GraphValue>, String> {
     let mut values = Vec::with_capacity(rows.len());
     let mut estimated_bytes = 0usize;
+    let mut next_yield = BYTES_BETWEEN_YIELDS;
     // Elements of all lists that fold() has made, including the one around all results.
     let mut folded = if matches!(compiled.output, Output::List | Output::Set) {
         rows.len()
@@ -263,6 +272,10 @@ fn parse_rows(rows: Vec<RedisValue>, compiled: &CompiledQuery) -> Result<Vec<Gra
             return Err("Traversal result exceeds the 16 MiB response limit".into());
         }
         values.push(value);
+        if estimated_bytes >= next_yield {
+            next_yield = estimated_bytes + BYTES_BETWEEN_YIELDS;
+            tokio::task::yield_now().await;
+        }
     }
     Ok(values)
 }
@@ -656,9 +669,67 @@ mod tests {
     use crate::resp::RespDecoder;
     use crate::valkey::tests::any_password;
     use crate::valkey::Valkey;
+    use std::future::Future;
     use std::sync::Arc;
-    use tokio::io::AsyncWriteExt;
+    use tokio::io::{AsyncWriteExt, BufReader};
     use tokio::net::TcpListener;
+
+    fn parse_query_response(
+        response: RedisValue,
+        compiled: &CompiledQuery,
+    ) -> Result<Vec<GraphValue>, String> {
+        at_once(super::parse_query_response(response, compiled))
+    }
+
+    fn parse_rows(
+        rows: Vec<RedisValue>,
+        compiled: &CompiledQuery,
+    ) -> Result<Vec<GraphValue>, String> {
+        at_once(super::parse_rows(rows, compiled))
+    }
+
+    fn at_once<T>(conversion: impl Future<Output = T>) -> T {
+        tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap()
+            .block_on(conversion)
+    }
+
+    #[tokio::test]
+    async fn lets_other_tasks_run_while_a_large_reply_is_converted() {
+        let rows = |count: i64| {
+            let rows = (0..count).map(|n| RedisValue::Array(vec![tagged(3, RedisValue::Int(n))]));
+            RedisValue::Array(vec![
+                RedisValue::Array(vec![]),
+                RedisValue::Array(rows.collect()),
+                RedisValue::Array(vec![]),
+            ])
+        };
+        let compiled = CompiledQuery {
+            text: String::new(),
+            kind: ResultKind::Scalar,
+            max_results: 50_000,
+            is_write: false,
+            drops_all: false,
+            has_end_marker: false,
+            has_total: false,
+            output: Output::Rows,
+        };
+        for (count, large) in [(1, false), (50_000, true)] {
+            let mut conversion =
+                std::pin::pin!(super::parse_query_response(rows(count), &compiled));
+            let mut polls = 0;
+            let values = std::future::poll_fn(|context| {
+                polls += 1;
+                conversion.as_mut().poll(context)
+            })
+            .await
+            .unwrap();
+            assert_eq!(values.len() as i64, count);
+            assert_eq!(values.last(), Some(&GraphValue::Long(count - 1)));
+            assert_eq!(polls >= 10, large, "{polls}");
+        }
+    }
 
     #[tokio::test]
     async fn distinguishes_lost_write_replies_from_server_rejections() {
@@ -675,7 +746,8 @@ mod tests {
             let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
             let port = listener.local_addr().unwrap().port();
             let server = tokio::spawn(async move {
-                let (mut socket, _) = listener.accept().await.unwrap();
+                let (socket, _) = listener.accept().await.unwrap();
+                let mut socket = BufReader::new(socket);
                 for reply in [b"+OK\r\n", reply] {
                     let command = RespDecoder::new(&mut socket, 1024).decode().await.unwrap();
                     assert!(matches!(command, RespReply::Value(RedisValue::Array(_))));

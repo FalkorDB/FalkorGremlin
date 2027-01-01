@@ -1,6 +1,6 @@
 //! Connections to the local Valkey server and, in a cluster, to the nodes it redirects to.
 
-use crate::resp::{write_command, RespDecoder, RespReply, MAX_RESPONSE_BYTES};
+use crate::resp::{write_command, LargeReply, RespDecoder, RespReply, MAX_RESPONSE_BYTES};
 use redis::Value as RedisValue;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -73,12 +73,13 @@ impl BackendConnection {
         Ok(connection)
     }
 
-    /// Runs a command whose only key is `key`, on the node that has it.
+    /// Runs a command whose only key is `key`, on the node that has it. A large reply comes with its
+    /// place among those, to be kept until the reply has been converted.
     pub async fn command(
         &mut self,
         key: &str,
         arguments: &[&[u8]],
-    ) -> Result<RespReply, CommandError> {
+    ) -> Result<(RespReply, Option<LargeReply>), CommandError> {
         let slot = slot(key.as_bytes());
         // Forgotten until the node has answered, so that after a query that fails or is canceled, the
         // next one asks the local server.
@@ -98,7 +99,7 @@ impl BackendConnection {
                 }
                 Err(error) => return Err(CommandError::NotSent(error)),
             };
-            let reply = exchange(&mut stream, asking, arguments).await?;
+            let (reply, large) = exchange(&mut stream, asking, arguments).await?;
             self.open.push((node.clone(), stream));
             // A node that has lost the cluster does not run commands. Another may have its slots now.
             if remembered
@@ -115,7 +116,7 @@ impl BackendConnection {
                 if let Some(owner) = owner {
                     self.slots.insert(slot, owner);
                 }
-                return Ok(reply);
+                return Ok((reply, large));
             };
             asking = redirect.ask;
             if !asking {
@@ -225,7 +226,7 @@ async fn exchange(
     stream: &mut Stream,
     asking: bool,
     arguments: &[&[u8]],
-) -> Result<RespReply, CommandError> {
+) -> Result<(RespReply, Option<LargeReply>), CommandError> {
     if asking {
         let not_sent = |error: String| CommandError::NotSent(format!("ASKING failed: {error}"));
         write_command(stream.get_mut(), &[b"ASKING"])
@@ -236,16 +237,15 @@ async fn exchange(
             .await
             .map_err(not_sent)?;
         if matches!(reply, RespReply::Rejected(_)) {
-            return Ok(reply);
+            return Ok((reply, None));
         }
     }
     write_command(stream.get_mut(), arguments)
         .await
         .map_err(|error| CommandError::NoReply(error.to_string()))?;
-    RespDecoder::new(stream, MAX_RESPONSE_BYTES)
-        .decode()
-        .await
-        .map_err(CommandError::NoReply)
+    let mut decoder = RespDecoder::new(stream, MAX_RESPONSE_BYTES);
+    let reply = decoder.decode().await.map_err(CommandError::NoReply)?;
+    Ok((reply, decoder.large))
 }
 
 #[derive(Debug, PartialEq)]
@@ -373,7 +373,8 @@ pub mod tests {
         let task = tokio::spawn(async move {
             let mut commands = Vec::new();
             for replies in connections {
-                let (mut socket, _) = listener.accept().await.unwrap();
+                let (socket, _) = listener.accept().await.unwrap();
+                let mut socket = BufReader::new(socket);
                 for reply in std::iter::once("+OK\r\n".to_owned()).chain(replies) {
                     let command = RespDecoder::new(&mut socket, 1024).decode().await.unwrap();
                     let RespReply::Value(RedisValue::Array(words)) = command else {
@@ -402,6 +403,17 @@ pub mod tests {
             .unwrap()
     }
 
+    async fn reply(
+        connection: &mut BackendConnection,
+        key: &str,
+        arguments: &[&[u8]],
+    ) -> Result<RespReply, CommandError> {
+        connection
+            .command(key, arguments)
+            .await
+            .map(|(reply, _)| reply)
+    }
+
     fn value(number: i64) -> Result<RespReply, CommandError> {
         Ok(RespReply::Value(RedisValue::Int(number)))
     }
@@ -417,11 +429,11 @@ pub mod tests {
         ]])
         .await;
         let mut connection = log_in(local).await;
-        assert_eq!(connection.command("social", &[b"READ"]).await, value(1));
-        assert_eq!(connection.command("social", &[b"READ"]).await, value(2));
-        assert_eq!(connection.command("fraud", &[b"READ"]).await, value(3));
+        assert_eq!(reply(&mut connection, "social", &[b"READ"]).await, value(1));
+        assert_eq!(reply(&mut connection, "social", &[b"READ"]).await, value(2));
+        assert_eq!(reply(&mut connection, "fraud", &[b"READ"]).await, value(3));
         // The slot has not moved yet, so the next command asks the local server again.
-        assert_eq!(connection.command("fraud", &[b"READ"]).await, value(4));
+        assert_eq!(reply(&mut connection, "fraud", &[b"READ"]).await, value(4));
         assert_eq!(target_task.await.unwrap(), ["AUTH", "READ", "READ"]);
         assert_eq!(importing_task.await.unwrap(), ["AUTH", "ASKING", "READ"]);
         assert_eq!(local_task.await.unwrap(), ["AUTH", "READ", "READ", "READ"]);
@@ -437,11 +449,11 @@ pub mod tests {
         ]])
         .await;
         let mut connection = log_in(local).await;
-        assert_eq!(connection.command("social", &[b"READ"]).await, value(1));
+        assert_eq!(reply(&mut connection, "social", &[b"READ"]).await, value(1));
         old_task.await.unwrap();
         // Wait until the client has noticed that the connection is closed.
         tokio::time::sleep(Duration::from_millis(50)).await;
-        assert_eq!(connection.command("social", &[b"READ"]).await, value(2));
+        assert_eq!(reply(&mut connection, "social", &[b"READ"]).await, value(2));
         assert_eq!(connection.slots[&9628], remote("127.0.0.1", new));
     }
 
@@ -452,11 +464,11 @@ pub mod tests {
         let (local, _local_task) = node(vec![vec![":1\r\n".into(), down]]).await;
         let mut connection = log_in(local).await;
         connection.slots.insert(9628, remote("127.0.0.1", old));
-        assert_eq!(connection.command("social", &[b"READ"]).await, value(1));
+        assert_eq!(reply(&mut connection, "social", &[b"READ"]).await, value(1));
         assert!(connection.slots.is_empty());
         // The local server's own answer is final.
         assert!(matches!(
-            connection.command("social", &[b"READ"]).await,
+            reply(&mut connection, "social", &[b"READ"]).await,
             Ok(RespReply::Rejected(_))
         ));
     }
@@ -465,10 +477,16 @@ pub mod tests {
     async fn replaces_a_connection_that_the_server_has_closed() {
         let (local, task) = node(vec![vec![":1\r\n".into()], vec![":2\r\n".into()]]).await;
         let mut connection = log_in(local).await;
-        assert_eq!(connection.command("social", &[b"WRITE"]).await, value(1));
+        assert_eq!(
+            reply(&mut connection, "social", &[b"WRITE"]).await,
+            value(1)
+        );
         // The node closes the first connection once it has answered.
         tokio::time::sleep(Duration::from_millis(50)).await;
-        assert_eq!(connection.command("social", &[b"WRITE"]).await, value(2));
+        assert_eq!(
+            reply(&mut connection, "social", &[b"WRITE"]).await,
+            value(2)
+        );
         assert_eq!(task.await.unwrap(), ["AUTH", "WRITE", "AUTH", "WRITE"]);
     }
 
@@ -478,7 +496,7 @@ pub mod tests {
         let (local, _task) = node(vec![vec!["-MOVED 9628 127.0.0.1:1\r\n".into()]]).await;
         let mut connection = log_in(local).await;
         assert!(matches!(
-            connection.command("social", &[b"READ"]).await,
+            reply(&mut connection, "social", &[b"READ"]).await,
             Err(CommandError::NotSent(_))
         ));
         assert!(connection.slots.is_empty());
@@ -490,7 +508,7 @@ pub mod tests {
         }
         let mut connection = log_in(next).await;
         assert_eq!(
-            connection.command("social", &[b"READ"]).await,
+            reply(&mut connection, "social", &[b"READ"]).await,
             Err(CommandError::NotSent(
                 "The Valkey cluster redirected the query too often".into()
             ))
@@ -505,11 +523,11 @@ pub mod tests {
         let (local, _task) = node(vec![vec![":1\r\n".into()]]).await;
         let mut connection = log_in(local).await;
         connection.slots.insert(9628, remote("127.0.0.1", old));
-        let command = connection.command("social", &[b"READ"]);
+        let command = reply(&mut connection, "social", &[b"READ"]);
         assert!(tokio::time::timeout(Duration::from_millis(50), command)
             .await
             .is_err());
-        assert_eq!(connection.command("social", &[b"READ"]).await, value(1));
+        assert_eq!(reply(&mut connection, "social", &[b"READ"]).await, value(1));
     }
 
     #[tokio::test]
