@@ -1,6 +1,7 @@
 [![CI](https://github.com/FalkorDB/FalkorGremlin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/FalkorDB/FalkorGremlin/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/FalkorDB/FalkorGremlin)](https://github.com/FalkorDB/FalkorGremlin/releases/latest)
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--v3-blue)](LICENSE)
+[![Codecov](https://codecov.io/gh/falkordb/FalkorGremlin/branch/main/graph/badge.svg)](https://codecov.io/gh/falkordb/FalkorGremlin)
 
 # FalkorGremlin
 
