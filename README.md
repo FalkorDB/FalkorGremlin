@@ -645,9 +645,9 @@ rejection/recovery, checks routing in a three-node cluster, and checks safe modu
 `FALKORGREMLIN_TEST_VALKEY_PORT` and `FALKORGREMLIN_TEST_GREMLIN_PORT` to
 override the default test ports.
 
-On a quiet Linux host, run `FALKORGREMLIN_BENCHMARK=1 tests/integration/run.sh`
-to record RESP `PING` and Cypher read p95 latency before and during a
-continuous Gremlin traversal workload on the same graph.
+On a quiet Linux host, `tests/benchmark/run.sh` measures the latency of RESP, Cypher, and Gremlin
+requests and the memory of the database under concurrent Gremlin load. It uses a server of its own.
+[`docs/benchmark.md`](docs/benchmark.md) has the settings and the current baseline.
 
 ### TinkerPop compatibility suite
 
