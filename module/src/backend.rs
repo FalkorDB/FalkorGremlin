@@ -54,21 +54,28 @@ pub async fn query(
         Ok(RespReply::Rejected(error)) => {
             let message = format!("FalkorDB query failed: Valkey command failed: {error}");
             return Err(match error.as_str() {
-                "Query timed out" | "ERR Query timed out" => QueryError::TimedOut(message),
+                "Query timed out" | "ERR Query timed out" => {
+                    QueryError::TimedOut(unknown_outcome(compiled, message))
+                }
                 _ => QueryError::Failed(message),
             });
         }
         Err(CommandError::NotSent(error)) => return Err(QueryError::Failed(error)),
         Err(CommandError::NoReply(error)) => {
-            let mut message = format!("FalkorDB query failed: {error}");
-            if compiled.is_write {
-                message.push_str("; the write may have been applied");
-            }
-            return Err(QueryError::Failed(message));
+            let message = format!("FalkorDB query failed: {error}");
+            return Err(QueryError::Failed(unknown_outcome(compiled, message)));
         }
     };
 
     parse_query_response(response, compiled).map_err(|error| result_error(compiled, error))
+}
+
+/// An error that does not tell whether FalkorDB has completed the query.
+fn unknown_outcome(compiled: &CompiledQuery, mut error: String) -> String {
+    if compiled.is_write {
+        error.push_str("; the write may have been applied");
+    }
+    error
 }
 
 /// An error in the result of a query that FalkorDB has completed.
@@ -108,6 +115,10 @@ fn parse_query_response(
             "FalkorDB truncated the result at its RESULTSET_SIZE; raise it above max-results or request fewer results"
                 .into(),
         );
+    }
+    // With RESULTSET_SIZE 0, FalkorDB returns no rows at all.
+    if compiled.is_write && rows.is_empty() && outer.last().is_some_and(reports_changes) {
+        return Err("FalkorDB truncated it at its RESULTSET_SIZE to no elements".into());
     }
     if compiled.has_total {
         remove_totals(&mut rows)?;
@@ -490,6 +501,26 @@ fn compact_string(value: &RedisValue) -> Result<String, String> {
     }
 }
 
+/// Whether the statistics of a query say that it created or set something.
+fn reports_changes(statistics: &RedisValue) -> bool {
+    let RedisValue::Array(lines) = statistics else {
+        return false;
+    };
+    lines
+        .iter()
+        .filter_map(|line| string_value(line).ok())
+        .any(|line| {
+            [
+                "Nodes created: ",
+                "Relationships created: ",
+                "Properties set: ",
+                "Labels added: ",
+            ]
+            .iter()
+            .any(|name| line.strip_prefix(name).is_some_and(|count| count != "0"))
+        })
+}
+
 /// Removes the last column, and checks that no row is missing.
 fn remove_totals(rows: &mut [RedisValue]) -> Result<(), String> {
     let returned = rows.len();
@@ -645,6 +676,7 @@ mod tests {
             (false, &b"*2\r\n*0\r\n*1\r\n:0\r\n"[..], false, false, true),
             (false, &b"*3\r\n"[..], false, false, false),
             (false, &b"-ERR Query timed out\r\n"[..], false, false, true),
+            (true, &b"-ERR Query timed out\r\n"[..], true, false, true),
         ] {
             let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
             let port = listener.local_addr().unwrap().port();
@@ -934,6 +966,18 @@ mod tests {
         assert_eq!(parse(2, total(2)).unwrap(), vec![GraphValue::Long(7); 2]);
         let error = parse(2, total(4)).unwrap_err();
         assert!(error.contains("2 of 4"), "{error}");
+        // With RESULTSET_SIZE 0, only the statistics tell.
+        for (statistics, missing) in [
+            (&["Nodes created: 1", "Graph version: 2"][..], true),
+            (&["Properties set: 4"], true),
+            (&["Cached execution: 1", "Graph version: 2"], false),
+        ] {
+            let statistics = statistics.iter().map(|line| text(line)).collect();
+            let empty = || RedisValue::Array(vec![]);
+            let reply = vec![empty(), empty(), RedisValue::Array(statistics)];
+            let result = parse_query_response(RedisValue::Array(reply), &compiled);
+            assert_eq!(result.is_err(), missing, "{result:?}");
+        }
         for invalid in [total(-1), tagged(2, text("2")), RedisValue::Nil] {
             assert!(parse(2, invalid).is_err());
         }

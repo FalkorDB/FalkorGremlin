@@ -1,6 +1,6 @@
 """Checks that callers can tell a write that was applied but has an incomplete result from others.
 
-Expects RESULTSET_SIZE 2 and writes to be enabled.
+Expects RESULTSET_SIZE 2 and writes to be enabled. Sets RESULTSET_SIZE to 0 for a moment.
 """
 import os
 from contextlib import closing
@@ -10,6 +10,7 @@ from gremlin_python.driver.protocol import GremlinServerError
 from gremlin_python.process.anonymous_traversal import traversal
 from gremlin_python.process.graph_traversal import __
 from gremlin_python.process.traversal import Merge, P, T
+from redis import Redis
 
 LABEL = "WriteResultPython"
 
@@ -61,6 +62,19 @@ with closing(DriverRemoteConnection(
         assert len(batched.clone().has("n", P.lt(2)).property("fits", True).to_list()) == 2
         applied(batched.clone().property("batched", True))
         assert vertices.clone().has("batched", True).count().next() == 4
+
+        # Then FalkorDB returns no rows, not even for a single element.
+        with Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="secret") as redis:
+            redis.execute_command("GRAPH.CONFIG", "SET", "RESULTSET_SIZE", 0)
+            try:
+                applied(vertices.clone().property("hidden", True))
+                applied(g.add_v(LABEL).property("n", 4))
+                assert vertices.clone().has("n", 9).property("hidden", True).to_list() == []
+                vertices.clone().property("quiet", False).iterate()
+            finally:
+                redis.execute_command("GRAPH.CONFIG", "SET", "RESULTSET_SIZE", 2)
+        assert vertices.clone().has("hidden", True).count().next() == 4
+        assert vertices.clone().has("quiet", False).count().next() == 5
     finally:
         vertices.clone().drop().iterate()
 print("Python tells complete write results from incomplete ones")

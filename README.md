@@ -593,7 +593,7 @@ neither `RESULTSET_SIZE` nor the 16 MiB limit for replies affects it.
 | The driver reports | The write | What to do |
 | --- | --- | --- |
 | Success | Was applied. All written elements were returned, except with `iterate()` | Nothing |
-| Status 599 | Was applied, but the result is incomplete or could not be returned, for example because it reached `RESULTSET_SIZE` | Do not retry. If you need the elements, read them |
+| Status 599 | Was applied, but the result is incomplete or could not be returned, for example because it has more elements than `RESULTSET_SIZE` | Do not retry. If you need the elements, read them |
 | Status 498 | Was not applied | Correct the request |
 | Status 500 that says the write may have been applied | Is unknown: it timed out, or the reply was lost or larger than 16 MiB | Check the graph before you retry |
 | Any other status 500 | Was not applied, for example because of missing permissions | Retry once the cause is fixed |
