@@ -10,6 +10,8 @@
   property keys.
 - The values of `group()` can end in `sum()`, `mean()`, `min()`, or `max()`, as in
   `group().by("team").by(values("score").sum())`. Integer sums are exact.
+- Traversals in `by()` can end in `valueMap()` or `elementMap()`, as in
+  `project("node", "neighbors").by(elementMap()).by(out().valueMap().fold())`.
 - `max-results` now also applies to `limit()`, `range()`, and `tail()` inside nested traversals such
   as `union(local(limit(n)))`. Before, those were checked against the default of 10,000.
 - `identity()` with an argument, and `by()` after `select(Column.keys)` or `select(Column.values)`,

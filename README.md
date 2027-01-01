@@ -300,9 +300,9 @@ FalkorDB query. Read traversals always use `GRAPH.RO_QUERY`.
 | `bothV()` | Edge traversers only; the out-vertex, then the in-vertex |
 | `otherV()` | Edges reached with `outE()`, `inE()`, or `bothE()`; not directly after `E()` |
 | `as(labels...)`, `select(labels...)` | Names vertex or edge traversers and returns to them. One label selects the element itself; several return a map |
-| `project(keys...)` | Element traversers; returns one map each. Each key takes a `by()`: nothing for the element, a property key, `T.id`, `T.label`, or a traversal. A traversal returns its first result, and may end in `count()` or `fold()`. Keys without a value are left out of the map. All lists from `fold()` together count toward `max-results` |
+| `project(keys...)` | Element traversers; returns one map each. Each key takes a `by()`: nothing for the element, a property key, `T.id`, `T.label`, or a traversal. A traversal returns its first result, and may end in `count()` or `fold()`, or in `valueMap()` or `elementMap()`, also before these two. Keys without a value are left out of the map. All lists from `fold()` together count toward `max-results` |
 | `group()` | Returns one map. The first `by()` makes the key: nothing for the element, a property key, `T.id`, `T.label`, or a traversal; elements without a key are left out. The second makes the values: the same choices, but a traversal must end in `count()`, `fold()`, `sum()`, `mean()`, `min()`, or `max()`. The last four follow the rules below, and groups without values are left out. After a step that returns values, only `by(count())` for the values is supported. No side-effect key. See [lists and maps](#lists-and-maps) for the steps that can follow. `max-results` limits the number of keys, and separately the number of values in all lists together |
-| `groupCount()` | Returns one map with the number of traversers for each key. Takes one `by()` for the key, as in `group()`; none after a step that returns values |
+| `groupCount()` | Returns one map with the number of traversers for each key. Takes one `by()` for the key, as in `group()`, but without `valueMap()` or `elementMap()`; none after a step that returns values |
 | `path()` | Visited vertices and edges with their labels |
 | `where(traversal)`, `filter(traversal)`, `not(traversal)` | Keeps element traversers for which the nested traversal has, or has no, results |
 | `and(traversals...)`, `or(traversals...)` | Keeps element traversers for which every, or any, nested traversal has results. The infix form, such as `has('a').or().has('b')`, is rejected |
@@ -487,6 +487,9 @@ and the amount sent from each account is
   labels. After `unfold()` on a map, or on a list from `select()`, elements can only be returned,
   counted, or folded; single values also support the steps that follow `values()`.
 - `Scope.local` on `valueMap()`, `elementMap()`, and `path()` results is unsupported.
+- Maps from `valueMap()` or `elementMap()` in `by()` are returned whole: no step can split or compare them, so
+  `dedup()` and the keys of `group()` do not support them. `unfold().select(Column.values).unfold()` returns
+  each map of a folded list, but `select(Column.values).unfold().unfold()` is rejected.
 
 #### Ordering and pagination
 

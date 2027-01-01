@@ -1,7 +1,7 @@
 //! Steps that turn elements into values: labels, `select()`, `path()`, and properties.
 
 use super::*;
-use crate::result_tag::{EDGE, LIST, VALUE, VERTEX};
+use crate::result_tag::{EDGE, ELEMENT_MAP, LIST, VALUE, VALUE_MAP, VERTEX};
 
 impl Compiler {
     pub(super) fn label_step(&mut self, instruction: &Instruction) -> Result<(), QueryError> {
@@ -239,6 +239,12 @@ impl Compiler {
             }
             _ => (steps, None),
         };
+        let (steps, map) = match steps.split_last() {
+            Some((last, rest)) if matches!(last.operator.as_str(), "valueMap" | "elementMap") => {
+                (rest, Some(last))
+            }
+            _ => (steps, None),
+        };
         self.close_clause();
         let traversal = Value::Bytecode {
             steps: steps.to_vec(),
@@ -246,14 +252,27 @@ impl Compiler {
         };
         let value = self.fresh('u');
         let mut branch = self.branch(&traversal, "by()", None)?;
+        if let Some(map) = map {
+            branch.property_map(map, map.operator == "elementMap")?;
+            self.nested_maps = true;
+        }
         let rows = branch.branch_rows(&value);
+        let map = match branch.result_kind {
+            ResultKind::ValueMap { edge } => Some((VALUE_MAP, i64::from(edge))),
+            ResultKind::ElementMap { edge } => Some((ELEMENT_MAP, i64::from(edge))),
+            _ => None,
+        };
         let shape = match (reducer, branch.kind) {
+            (Some("fold"), _) if map.is_some() => Shape::ObjectList,
+            (None, _) if map.is_some() => Shape::Object,
             (Some("count"), _) | (None, Element::Value) => Shape::Value,
             (Some(_), Element::Value) => Shape::ValueList,
             (Some(_), _) => Shape::ObjectList,
             _ => Shape::Object,
         };
-        let object = if branch.kind == Element::Value {
+        let object = if let Some((tag, edge)) = map {
+            format!("[{tag}, {edge}, {value}]")
+        } else if branch.kind == Element::Value {
             format!("[{VALUE}, {value}]")
         } else {
             let binding = Binding {

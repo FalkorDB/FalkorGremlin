@@ -393,6 +393,15 @@ with Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="sec
             "GRAPH.QUERY", "social",
             "CREATE (t:Cap) WITH t UNWIND [10002, 10003] AS n CREATE (s:Many) WITH s, t, n UNWIND range(1, n) AS i CREATE (s)-[:CAP]->(t)",
         )
+        # Maps count towards the limit like other elements.
+        for maps in (__.out().value_map().fold(), __.out().element_map().fold()):
+            maps = g.V().has_label("Many").project("all").by(maps)
+            try:
+                maps.to_list()
+            except GremlinServerError as error:
+                assert "result limit" in str(error), error
+            else:
+                raise AssertionError("the maps in a list must be limited")
         lists = g.V().has_label("Many").project("all").by(__.out().fold())
         assert lists.clone().dedup().count().next() == 2
         try:

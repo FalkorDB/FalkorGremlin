@@ -409,6 +409,18 @@ fn tagged_object(value: GraphValue, folded: &mut usize) -> Result<GraphValue, St
             })
         }
         (Some(Long(result_tag::VALUE)), 1) => columns.next().ok_or_else(invalid),
+        (Some(Long(tag @ (result_tag::VALUE_MAP | result_tag::ELEMENT_MAP))), 2) => {
+            let edge = match columns.next() {
+                Some(Long(edge @ (0 | 1))) => edge == 1,
+                _ => return Err(invalid()),
+            };
+            let map = columns.next().ok_or_else(invalid)?;
+            if tag == result_tag::VALUE_MAP {
+                property_map(map, !edge, Vec::new())
+            } else {
+                element_map(map, edge)
+            }
+        }
         (Some(Long(tag @ (result_tag::LIST | result_tag::SET))), 1) => {
             let Some(List(objects)) = columns.next() else {
                 return Err(invalid());
@@ -871,6 +883,27 @@ mod tests {
             List(vec![Set(vec![Long(9_007_199_254_740_993), Double(1.5)])])
         );
         assert_eq!(folded, 3);
+        use GraphValue::String as Text;
+        let pairs = || List(vec![List(vec![Text("k".into()), Long(1)])]);
+        for (edge, value) in [(0, List(vec![Long(1)])), (1, Long(1))] {
+            let map = List(vec![Long(result_tag::VALUE_MAP), Long(edge), pairs()]);
+            assert_eq!(
+                tagged_object(map, &mut folded).unwrap(),
+                GraphValue::Map(vec![(Text("k".into()), value)])
+            );
+        }
+        let columns = List(vec![Long(7), Text("L".into()), pairs()]);
+        let map = List(vec![Long(result_tag::ELEMENT_MAP), Long(0), columns]);
+        assert_eq!(
+            tagged_object(map, &mut folded).unwrap(),
+            GraphValue::Map(vec![
+                (GraphValue::Token(Token::Id), Long(7)),
+                (GraphValue::Token(Token::Label), Text("L".into())),
+                (Text("k".into()), Long(1)),
+            ])
+        );
+        let invalid_edge = List(vec![Long(result_tag::VALUE_MAP), Long(2), pairs()]);
+        assert!(tagged_object(invalid_edge, &mut folded).is_err());
         let malformed = List(vec![Long(result_tag::SET), List(vec![Long(1)])]);
         assert_eq!(
             tagged_object(malformed, &mut folded).unwrap_err(),

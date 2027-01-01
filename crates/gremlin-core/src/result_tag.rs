@@ -10,3 +10,7 @@ pub const VALUE: i64 = 2;
 pub const LIST: i64 = 3;
 /// `[SET, [object, ...]]`. The children are tagged objects in a set.
 pub const SET: i64 = 4;
+/// `[VALUE_MAP, edge, pairs]`, with 1 for the properties of an edge and 0 for those of a vertex.
+pub const VALUE_MAP: i64 = 5;
+/// `[ELEMENT_MAP, edge, columns]`, with the same columns as `ResultKind::ElementMap`.
+pub const ELEMENT_MAP: i64 = 6;

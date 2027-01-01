@@ -317,6 +317,8 @@ struct Compiler {
     object: Shape,
     /// A `by()` traversal ends in `fold()`.
     nested_lists: bool,
+    /// Whether a `by()` traversal makes maps, which later steps cannot split or compare.
+    nested_maps: bool,
     drop: bool,
     /// Keys of the last `properties()` step, for a `drop()` after it.
     property_keys: Vec<String>,
@@ -368,6 +370,7 @@ impl Compiler {
             entry: (Shape::Object, Shape::Object),
             object: Shape::Object,
             nested_lists: false,
+            nested_maps: false,
             drop: false,
             property_keys: Vec::new(),
             is_write: false,

@@ -14,6 +14,11 @@ impl Compiler {
                 "dedup() supports only single values after unfold() or select(keys)".into(),
             ));
         }
+        if self.nested_maps {
+            return Err(QueryError(
+                "dedup() is unsupported on maps with valueMap() or elementMap() in by()".into(),
+            ));
+        }
         self.dedup = true;
         self.dedup_dropped_keys |= !self.order_keys.is_empty();
         let columns = self.result_columns();
@@ -551,6 +556,11 @@ impl Compiler {
             [Value::Bytecode { steps, sources }] if sources.is_empty() => {
                 nested = true;
                 let (key, shape) = self.by_traversal(steps)?;
+                if self.nested_maps {
+                    return Err(QueryError(format!(
+                        "valueMap() and elementMap() cannot make the keys of {step}()"
+                    )));
+                }
                 self.predicates.push(format!("{key} IS NOT NULL"));
                 (key, shape)
             }
