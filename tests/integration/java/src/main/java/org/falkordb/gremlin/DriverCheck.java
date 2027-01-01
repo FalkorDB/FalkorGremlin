@@ -215,6 +215,46 @@ public final class DriverCheck {
         sameSequence("project keeps the order of a page", g -> g.V().order().by("name").skip(1).limit(2)
                 .project("name", "n").by("name").by(__.out().count()));
         sameSequence("limit after project", g -> g.V().order().by("name").project("n").by(__.out().count()).limit(2));
+        final Map<String, java.util.function.Supplier<GraphTraversal<Object, ?>>> maps = Map.of(
+                "valueMap", () -> __.start().valueMap(), "valueMap keys", () -> __.start().valueMap("name", "since", "none"),
+                "elementMap", () -> __.start().elementMap(), "elementMap keys", () -> __.start().elementMap("samples", "weight"));
+        maps.forEach((name, map) -> {
+            same("project " + name, g -> g.V().project("n", "map").by("name").by(map.get()));
+            same("project edge " + name, g -> g.E().project("map").by(map.get()));
+        });
+        same("project valueMap of others", g -> g.V().project("out", "edges").by(__.out().valueMap().fold())
+                .by(__.outE().valueMap().fold()));
+        same("project elementMap of others", g -> g.V().project("out", "edges").by(__.out().elementMap().fold())
+                .by(__.outE("LIKES").elementMap("weight").fold()));
+        // The order of both directions is unspecified.
+        same("project elementMap of both directions", g -> g.V().project("edges").by(__.bothE("LIKES").elementMap("weight").fold())
+                .unfold().select(Column.values).unfold());
+        same("project first elementMap", g -> g.V().project("likes", "edge").by(__.out("LIKES").elementMap())
+                .by(__.outE("LIKES").elementMap()));
+        same("project ends of edges", g -> g.E().project("edge", "from", "to").by(__.elementMap())
+                .by(__.outV().elementMap("name")).by(__.inV().valueMap("name")));
+        same("project no maps", g -> g.V().project("map", "all").by(__.out("NONE").valueMap()).by(__.out("NONE").elementMap().fold()));
+        same("project empty maps", g -> g.V().project("map", "all").by(__.valueMap("none")).by(__.valueMap("none").fold()));
+        same("project map count", g -> g.V().project("n").by(__.out().valueMap().count()));
+        same("project maps folded", g -> g.V().project("map").by(__.elementMap()).fold());
+        same("project maps unfold", g -> g.V().project("n", "map").by("name").by(__.valueMap()).unfold());
+        same("project maps values", g -> g.V().project("n", "map").by("name").by(__.valueMap()).select(Column.values));
+        same("project maps each value", g -> g.V().project("n", "map").by("name").by(__.valueMap()).select(Column.values).unfold());
+        same("project maps size", g -> g.V().project("n", "map").by("name").by(__.valueMap()).count(Scope.local));
+        same("project list of maps size", g -> g.V().project("all").by(__.out().valueMap().fold()).select(Column.values).count(Scope.local));
+        sameSequence("project maps in order", g -> g.V().order().by("name").project("map").by(__.valueMap("name")));
+        same("group maps", g -> g.V().group().by(T.label).by(__.valueMap("name").fold()));
+        same("group maps of others", g -> g.V().group().by("name").by(__.outE().elementMap().fold()));
+        rejected("project maps twice unfold", g -> g.V().project("map").by(__.valueMap()).select(Column.values).unfold().unfold());
+        rejected("project maps local", g -> g.V().project("map").by(__.valueMap()).select(Column.values).unfold().count(Scope.local));
+        same("project maps keys dedup", g -> g.V().project("n", "map").by("name").by(__.valueMap()).select(Column.keys).unfold().dedup());
+        same("project map count dedup", g -> g.V().project("n").by(__.out().valueMap().count()).dedup());
+        same("groupCount by map count", g -> g.V().groupCount().by(__.out().elementMap().count()));
+        rejected("project maps dedup", g -> g.V().project("map").by(__.valueMap()).dedup());
+        rejected("group by map", g -> g.V().group().by(__.valueMap()));
+        rejected("groupCount by map", g -> g.V().groupCount().by(__.valueMap()));
+        rejected("project map of values", g -> g.V().project("map").by(__.values("name").valueMap()));
+        rejected("project step after map", g -> g.V().project("map").by(__.valueMap().select("name")));
         rejected("project values", g -> g.V().values("name").project("a"));
         rejected("project nested sum", g -> g.V().project("a").by(__.values("age").sum()));
         rejected("project nested order", g -> g.V().project("a").by(__.out().order().values("name")));

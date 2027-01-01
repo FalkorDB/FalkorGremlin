@@ -141,6 +141,17 @@ try:
     else:
         raise AssertionError("range() with low above high must be rejected")
     friends = g.V().project("name", "friends").by("name").by(__.out("KNOWS").values("name").fold()).to_list()
+    maps = g.V().has("name", "Bob").project("properties", "element", "missing", "likes", "knows")
+    [maps] = (
+        maps.by(__.value_map()).by(__.element_map("age")).by(__.value_map("none")).by(__.out("LIKES").value_map())
+        .by(__.out_e("KNOWS").value_map().fold()).to_list()
+    )
+    bob = g.V().has("name", "Bob").id_().next()
+    knows = maps.pop("knows")
+    assert maps == {
+        "properties": {"name": ["Bob"], "age": [37]}, "element": {T.id: bob, T.label: "Person", "age": 37}, "missing": {},
+    }, maps
+    assert sorted(knows, key=len) == [{}, {"channel": "home"}], knows
     assert len(friends) == 3, friends
     assert {row["name"]: sorted(row["friends"]) for row in friends} == {
         "Alice": ["Bob", "Bob"], "Bob": ["Alice", "Carol"], "Carol": [],

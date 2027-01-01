@@ -68,6 +68,13 @@ pub(super) fn is_global_count(step: &Instruction) -> bool {
     step.operator == "count" && without_global(&step.args).is_empty()
 }
 
+/// The rows can be maps from `valueMap()` or `elementMap()`, which are kept as they are.
+fn inside_map(step: &str) -> QueryError {
+    QueryError(format!(
+        "{step} is unsupported on the results of valueMap() and elementMap() in by()"
+    ))
+}
+
 impl Compiler {
     /// A step on the only list or map after `fold()` or `group()`. A local step on it is the same as
     /// the global step on its elements.
@@ -135,6 +142,9 @@ impl Compiler {
                 "{step}() with Scope.local requires a list or map, such as one from fold() or group(){}",
                 if step == "order" { ", as the only result" } else { "" }
             )));
+        }
+        if !is_map && self.nested_maps && !self.object.is_list() {
+            return Err(inside_map(&format!("{step}() with Scope.local")));
         }
         if step == "count" {
             if !instruction.args.is_empty() {
@@ -251,6 +261,7 @@ impl Compiler {
                 self.unwind("result[1]");
                 self.object_rows("result", shape);
             }
+            ResultKind::Object if self.nested_maps => return Err(inside_map("unfold()")),
             // The rows can be elements, values, and lists.
             ResultKind::Object => self.unwind(&format!(
                 "CASE WHEN result[0] IN [{LIST}, {SET}] THEN result[1] \

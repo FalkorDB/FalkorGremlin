@@ -1996,6 +1996,66 @@ fn compiles_fold_and_reductions() {
 }
 
 #[test]
+fn compiles_maps_in_by() {
+    let by = |steps| {
+        let nested = Value::Bytecode {
+            steps,
+            sources: vec![],
+        };
+        step("by", vec![nested])
+    };
+    let map = |operator: &str| step(operator, vec![]);
+    let compiled = |start: &str, last: Vec<Instruction>| {
+        compile(&request([vec![step(start, vec![])], last].concat()))
+    };
+    let project = || step("project", vec![string("a")]);
+    for (start, operator, tag) in [
+        ("V", "valueMap", "[5, 0, "),
+        ("E", "valueMap", "[5, 1, "),
+        ("V", "elementMap", "[6, 0, "),
+        ("E", "elementMap", "[6, 1, "),
+    ] {
+        for end in [vec![], vec![step("fold", vec![])]] {
+            let steps = [vec![map(operator)], end].concat();
+            let query = compiled(start, vec![project(), by(steps)]).unwrap();
+            assert_eq!(query.kind, ResultKind::Select);
+            assert!(query.text.contains(tag), "{}", query.text);
+        }
+    }
+    let values = || step("select", vec![Value::Column(Column::Values)]);
+    let unfold = || step("unfold", vec![]);
+    let maps = || vec![project(), by(vec![map("valueMap")])];
+    let keys = || step("select", vec![Value::Column(Column::Keys)]);
+    let count_maps = || by(vec![map("valueMap"), step("count", vec![])]);
+    for steps in [
+        [maps(), vec![values(), unfold()]].concat(),
+        // No maps are left here.
+        [maps(), vec![keys(), unfold(), step("dedup", vec![])]].concat(),
+        vec![project(), count_maps(), step("dedup", vec![])],
+        vec![step("groupCount", vec![]), count_maps()],
+    ] {
+        compiled("V", steps.clone()).unwrap_or_else(|error| panic!("{steps:?}: {error}"));
+    }
+    for steps in [
+        [maps(), vec![values(), unfold(), unfold()]].concat(),
+        [maps(), vec![step("dedup", vec![])]].concat(),
+        vec![step("group", vec![]), by(vec![map("valueMap")])],
+        vec![
+            step("groupCount", vec![]),
+            by(vec![map("elementMap"), step("fold", vec![])]),
+        ],
+        vec![project(), by(vec![map("valueMap"), step("out", vec![])])],
+        vec![project(), by(vec![step("id", vec![]), map("valueMap")])],
+        vec![
+            project(),
+            by(vec![step("valueMap", vec![Value::Boolean(true)])]),
+        ],
+    ] {
+        assert!(compiled("V", steps.clone()).is_err(), "{steps:?}");
+    }
+}
+
+#[test]
 fn compiles_project_with_nested_traversals() {
     let nested = |steps| Value::Bytecode {
         steps,
