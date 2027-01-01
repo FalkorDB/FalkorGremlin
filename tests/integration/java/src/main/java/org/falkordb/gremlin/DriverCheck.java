@@ -247,6 +247,9 @@ public final class DriverCheck {
         same("group maps of others", g -> g.V().group().by("name").by(__.outE().elementMap().fold()));
         rejected("project maps twice unfold", g -> g.V().project("map").by(__.valueMap()).select(Column.values).unfold().unfold());
         rejected("project maps local", g -> g.V().project("map").by(__.valueMap()).select(Column.values).unfold().count(Scope.local));
+        same("project maps keys dedup", g -> g.V().project("n", "map").by("name").by(__.valueMap()).select(Column.keys).unfold().dedup());
+        same("project map count dedup", g -> g.V().project("n").by(__.out().valueMap().count()).dedup());
+        same("groupCount by map count", g -> g.V().groupCount().by(__.out().elementMap().count()));
         rejected("project maps dedup", g -> g.V().project("map").by(__.valueMap()).dedup());
         rejected("group by map", g -> g.V().group().by(__.valueMap()));
         rejected("groupCount by map", g -> g.V().groupCount().by(__.valueMap()));

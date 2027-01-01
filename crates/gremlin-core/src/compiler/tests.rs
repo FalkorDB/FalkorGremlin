@@ -2025,7 +2025,17 @@ fn compiles_maps_in_by() {
     let values = || step("select", vec![Value::Column(Column::Values)]);
     let unfold = || step("unfold", vec![]);
     let maps = || vec![project(), by(vec![map("valueMap")])];
-    assert!(compiled("V", [maps(), vec![values(), unfold()]].concat()).is_ok());
+    let keys = || step("select", vec![Value::Column(Column::Keys)]);
+    let count_maps = || by(vec![map("valueMap"), step("count", vec![])]);
+    for steps in [
+        [maps(), vec![values(), unfold()]].concat(),
+        // No maps are left here.
+        [maps(), vec![keys(), unfold(), step("dedup", vec![])]].concat(),
+        vec![project(), count_maps(), step("dedup", vec![])],
+        vec![step("groupCount", vec![]), count_maps()],
+    ] {
+        compiled("V", steps.clone()).unwrap_or_else(|error| panic!("{steps:?}: {error}"));
+    }
     for steps in [
         [maps(), vec![values(), unfold(), unfold()]].concat(),
         [maps(), vec![step("dedup", vec![])]].concat(),

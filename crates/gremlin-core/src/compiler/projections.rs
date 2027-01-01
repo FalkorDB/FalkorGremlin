@@ -254,7 +254,7 @@ impl Compiler {
         let mut branch = self.branch(&traversal, "by()", None)?;
         if let Some(map) = map {
             branch.property_map(map, map.operator == "elementMap")?;
-            self.nested_maps = true;
+            self.nested_maps |= reducer != Some("count");
         }
         let rows = branch.branch_rows(&value);
         let map = match branch.result_kind {

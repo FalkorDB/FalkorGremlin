@@ -14,7 +14,7 @@ impl Compiler {
                 "dedup() supports only single values after unfold() or select(keys)".into(),
             ));
         }
-        if self.nested_maps {
+        if self.nested_maps && self.result_kind == ResultKind::Select {
             return Err(QueryError(
                 "dedup() is unsupported on maps with valueMap() or elementMap() in by()".into(),
             ));
