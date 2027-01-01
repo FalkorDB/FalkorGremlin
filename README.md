@@ -638,10 +638,16 @@ cargo check --workspace
 The compiler and GraphBinary codec are independent of Valkey. Module unit
 tests cover configuration, origin checks, and FalkorDB result conversion.
 
-CI uploads Rust workspace test coverage to Codecov. Add the repository's
-Codecov upload token as the `CODECOV_TOKEN` GitHub Actions secret for uploads
-from `main` and same-repository pull requests. Public fork pull requests can
-upload without the secret.
+The [CI run summary](https://github.com/FalkorDB/FalkorGremlin/actions/workflows/ci.yml)
+shows Rust line coverage. For per-file coverage, download the `rust-coverage`
+artifact from the run, extract it, and open `coverage/html/index.html`. The
+artifact also contains `lcov.info`. Pull requests that run only selected tests
+publish `rust-selected-coverage`.
+
+CI also sends LCOV to Codecov. Set the `CODECOV_TOKEN` GitHub Actions secret for
+uploads from `main` and same-repository pull requests. Public fork pull requests
+can upload without the secret. Uploads for this repository's SHA-256 commits
+can stay queued without a report. [Codecov issue #1004](https://github.com/codecov/feedback/issues/1004)
 
 Run the Java and Python TinkerPop 3.8.3 integration checks against a temporary
 FalkorDB container:

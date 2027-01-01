@@ -77,6 +77,10 @@ def main():
         print("Auryn found no affected Rust tests.", flush=True)
         return
 
+    subprocess.run(
+        ["cargo", "llvm-cov", "report", "--locked", "--html", "--output-dir", "target/coverage"],
+        check=True,
+    )
     with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
         print(f"flag={flag}", file=output)
     write_summary(flag)
