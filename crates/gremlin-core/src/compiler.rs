@@ -25,8 +25,33 @@ use std::collections::VecDeque;
 use std::fmt;
 use writes::{drops_all, reject_edge_cardinality, single_element_update};
 
-const VERTEX_COLUMNS: &str = "id(result), coalesce(head(labels(result)), '')";
-const EDGE_COLUMNS: &str = "id(result), type(result), id(in_vertex), coalesce(head(labels(in_vertex)), ''), id(out_vertex), coalesce(head(labels(out_vertex)), '')";
+const VERTEX_COLUMNS: &[&str] = &["id(result)", "coalesce(head(labels(result)), '')"];
+const EDGE_COLUMNS: &[&str] = &[
+    "id(result)",
+    "type(result)",
+    "id(in_vertex)",
+    "coalesce(head(labels(in_vertex)), '')",
+    "id(out_vertex)",
+    "coalesce(head(labels(out_vertex)), '')",
+];
+
+/// Returns these columns for every result, and then a row of nulls that marks the end. FalkorDB cuts
+/// results at RESULTSET_SIZE without an error, which removes that row first.
+fn return_with_end_marker(columns: &[&str]) -> String {
+    let aliased = |values: &[&str]| {
+        values
+            .iter()
+            .enumerate()
+            .map(|(index, value)| format!("{value} AS c{index}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    format!(
+        " RETURN {} UNION ALL RETURN {}",
+        aliased(columns),
+        aliased(&vec!["null"; columns.len()])
+    )
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Scalar {
@@ -117,6 +142,9 @@ pub struct CompiledQuery {
     pub drops_all: bool,
     /// The last row is all nulls. Without it, FalkorDB truncated the result.
     pub has_end_marker: bool,
+    /// The last column of every row is the number of elements that the write returns, before FalkorDB
+    /// truncated the result. A row of nulls follows if there is room for it.
+    pub has_total: bool,
     pub output: Output,
 }
 
@@ -620,15 +648,7 @@ impl Compiler {
         }
         if !self.updates.is_empty() {
             query.push_str(&self.set_clause());
-            if !self.count {
-                let columns = if self.result_kind == ResultKind::Edge {
-                    EDGE_COLUMNS
-                } else {
-                    VERTEX_COLUMNS
-                };
-                query.push_str(&format!(" RETURN {columns}"));
-            }
-            return Ok(self.finish(query, self.result_kind, true));
+            return Ok(self.finish_written(query, self.result_kind, true));
         }
         if self.count {
             if let Some(window) = self.window {
@@ -654,15 +674,8 @@ impl Compiler {
                 ..window
             });
             let columns: &[&str] = match self.result_kind {
-                ResultKind::Edge => &[
-                    "id(result)",
-                    "type(result)",
-                    "id(in_vertex)",
-                    "coalesce(head(labels(in_vertex)), '')",
-                    "id(out_vertex)",
-                    "coalesce(head(labels(out_vertex)), '')",
-                ],
-                ResultKind::Vertex => &["id(result)", "coalesce(head(labels(result)), '')"],
+                ResultKind::Edge => EDGE_COLUMNS,
+                ResultKind::Vertex => VERTEX_COLUMNS,
                 ResultKind::Property
                 | ResultKind::ValueMap { .. }
                 | ResultKind::ElementMap { .. }
@@ -673,20 +686,10 @@ impl Compiler {
                 | ResultKind::Path => &["result", "toJSON(result)"],
                 ResultKind::Scalar | ResultKind::Empty | ResultKind::Reduce(_) => &["result"],
             };
-            let aliased = |values: &[&str]| {
-                values
-                    .iter()
-                    .enumerate()
-                    .map(|(index, value)| format!("{value} AS c{index}"))
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            };
-            // FalkorDB cuts results at RESULTSET_SIZE without an error, which removes this last row.
             query.push_str(&format!(
-                " {WINDOW_BARRIER} WITH {}{window} RETURN {} UNION ALL RETURN {}",
+                " {WINDOW_BARRIER} WITH {}{window}{}",
                 self.result_columns(),
-                aliased(columns),
-                aliased(&vec!["null"; columns.len()])
+                return_with_end_marker(columns)
             ));
         }
 
@@ -840,6 +843,7 @@ impl Compiler {
             is_write,
             drops_all: false,
             has_end_marker: false,
+            has_total: false,
             output: self.output,
         }
     }

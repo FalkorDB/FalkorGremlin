@@ -1,4 +1,4 @@
-use crate::backend;
+use crate::backend::{self, QueryError};
 use crate::limits::{Limits, PendingConnection, FAILED_LOGIN_DELAY};
 use crate::metrics::{self, ActiveConnection, Outcome};
 use crate::valkey::{BackendConnection, Valkey};
@@ -755,19 +755,20 @@ async fn execute_request(
             ),
             None => encode_success(request.id, &values).map_or_else(
                 |error| {
-                    failure(
-                        500,
-                        &backend::result_error(&compiled, error),
-                        Outcome::BackendFailure,
-                    )
+                    let (status, message) = error_status(backend::result_error(&compiled, error));
+                    failure(status, &message, Outcome::BackendFailure)
                 },
                 |bytes| (Reply::Message(bytes), Outcome::Completed),
             ),
         },
-        Ok(Err(backend::QueryError::Failed(error))) => {
-            failure(500, &error, Outcome::BackendFailure)
+        Ok(Err(error)) => {
+            let outcome = match error {
+                QueryError::TimedOut(_) => Outcome::TimedOut,
+                QueryError::Failed(_) | QueryError::Applied(_) => Outcome::BackendFailure,
+            };
+            let (status, message) = error_status(error);
+            failure(status, &message, outcome)
         }
-        Ok(Err(backend::QueryError::TimedOut(error))) => failure(500, &error, Outcome::TimedOut),
         Err(_) => failure(
             500,
             if compiled.is_write {
@@ -777,6 +778,15 @@ async fn execute_request(
             },
             Outcome::TimedOut,
         ),
+    }
+}
+
+/// The status code and message that a client receives.
+fn error_status(error: QueryError) -> (i32, String) {
+    match error {
+        QueryError::TimedOut(message) | QueryError::Failed(message) => (500, message),
+        // "Server serialization error" in the drivers: the traversal is complete, its result is not.
+        QueryError::Applied(message) => (599, message),
     }
 }
 
@@ -807,7 +817,9 @@ async fn send_reply(
                 for batch in encode_batches(id, &values, size) {
                     encoding_failed = batch.is_err();
                     let message = batch.unwrap_or_else(|error| {
-                        encode_error(id, 500, &backend::result_error(&compiled, error))
+                        let (status, message) =
+                            error_status(backend::result_error(&compiled, error));
+                        encode_error(id, status, &message)
                     });
                     socket.feed(Message::Binary(message.into())).await?;
                     // An error ends the reply.
