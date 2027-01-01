@@ -1,6 +1,24 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2027-01-01)
+
+Makes common reads much faster, reports the outcome of writes more exactly, and accepts more
+traversals in `by()`.
+
+Before you upgrade:
+
+- A write that was applied but whose result is incomplete, for example because it has more elements
+  than `RESULTSET_SIZE`, now ends with status 599. Before, it returned only some of them without
+  an error. Do not repeat such a write. Status 500 remains for writes that failed or whose outcome
+  is unknown.
+- `max-results` now also applies to `limit()`, `range()`, and `tail()` inside nested traversals such
+  as `union(local(limit(n)))`. Before, those were checked against the default of 10,000.
+- `identity()` with an argument, and `by()` after `select(Column.keys)` or `select(Column.values)`,
+  are errors instead of being ignored.
+- The container image contains FalkorDB 6.4.2 instead of 6.4.0. The module alone still works with
+  6.4.0 and later.
+
+Performance:
 
 - Traversals that start with a label can now use FalkorDB indexes, and edge labels are matched
   natively. Before, every read with a label scanned all vertices.
@@ -8,19 +26,32 @@
   FalkorDB keeps instead of visiting every element. For edges, several labels work too.
 - `groupCount()` and `group().by(key).by(count())` are about twice as fast for values and
   property keys.
+- Large replies no longer delay other requests. In the benchmark, the p95 of an indexed read next to
+  replies of 10,000 elements fell from 38 ms to 2.3 ms.
+- Counts after some `repeat()` traversals with a fixed number of loops no longer time out on graphs
+  with very many paths.
+
+Queries:
+
 - The values of `group()` can end in `sum()`, `mean()`, `min()`, or `max()`, as in
   `group().by("team").by(values("score").sum())`. Integer sums are exact.
 - Traversals in `by()` can end in `valueMap()` or `elementMap()`, as in
   `project("node", "neighbors").by(elementMap()).by(out().valueMap().fold())`.
-- Large replies no longer delay other requests. In the benchmark, the p95 of an indexed read next to
-  replies of 10,000 elements fell from 38 ms to 2.3 ms.
-- `max-results` now also applies to `limit()`, `range()`, and `tail()` inside nested traversals such
-  as `union(local(limit(n)))`. Before, those were checked against the default of 10,000.
-- `identity()` with an argument, and `by()` after `select(Column.keys)` or `select(Column.values)`,
-  are errors instead of being ignored.
-- A write that was applied but whose result is incomplete, for example because it has more elements
-  than `RESULTSET_SIZE`, now ends with status 599. Before, it returned only some of them without
-  an error. Status 500 remains for writes that failed or whose outcome is unknown.
+- Adds `hasKey()` and `hasValue()` after `properties()`.
+- `where(P.eq(label))` and `where(P.neq(label))` can take a `by(propertyKey)` to compare a property
+  of two elements.
+
+Server:
+
+- `INFO falkorgremlin_stats` shows the number of active connections and of completed, rejected,
+  timed-out, and failed requests.
+
+Known limits:
+
+- No transactions, scripts, or sessions.
+- 375 of 2,095 upstream TinkerPop scenarios pass, and 1,666 use unsupported features and are
+  rejected with an error. 40 give different results because FalkorDB stores every integer as
+  64 bits, and 14 are skipped upstream. See `docs/compatibility-matrix.md`.
 
 ## 0.2.0 (2026-12-26)
 
