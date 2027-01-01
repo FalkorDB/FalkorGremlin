@@ -2124,12 +2124,84 @@ fn compiles_group_and_group_count() {
             label(),
             by(nested(vec![step("out", vec![])])),
         ],
+        // Elements and lists cannot be reduced.
+        vec![step("group", vec![]), label(), by(out("sum"))],
+        vec![
+            step("group", vec![]),
+            label(),
+            by(nested(vec![step("sum", vec![])])),
+        ],
+        vec![
+            step("group", vec![]),
+            label(),
+            by(nested(vec![
+                step("values", vec![string("k")]),
+                step("sum", vec![Value::Scope(Scope::Local)]),
+            ])),
+        ],
         vec![step("id", vec![]), step("group", vec![]), label()],
         vec![step("valueMap", vec![]), step("groupCount", vec![])],
         vec![step("dedup", vec![]), step("group", vec![])],
         vec![step("groupCount", vec![]), step("count", vec![])],
     ] {
         assert!(on_vertices(steps.clone()).is_err(), "{steps:?}");
+    }
+}
+
+#[test]
+fn reduces_the_values_of_groups() {
+    let compiled = |before: Vec<Instruction>, reducer: &str, after: Vec<Instruction>| {
+        let values = [before, vec![step(reducer, vec![])]].concat();
+        let steps = [
+            vec![
+                step("V", vec![]),
+                step("group", vec![]),
+                step("by", vec![string("team")]),
+                step(
+                    "by",
+                    vec![Value::Bytecode {
+                        steps: values,
+                        sources: vec![],
+                    }],
+                ),
+            ],
+            after,
+        ]
+        .concat();
+        compile(&request(steps)).unwrap()
+    };
+    let values = || step("values", vec![string("age")]);
+    for (reducer, part) in [
+        (
+            "sum",
+            "sum(CASE WHEN typeOf(value[1]) = 'Integer' THEN value[1] END % 4194304)",
+        ),
+        ("mean", ") / total] END AS object"),
+        ("min", "min(value[1]) AS value WHERE total > 0"),
+        ("max", "max(value[1]) AS value WHERE total > 0"),
+    ] {
+        let property = compiled(vec![values()], reducer, vec![]);
+        assert_eq!(
+            (property.kind, property.output),
+            (ResultKind::Entry, Output::Map)
+        );
+        assert!(property.text.contains(part), "{}", property.text);
+        // A property needs no subquery for each element.
+        assert!(!property.text.contains("CALL {"), "{}", property.text);
+        // A value that cannot be computed fails the query, whatever follows.
+        assert!(
+            property.text.contains(&format!("THEN '{FAILURE}")),
+            "{}",
+            property.text
+        );
+
+        let traversal = compiled(vec![step("out", vec![]), values()], reducer, vec![]);
+        assert!(traversal.text.contains("CALL {") && traversal.text.contains(part));
+
+        // iterate() still runs the reduction, because it can fail.
+        let discarded = compiled(vec![values()], reducer, vec![step("discard", vec![])]);
+        assert!(discarded.text.contains(part), "{}", discarded.text);
+        assert_eq!(discarded.output, Output::Nothing);
     }
 }
 

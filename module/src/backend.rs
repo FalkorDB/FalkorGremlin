@@ -2,7 +2,7 @@ use crate::resp::{RespReply, MAX_RESPONSE_BYTES};
 use crate::valkey::{BackendConnection, CommandError};
 use gremlin_core::result_tag;
 use gremlin_core::{
-    CompiledQuery, Direction, GraphValue, Output, Reduce, ResultKind, Token, Vertex,
+    CompiledQuery, Direction, GraphValue, Output, Reduce, ResultKind, Token, Vertex, FAILURE,
 };
 use redis::Value as RedisValue;
 use serde_json::Value as JsonValue;
@@ -52,6 +52,9 @@ pub async fn query(
             )));
         }
         Ok(RespReply::Rejected(error)) => {
+            if let Some((_, message)) = error.as_str().split_once(FAILURE) {
+                return Err(QueryError::Failed(message.to_owned()));
+            }
             let message = format!("FalkorDB query failed: Valkey command failed: {error}");
             return Err(match error.as_str() {
                 "Query timed out" | "ERR Query timed out" => {
@@ -539,9 +542,17 @@ fn parse_scalar(value: &RedisValue, exact: Option<&JsonValue>) -> Result<GraphVa
             "false" => Ok(GraphValue::Boolean(false)),
             _ => Err("FalkorDB returned an invalid boolean".into()),
         },
-        // The compact Double payload is rounded; use the corresponding JSON number.
-        (5, _) => exact
-            .and_then(JsonValue::as_f64)
+        // The compact Double payload is rounded; use the corresponding JSON number. JSON has null for
+        // infinity, which only the payload tells.
+        (5, payload) => exact
+            .and_then(|exact| match exact {
+                JsonValue::Null => match string_value(payload).ok()?.as_str() {
+                    "inf" => Some(f64::INFINITY),
+                    "-inf" => Some(f64::NEG_INFINITY),
+                    _ => None,
+                },
+                exact => exact.as_f64(),
+            })
             .map(GraphValue::Double)
             .ok_or_else(|| "FalkorDB did not return a finite double".to_owned()),
         (6, RedisValue::Array(values)) => {
@@ -998,6 +1009,21 @@ mod tests {
                 },
             }
         );
+    }
+
+    #[test]
+    fn reads_infinity_from_the_compact_value() {
+        let null = JsonValue::Null;
+        for (payload, expected) in [("inf", f64::INFINITY), ("-inf", f64::NEG_INFINITY)] {
+            assert_eq!(
+                parse_scalar(&tagged(5, text(payload)), Some(&null)),
+                Ok(GraphValue::Double(expected))
+            );
+        }
+        for payload in ["-nan", "nan", "1.5"] {
+            assert!(parse_scalar(&tagged(5, text(payload)), Some(&null)).is_err());
+        }
+        assert!(parse_scalar(&tagged(5, text("inf")), None).is_err());
     }
 
     #[test]

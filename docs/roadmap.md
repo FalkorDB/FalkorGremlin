@@ -33,8 +33,8 @@ aggregation and bounded loops. [#21](https://github.com/FalkorDB/FalkorGremlin/i
 
 | Result | Scenarios |
 | --- | ---: |
-| Pass | 369 |
-| Unsupported | 1,672 |
+| Pass | 375 |
+| Unsupported | 1,666 |
 | Mismatch | 40 |
 | Skipped upstream | 14 |
 | Harness error | 0 |
@@ -85,6 +85,7 @@ Lambdas, Gremlin scripts on the 3.8 endpoint, and GraphSON 1 and 2.
   what causes a mismatch.
   Document the reason for any lost pass or new difference from TinkerGraph.
 - Use application smoke tests and upstream scenarios together when prioritizing
-  further traversal coverage.
+  further traversal coverage. [Application workloads](application-workloads.md) records
+  what public projects send and what is still rejected.
 - Include nested `fold()` list elements in the `max-results` limit. Require an
   explicit bound for `until()`.

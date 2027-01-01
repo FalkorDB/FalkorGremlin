@@ -6,7 +6,7 @@ from gremlin_python.driver.driver_remote_connection import DriverRemoteConnectio
 from gremlin_python.driver.protocol import GremlinServerError
 from gremlin_python.process.anonymous_traversal import traversal
 from gremlin_python.process.graph_traversal import __
-from gremlin_python.process.traversal import Cardinality, Direction, Merge, Order, P, Scope, T
+from gremlin_python.process.traversal import Cardinality, Column, Direction, Merge, Order, P, Scope, T
 from redis import Redis
 
 
@@ -94,10 +94,71 @@ with Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="sec
         assert g.V().has_label("Sum").values("value").sum_().next() == 9007199254740994.0
         g.V().has_label("Sum").drop().iterate()
         # Doubles can add up to infinity.
+        # The sums of groups are exact as well, and only a sum that does not fit is an error.
+        high, low = 2**63 - 1, -(2**63)
+        for values, total in [
+            ([2**53 + 1, 0], 2**53 + 1), ([2**53 + 1, 1], 2**53 + 2), ([high - 1, 1], high), ([low + 1, -1], low),
+            ([high, low], -1), ([high, high, low, low], -2), ([high, 1], None), ([low, -1], None),
+            ([high, high], None), ([low, low], None), ([-(2**44), 1], 1 - 2**44), ([2**22, -1], 2**22 - 1),
+        ]:
+            redis.execute_command(
+                "GRAPH.QUERY", "social",
+                "UNWIND [" + ", ".join(f"[{value // 2}, {value - value // 2}]" for value in values)
+                + "] AS half CREATE (:Sum {value: half[0] + half[1], team: 'a'})",
+            )
+            redis.execute_command("GRAPH.QUERY", "social", "CREATE (:Sum {value: 5, team: 'b'}), (:Sum {team: 'c'})")
+            teams = g.V().has_label("Sum").group().by("team")
+            for reducer, a, b in [("sum_", total, 5), ("mean", total and total / len(values), 5.0)]:
+                groups = teams.clone().by(getattr(__.values("value"), reducer)())
+                try:
+                    result = groups.clone().next()
+                except GremlinServerError as error:
+                    assert total is None and error.status_code == 500 and "too large" in str(error), error
+                else:
+                    assert total is not None and result == {"a": a, "b": b}, (values, result)
+                    assert all(type(value) is type(b) for value in result.values()), result
+            for reducer, a in [("min_", min(values)), ("max_", max(values))]:
+                assert teams.clone().by(getattr(__.values("value"), reducer)()).next() == {"a": a, "b": 5}
+            g.V().has_label("Sum").drop().iterate()
+        for reducer in ["sum_", "mean", "min_", "max_"]:
+            assert g.V().has_label("Sum").group().by("team").by(getattr(__.values("value"), reducer)()).next() == {}
+        redis.execute_command(
+            "GRAPH.QUERY", "social",
+            f"UNWIND range(1, 100000) AS i CREATE (:Sum {{team: i % 2, value: {high} - i}})",
+        )
+        try:
+            g.V().has_label("Sum").group().by("team").by(__.values("value").sum_()).next()
+        except GremlinServerError as error:
+            assert "too large" in str(error), error
+        else:
+            raise AssertionError("the sum of each group must not wrap around")
+        groups = g.V().has_label("Sum").group().by("team").by(__.values("value").sum_())
+        for later in [
+            groups.clone().select(Column.keys),
+            groups.clone().select(Column.values),
+            groups.clone().order(Scope.local).by(Column.values).limit(Scope.local, 1),
+            groups.clone().unfold(),
+        ]:
+            try:
+                later.to_list()
+            except GremlinServerError as error:
+                assert "too large" in str(error), error
+            else:
+                raise AssertionError("a later step must not hide the failure of a group")
+        try:
+            groups.clone().iterate()
+        except GremlinServerError as error:
+            assert "too large" in str(error), error
+        else:
+            raise AssertionError("iterate() must report the failure of a group")
+        g.V().has_label("Sum").drop().iterate()
         for sign in (1, -1):
             redis.execute_command("GRAPH.QUERY", "social", f"UNWIND [{sign}e308, {sign}e308, 1] AS x CREATE (:Sum {{value: x}})")
             for step in ("sum_", "mean"):
                 assert getattr(g.V().has_label("Sum").values("value"), step)().next() == sign * float("inf")
+                groups = g.V().has_label("Sum").group().by(T.label).by(getattr(__.values("value"), step)())
+                assert groups.clone().next() == {"Sum": sign * float("inf")}
+                assert groups.clone().select(Column.values).next() == [sign * float("inf")]
             g.V().has_label("Sum").drop().iterate()
         # Partial sums of the digits must also stay exact for many large values.
         redis.execute_command(
