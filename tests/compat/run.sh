@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the upstream TinkerPop 3.8 Gherkin suite against a temporary FalkorDB + FalkorGremlin and compares every
-# scenario's status with tests/compat/capability-matrix.tsv.
+# scenario's status and failure category with tests/compat/capability-matrix.tsv.
 #
 #   tests/compat/run.sh                    # every upstream feature file (what CI runs)
 #   tests/compat/run.sh --features FILE    # only the feature files listed in FILE, one per line
@@ -82,7 +82,7 @@ if [[ $(docker inspect --format '{{.State.Running}}' "$CONTAINER" 2>/dev/null) !
   exit 1
 fi
 
-mvn -q -f "$COMPAT/pom.xml" compile dependency:build-classpath -Dmdep.outputFile="$OUT_DIR/classpath"
+mvn -q -f "$COMPAT/pom.xml" test dependency:build-classpath -Dmdep.outputFile="$OUT_DIR/classpath"
 FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
 FALKORGREMLIN_TEST_VALKEY_PORT="$VALKEY_PORT" \
 FALKORGREMLIN_TEST_PASSWORD=secret \
