@@ -39,6 +39,14 @@ jobs:
       - run: docker build -f packaging/Dockerfile --target module --output dist .
       - run: pip install -r tests/integration/requirements.txt
       - run: packaging/test-image.sh falkorgremlin
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - run: sudo apt-get update -qq && sudo apt-get install -y redis-tools
+      - name: Test the module with the oldest supported FalkorDB
+        run: packaging/test-minimum-version.sh dist/libfalkorgremlin_module.so
       - name: Package the module
         env:
           NAME: falkorgremlin-linux-${{ matrix.arch }}
