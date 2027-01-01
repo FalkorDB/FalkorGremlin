@@ -9,16 +9,16 @@ import multiprocessing
 import os
 import random
 import subprocess
+import sys
 from collections import defaultdict
 from contextlib import closing
 from pathlib import Path
 from time import perf_counter, sleep
 
+import redis
 from gremlin_python.driver.driver_remote_connection import DriverRemoteConnection
-from gremlin_python.driver.protocol import GremlinServerError
 from gremlin_python.process.anonymous_traversal import traversal
 from gremlin_python.process.graph_traversal import __
-from redis import Redis
 
 GRAPH = "benchmark"
 VERTICES = 20_000
@@ -28,6 +28,8 @@ WALK_LENGTH = 3
 REPLY_SIZE = 10_000
 BATCH_SIZE = 500
 PROBE_PAUSE_S = 0.002
+# Keeps a broken connection from filling the report with failures.
+FAILURE_PAUSE_S = 0.1
 SEED = 1
 CLIENTS = int(os.environ.get("FALKORGREMLIN_BENCHMARK_CLIENTS", "8"))
 IDLE_S = int(os.environ.get("FALKORGREMLIN_BENCHMARK_IDLE_S", "10"))
@@ -36,8 +38,8 @@ TIMEOUT_MS = int(os.environ["FALKORGREMLIN_BENCHMARK_TIMEOUT_MS"])
 CONTAINER = os.environ["FALKORGREMLIN_BENCHMARK_CONTAINER"]
 
 
-def redis():
-    return Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="secret", socket_timeout=60)
+def connect():
+    return redis.Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="secret", socket_timeout=60)
 
 
 def cypher(client, query, command="GRAPH.QUERY"):
@@ -69,16 +71,21 @@ def batched_reply(g, rng):
 WORKLOAD = {indexed_read: 60, bounded_walk: 25, grouped_count: 10, batched_reply: 5}
 
 
-def measure(run, g, rng):
-    """Returns (name, outcome, seconds)."""
+def measure(name, run, *arguments):
+    """Returns (name, outcome, seconds). No failure may end the run, because that would lose the report."""
     begin = perf_counter()
     try:
-        run(g, rng)
+        run(*arguments)
         outcome = "successful"
-    except GremlinServerError as error:
-        timed_out = "timed out" in str(error) or "exceeded its timeout" in str(error)
+    except Exception as error:
+        # gremlinpython, Redis, and sockets each have a timeout of their own.
+        messages = ("timed out", "exceeded its timeout")
+        timed_out = isinstance(error, (TimeoutError, redis.TimeoutError)) or any(m in str(error) for m in messages)
         outcome = "timed out" if timed_out else "failed"
-    return run.__name__, outcome, perf_counter() - begin
+        if not timed_out:
+            print(f"{name} failed: {error!r}", file=sys.stderr)
+            sleep(FAILURE_PAUSE_S)
+    return name, outcome, perf_counter() - begin
 
 
 def gremlin_client(number, ready, start, stop, results):
@@ -89,12 +96,12 @@ def gremlin_client(number, ready, start, stop, results):
     with closing(DriverRemoteConnection(url, GRAPH, username="default", password="secret")) as remote:
         g = traversal().with_remote(remote)
         for run in WORKLOAD:
-            measure(run, g, rng)
+            measure(run.__name__, run, g, rng)
         ready.release()
         start.wait()
         while not stop.is_set():
             [run] = rng.choices(list(WORKLOAD), WORKLOAD.values())
-            samples.append(measure(run, g, rng))
+            samples.append(measure(run.__name__, run, g, rng))
     results.put(samples)
 
 
@@ -102,7 +109,7 @@ def probe(seconds):
     """Sends RESP and Cypher commands at a steady pace, as another application would."""
     rng = random.Random(SEED)
     samples = []
-    with redis() as client:
+    with connect() as client:
         end = perf_counter() + seconds
         while perf_counter() < end:
             lookup = f"CYPHER uid={rng.randrange(VERTICES)} MATCH (n:Person {{uid: $uid}}) RETURN n.name"
@@ -110,9 +117,7 @@ def probe(seconds):
                 ("RESP PING", client.ping),
                 ("Cypher indexed read", lambda: cypher(client, lookup, "GRAPH.RO_QUERY")),
             ):
-                begin = perf_counter()
-                run()
-                samples.append((name, "successful", perf_counter() - begin))
+                samples.append(measure(name, run))
                 sleep(PROBE_PAUSE_S)
     return samples
 
@@ -189,7 +194,7 @@ def table(title, summary):
 
 
 def main():
-    with redis() as client:
+    with connect() as client:
         create_fixture(client)
         memory = DatabaseMemory(client)
 
@@ -236,8 +241,8 @@ def main():
     if output := os.environ.get("FALKORGREMLIN_BENCHMARK_OUTPUT"):
         Path(output).write_text(json.dumps(report, indent=2) + "\n")
     assert set(report["gremlin"]) == {run.__name__ for run in WORKLOAD}, "a traversal never ran"
-    failed = sum(row["failed"] for row in report["gremlin"].values())
-    assert failed == 0, f"{failed} traversals failed"
+    failed = sum(row["failed"] for phase in ("idle", "loaded", "gremlin") for row in report[phase].values())
+    assert failed == 0, f"{failed} requests failed"
 
 
 if __name__ == "__main__":
