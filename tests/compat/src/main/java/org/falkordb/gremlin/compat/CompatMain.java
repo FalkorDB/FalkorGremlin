@@ -8,15 +8,15 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.apache.tinkerpop.gremlin.LoadGraphWith.GraphData;
 
 /**
- * Runs upstream TinkerPop feature files against FalkorGremlin and compares each scenario's status with the committed
- * capability matrix.
+ * Runs upstream TinkerPop feature files against FalkorGremlin and compares each scenario's status and its
+ * category with the committed capability matrix.
  *
  * <pre>
  * CompatMain --baseline FILE --results FILE --log FILE [--markdown FILE] [--update] (--all | --features LIST)
@@ -67,7 +67,7 @@ public final class CompatMain {
             // Cucumber would otherwise fall back to running (and, with --update, rewriting) every feature.
             if (features.isEmpty()) throw new IllegalArgumentException(featureList + " lists no feature files");
         }
-        runCucumber(features, results, log);
+        final List<String> widths = runCucumber(features, results, log);
 
         final List<Matrix.Row> actual = Matrix.read(results);
         final Map<String, Integer> counts = Matrix.counts(actual);
@@ -103,7 +103,17 @@ public final class CompatMain {
             }
         }
 
+        // The baseline cannot tell a wider integer from a wrong one.
+        if (!widths.isEmpty()) {
+            System.err.println(widths.size() + " traversal(s) did not return the expected 64-bit integers:");
+            widths.forEach(w -> System.err.println("  " + w));
+        }
+
         if (update) {
+            if (!widths.isEmpty()) {
+                System.err.println("Refusing to update the baseline");
+                System.exit(1);
+            }
             // An inherited Cucumber filter could otherwise silently drop baseline rows.
             if (!missing.isEmpty()) {
                 System.err.println(missing.size() + " baseline scenario(s) did not run; refusing to update:");
@@ -122,32 +132,20 @@ public final class CompatMain {
             return;
         }
 
-        final Map<String, Matrix.Row> byKey = new HashMap<>();
-        for (Matrix.Row row : expected) byKey.put(row.key(), row);
-        final List<String> differences = new ArrayList<>();
-        for (Matrix.Row row : Matrix.sorted(actual)) {
-            final Matrix.Row base = byKey.get(row.key());
-            if (base == null) {
-                differences.add("NEW       " + row.feature + " " + row.scenario + ": " + row.status
-                        + " (" + row.reason + ")");
-            } else if (!base.status.equals(row.status)) {
-                final String kind = Matrix.PASS.equals(base.status) ? "REGRESSED" : "CHANGED  ";
-                differences.add(kind + " " + row.feature + " " + row.scenario + ": " + base.status + " -> "
-                        + row.status + (row.reason.isEmpty() ? "" : " (" + row.reason + ")"));
-            }
-        }
+        final List<String> differences = Matrix.differences(expected, actual);
         missing.forEach(m -> differences.add("MISSING   " + m));
         if (!differences.isEmpty()) {
             System.err.println(differences.size() + " scenario(s) differ from " + baseline + ":");
             differences.forEach(d -> System.err.println("  " + d));
             System.err.println("Fix regressions, or refresh the matrix with tests/compat/run.sh --update "
                     + "if a change is intended.");
-            System.exit(1);
         }
+        if (!differences.isEmpty() || !widths.isEmpty()) System.exit(1);
         System.out.println("All scenarios match " + baseline);
     }
 
-    private static void runCucumber(final List<String> features, final Path results, final Path log)
+    /** Returns the failures of {@link IntegerWidthCheck}, which uses the same server. */
+    private static List<String> runCucumber(final List<String> features, final Path results, final Path log)
             throws IOException {
         final List<String> argv = new ArrayList<>(List.of(
                 "--glue", "org.apache.tinkerpop.gremlin.features",
@@ -167,6 +165,10 @@ public final class CompatMain {
             System.setOut(logStream);
             System.setErr(logStream);
             io.cucumber.core.cli.Main.run(argv.toArray(new String[0]), Thread.currentThread().getContextClassLoader());
+            // The last scenario must not leave its initializer graph or a failed connection to this check.
+            ScenarioState.reset();
+            FalkorWorld.instance().beforeEachScenario(null);
+            return IntegerWidthCheck.run(FalkorWorld.instance().getGraphTraversalSource(GraphData.MODERN));
         } finally {
             System.setOut(out);
             System.setErr(err);

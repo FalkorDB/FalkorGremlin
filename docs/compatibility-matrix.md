@@ -12,6 +12,18 @@ Results of running the upstream Apache TinkerPop 3.8.3 Gherkin feature suite (`g
 | `skipped` | Upstream marks the scenario as not runnable from Gherkin. |
 | `error` | Harness failure, or a transport failure with no server response. |
 
+The gate also compares what decided each status, so a `mismatch` in the `result` that becomes a `server-error` fails the run:
+
+| Category | Meaning |
+| --- | --- |
+| `result` | The upstream assertions decided: they succeeded, or the result is different. |
+| `server-error` | FalkorGremlin accepted the traversal and failed at runtime. |
+| `client-error` | The Java client raised the expected error without a request. |
+| `rejected` | FalkorGremlin rejected the traversal. |
+| `dataset` | FalkorDB cannot represent the scenario's graph. |
+| `upstream` | Upstream does not run the scenario. |
+| `harness` | The harness or the connection failed. |
+
 ## Protocol baseline
 
 | Capability | Status in this run |
@@ -31,6 +43,15 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 | Scenarios | pass | unsupported | mismatch | skipped | error |
 | ---: | ---: | ---: | ---: | ---: | ---: |
 | 2095 | 369 | 1672 | 40 | 14 | 0 |
+
+| Status | Category | Scenarios |
+| --- | --- | ---: |
+| `mismatch` | `result` | 40 |
+| `pass` | `client-error` | 32 |
+| `pass` | `result` | 337 |
+| `skipped` | `upstream` | 14 |
+| `unsupported` | `dataset` | 59 |
+| `unsupported` | `rejected` | 1613 |
 
 ## By feature
 
@@ -246,377 +267,377 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 <details>
 <summary>Show 369 scenarios</summary>
 
-| Feature | Scenario | Reason |
-| --- | --- | --- |
-| `branch/Choose.feature` | `g_V_hasLabelXpersonX_asXp1X_chooseXoutEXknowsX__outXknowsXX_asXp2X_selectXp1_p2X_byXnameX` |  |
-| `branch/Choose.feature` | `g_V_hasLabelXpersonX_chooseX_valuesXnameX_option1X_isXmarkoX_valuesXageXX_option2Xnone_valuesXnameXX` | client-side: the expected error is raised before any request reaches FalkorGremlin |
-| `branch/Local.feature` | `g_VX1X_localXoutEXknowsX_limitX1XX_inV_name` |  |
-| `branch/Local.feature` | `g_VX4X_localXbothEX1_createdX_limitX1XX` |  |
-| `branch/Local.feature` | `g_VX4X_localXbothEXknows_createdX_limitX1XX` |  |
-| `branch/Local.feature` | `g_VX4X_localXbothE_limitX1XX_otherV_name` |  |
-| `branch/Local.feature` | `g_VX4X_localXbothE_limitX2XX_otherV_name` |  |
-| `branch/Local.feature` | `g_V_hasXlabel_personX_asXaX_localXoutXcreatedX_asXbXX_selectXa_bX_byXnameX_byXidX` |  |
-| `branch/Local.feature` | `g_V_localXbothEXcreatedX_limitX1XX_otherV_name` |  |
-| `branch/Local.feature` | `g_V_localXinEXknowsX_limitX2XX_outV_name` |  |
-| `branch/Local.feature` | `g_V_localXoutE_countX` |  |
-| `branch/Local.feature` | `g_V_localXout_in_simplePathX_path` |  |
-| `branch/Local.feature` | `g_V_localXout_localXcountXX` |  |
-| `branch/Optional.feature` | `g_VX2X_optionalXinXknowsXX` |  |
-| `branch/Optional.feature` | `g_VX2X_optionalXoutXknowsXX` |  |
-| `branch/Repeat.feature` | `g_VX1X_timesX2X_repeatXoutX_name` |  |
-| `branch/Repeat.feature` | `g_VX250X_repeatXout_localXorder_byXperformancesX_tailX1XXX_timesX2X_valuesXnameX` |  |
-| `branch/Repeat.feature` | `g_VX2X_repeatXout_localXorder_byXperformancesX_tailX1XXX_timesX1X_valuesXnameX` |  |
-| `branch/Repeat.feature` | `g_V_emit_repeatXlocalXout_order_byXnameXXX_timesX2X_valuesXnameX` |  |
-| `branch/Repeat.feature` | `g_V_emit_repeatXoutX_timesX2X_path` |  |
-| `branch/Repeat.feature` | `g_V_emit_timesX2X_repeatXoutX_path` |  |
-| `branch/Repeat.feature` | `g_V_hasXloop_name_loopX_repeatXinX_timesX5X_path_by_name` |  |
-| `branch/Repeat.feature` | `g_V_hasXnot_productiveX_repeatXbothX_timesX3X_constantX1X` |  |
-| `branch/Repeat.feature` | `g_V_hasXperson_name_markoX_repeatXoutXcreatedXX_timesX1X_name` |  |
-| `branch/Repeat.feature` | `g_V_hasXperson_name_markoX_timesX1X_repeatXoutXcreatedXX_name` |  |
-| `branch/Repeat.feature` | `g_V_localXemit_repeatXlocalXout_order_byXnameXXX_timesX2X_valuesXnameXX` |  |
-| `branch/Repeat.feature` | `g_V_repeatXbothX_timesX10X_asXaX_out_asXbX_selectXa_bX` |  |
-| `branch/Repeat.feature` | `g_V_repeatXboth_hasXnot_productiveXX_timesX3X_constantX1X` |  |
-| `branch/Repeat.feature` | `g_V_repeatXoutE_inVX_timesX2X_path_by_name_by_label` |  |
-| `branch/Repeat.feature` | `g_V_repeatXoutX_timesX2X` |  |
-| `branch/Repeat.feature` | `g_V_repeatXoutX_timesX2X_emit` |  |
-| `branch/Repeat.feature` | `g_V_repeatXoutX_timesX2X_emit_path` |  |
-| `branch/Repeat.feature` | `g_V_repeatXoutX_timesX2X_repeatXinX_timesX2X_name` |  |
-| `branch/Union.feature` | `g_VX1X_unionXrepeatXoutX_timesX2X__outX_name` |  |
-| `branch/Union.feature` | `g_V_chooseXlabel_is_person__unionX__out_lang__out_nameX__in_labelX` |  |
-| `branch/Union.feature` | `g_V_chooseXlabel_is_person__unionX__out_lang__out_nameX__in_labelX_groupCount` |  |
-| `branch/Union.feature` | `g_V_unionXout__inX_name` |  |
-| `branch/Union.feature` | `g_V_unionXrepeatXunionXoutXcreatedX__inXcreatedXX_timesX2X__repeatXunionXinXcreatedX__outXcreatedXX_timesX2XX_label_groupCount` |  |
-| `filter/Aggregate.feature` | `g_V_aggregateXxX_byXnameX_byXageX_capXxX` | client-side: the expected error is raised before any request reaches FalkorGremlin |
-| `filter/Aggregate.feature` | `g_V_localXaggregateXxX_byXnameXX_byXageX_capXxX` | client-side: the expected error is raised before any request reaches FalkorGremlin |
-| `filter/CyclicPath.feature` | `g_VX1X_outXcreatedX_inXcreatedX_cyclicPath` |  |
-| `filter/CyclicPath.feature` | `g_VX1X_outXcreatedX_inXcreatedX_cyclicPath_path` |  |
-| `filter/Dedup.feature` | `g_V_bothE_properties_dedup_count` |  |
-| `filter/Dedup.feature` | `g_V_both_both_dedup` |  |
-| `filter/Dedup.feature` | `g_V_both_both_name_dedup` |  |
-| `filter/Dedup.feature` | `g_V_both_hasXlabel_softwareX_dedup_byXlangX_byXnameX_name` | client-side: the expected error is raised before any request reaches FalkorGremlin |
-| `filter/Dedup.feature` | `g_V_both_properties_dedup_count` |  |
-| `filter/Dedup.feature` | `g_V_groupCount_selectXvaluesX_unfold_dedup` |  |
-| `filter/Dedup.feature` | `g_V_outE_asXeX_inV_asXvX_selectXeX_order_byXweight_ascX_selectXvX_valuesXnameX_dedup` |  |
-| `filter/Dedup.feature` | `g_V_properties_dedup_count` |  |
-| `filter/Discard.feature` | `g_VX1X_outXcreatedX_discard` |  |
-| `filter/Discard.feature` | `g_V_count_discard` |  |
-| `filter/Discard.feature` | `g_V_discard` |  |
-| `filter/Discard.feature` | `g_V_hasLabelXpersonX_discard` |  |
-| `filter/Drop.feature` | `g_E_propertiesXweightX_drop` |  |
-| `filter/Drop.feature` | `g_V_drop` |  |
-| `filter/Drop.feature` | `g_V_outE_drop` |  |
-| `filter/Drop.feature` | `g_V_properties_drop` |  |
-| `filter/Filter.feature` | `g_E_filterXconstantX0XX` |  |
-| `filter/Filter.feature` | `g_VX1X_filterXhasXage_gtX30XXX` |  |
-| `filter/Filter.feature` | `g_VX1X_out_filterXhasXage_gtX30XXX` |  |
-| `filter/Filter.feature` | `g_VX2X_filterXhasXage_gtX30XXX` |  |
-| `filter/Filter.feature` | `g_V_filterXconstantX0XX` |  |
-| `filter/Filter.feature` | `g_V_filterXhasXlang_javaXX` |  |
-| `filter/Filter.feature` | `g_V_filterXhasXname_startingWithXm_or_pXX` |  |
-| `filter/Has.feature` | `g_EX11X_outV_outE_hasXid_10AsStringX` |  |
-| `filter/Has.feature` | `g_EX11X_outV_outE_hasXid_10X` |  |
-| `filter/Has.feature` | `g_VX1X_hasXage_gt_30X` |  |
-| `filter/Has.feature` | `g_VX1X_hasXcircumferenceX` |  |
-| `filter/Has.feature` | `g_VX1X_hasXnameX` |  |
-| `filter/Has.feature` | `g_VX1X_hasXname_markoX` |  |
-| `filter/Has.feature` | `g_VX1X_hasXname_markovarX` |  |
-| `filter/Has.feature` | `g_VX1X_outE_hasXweight_inside_0_06X_inV` |  |
-| `filter/Has.feature` | `g_VX1X_out_hasXid_2X` |  |
-| `filter/Has.feature` | `g_VX2X_hasXname_markoX` |  |
-| `filter/Has.feature` | `g_VX4X_hasXage_gt_30X` |  |
-| `filter/Has.feature` | `g_VXv1X_hasXage_gt_30X` |  |
-| `filter/Has.feature` | `g_VXv4X_hasXage_gt_30X` |  |
-| `filter/Has.feature` | `g_V_hasXage_gtX18X_andXltX30XXorXgtx35XXX` |  |
-| `filter/Has.feature` | `g_V_hasXage_gtX18X_andXltX30XXorXltx35XXX` |  |
-| `filter/Has.feature` | `g_V_hasXage_gt_30X` |  |
-| `filter/Has.feature` | `g_V_hasXage_withinX27X_count` |  |
-| `filter/Has.feature` | `g_V_hasXage_withinX27_29X_count` |  |
-| `filter/Has.feature` | `g_V_hasXage_withoutX27X_count` |  |
-| `filter/Has.feature` | `g_V_hasXage_withoutX27_29X_count` |  |
-| `filter/Has.feature` | `g_V_hasXblahX` |  |
-| `filter/Has.feature` | `g_V_hasXk_withinXcXX_valuesXkX` |  |
-| `filter/Has.feature` | `g_V_hasXlabel_eqXpersonXX` |  |
-| `filter/Has.feature` | `g_V_hasXlabel_personX` |  |
-| `filter/Has.feature` | `g_V_hasXname_blahX` |  |
-| `filter/Has.feature` | `g_V_hasXname_containingXarkXX` |  |
-| `filter/Has.feature` | `g_V_hasXname_endingWithXasXX` |  |
-| `filter/Has.feature` | `g_V_hasXname_gtXmX_andXcontainingXoXXX` |  |
-| `filter/Has.feature` | `g_V_hasXname_markoX` |  |
-| `filter/Has.feature` | `g_V_hasXname_not_containingXarkXX` |  |
-| `filter/Has.feature` | `g_V_hasXname_not_endingWithXasXX` |  |
-| `filter/Has.feature` | `g_V_hasXname_not_startingWithXmarXX` |  |
-| `filter/Has.feature` | `g_V_hasXname_startingWithXmarXX` |  |
-| `filter/Has.feature` | `g_V_hasXp_neqXvXX` |  |
-| `filter/Has.feature` | `g_V_hasXperson_age_withinX` |  |
-| `filter/Has.feature` | `g_V_hasXperson_age_withoutX` |  |
-| `filter/Has.feature` | `g_V_hasXperson_name_containingXoX_andXltXmXXX` |  |
-| `filter/Has.feature` | `g_V_hasXpersonvar_age_gt_30X` |  |
-| `filter/HasId.feature` | `g_VX1AsStringX_out_hasXid_2AsStringX` |  |
-| `filter/HasId.feature` | `g_VX1X_out_hasIdX2X` |  |
-| `filter/HasId.feature` | `g_VX1X_out_hasXid_2AsString_3AsStringX` |  |
-| `filter/HasId.feature` | `g_VX1X_out_hasXid_2_3X` |  |
-| `filter/HasId.feature` | `g_VX1X_out_hasXid_2_3X_inList` |  |
-| `filter/HasId.feature` | `g_V_hasIdX1X_hasIdX2X` |  |
-| `filter/HasId.feature` | `g_V_hasIdXemptyX_count` |  |
-| `filter/HasId.feature` | `g_V_hasIdXmarkovar_vadasvarX` |  |
-| `filter/HasId.feature` | `g_V_hasIdXwithinXemptyXX_count` |  |
-| `filter/HasId.feature` | `g_V_hasIdXwithoutXemptyXX_count` |  |
-| `filter/HasId.feature` | `g_V_hasXid_1_2X` |  |
-| `filter/HasId.feature` | `g_V_hasXid_1_2X_inList` |  |
-| `filter/HasId.feature` | `g_V_in_hasIdXneqX1XX` |  |
-| `filter/HasId.feature` | `g_V_notXhasIdXwithinXemptyXXX_count` |  |
-| `filter/HasKey.feature` | `g_E_properties_hasKeyXnullX` |  |
-| `filter/HasKey.feature` | `g_E_properties_hasKeyXnull_nullX` |  |
-| `filter/HasKey.feature` | `g_E_properties_hasKeyXnull_weightX_value` |  |
-| `filter/HasKey.feature` | `g_V_bothE_properties_dedup_hasKeyXweightX_hasValueXltX0d3XX_value` |  |
-| `filter/HasKey.feature` | `g_V_bothE_properties_dedup_hasKeyXweightX_value` |  |
-| `filter/HasKey.feature` | `g_V_properties_hasKeyXnullX` |  |
-| `filter/HasKey.feature` | `g_V_properties_hasKeyXnull_nullX` |  |
-| `filter/HasLabel.feature` | `g_EX7X_hasLabelXknowsX` |  |
-| `filter/HasLabel.feature` | `g_E_hasLabelXknowsX` |  |
-| `filter/HasLabel.feature` | `g_V_hasLabelXpersonX_hasLabelXsoftwareX` |  |
-| `filter/HasLabel.feature` | `g_V_hasLabelXpersonX_hasXage_notXlteX10X_andXnotXbetweenX11_20XXXX_andXltX29X_orXeqX35XXXX_name` |  |
-| `filter/HasLabel.feature` | `g_V_hasLabelXperson_software_blahX` |  |
-| `filter/HasLabel.feature` | `g_V_hasLabelXperson_softwarevarX` |  |
-| `filter/HasLabel.feature` | `g_V_hasLabelXpersonvarX_hasLabelXsoftwareX` |  |
-| `filter/HasLabel.feature` | `g_V_hasLabelXpersonvar_softwarevarX` |  |
-| `filter/HasNot.feature` | `g_V_hasNotXageX_name` |  |
-| `filter/HasValue.feature` | `g_V_bothE_properties_dedup_hasKeyXweightX_hasValueXltX0d3XX_value` |  |
-| `filter/HasValue.feature` | `g_V_properties_hasValueXnullX` |  |
-| `filter/HasValue.feature` | `g_V_properties_hasValueXnull_joshX_value` |  |
-| `filter/HasValue.feature` | `g_V_properties_hasValueXnull_nullX` |  |
-| `filter/Not.feature` | `g_V_notXhasXage_gt_27XX_name` |  |
-| `filter/Not.feature` | `g_V_notXhasXname_gt_27XX_name` |  |
-| `filter/Not.feature` | `g_V_notXnotXhasXage_gt_27XXX_name` |  |
-| `filter/Range.feature` | `g_VX1X_outXcreatedX_inEXcreatedX_rangeX1_3X_outV` |  |
-| `filter/Range.feature` | `g_VX1X_outXcreatedX_inXcreatedX_rangeX1_3X` |  |
-| `filter/Range.feature` | `g_VX1X_outXcreatedX_inXcreatedX_rangeX1var_3varX` |  |
-| `filter/Range.feature` | `g_VX1X_outXknowsX_outEXcreatedX_rangeX0_1X_inV` |  |
-| `filter/Range.feature` | `g_VX1X_outXknowsX_outXcreatedX_rangeX0_1X` |  |
-| `filter/Range.feature` | `g_VX1X_out_limitX2X` |  |
-| `filter/Range.feature` | `g_VX1X_out_limitX2varX` |  |
-| `filter/Range.feature` | `g_V_asXaX_in_asXbX_in_asXcX_selectXa_b_cX_byXnameX_limitXlocal_1X` |  |
-| `filter/Range.feature` | `g_V_asXaX_in_asXbX_in_asXcX_selectXa_b_cX_byXnameX_limitXlocal_2X` |  |
-| `filter/Range.feature` | `g_V_asXaX_in_asXbX_in_asXcX_selectXa_b_cX_byXnameX_limitXlocal_2varX` |  |
-| `filter/Range.feature` | `g_V_asXaX_out_asXbX_out_asXcX_selectXa_b_cX_byXnameX_rangeXlocal_1_2X` |  |
-| `filter/Range.feature` | `g_V_asXaX_out_asXbX_out_asXcX_selectXa_b_cX_byXnameX_rangeXlocal_1_3X` |  |
-| `filter/Range.feature` | `g_V_asXaX_out_asXbX_out_asXcX_selectXa_b_cX_byXnameX_rangeXlocal_1var_3varX` |  |
-| `filter/Range.feature` | `g_V_chooseXvaluesXageX_isXlteX30XX_localXout_order_byXnameX_limitX1XX_localXout_order_byXnameX_limitX2XXX` |  |
-| `filter/Range.feature` | `g_V_foldX_rangeXlocal_6_7X` |  |
-| `filter/Range.feature` | `g_V_hasLabelXpersonX_order_byXageX_skipX1X_valuesXnameX` |  |
-| `filter/Range.feature` | `g_V_hasLabelXpersonX_order_byXageX_skipX1varX_valuesXnameX` |  |
-| `filter/Range.feature` | `g_V_hasLabelXpersonX_order_byXageX_valuesXnameX_skipX1X` |  |
-| `filter/Range.feature` | `g_V_localXoutE_limitX1X_inVX_limitX3X` |  |
-| `filter/Range.feature` | `g_V_outE_valuesXweightX_fold_orderXlocalX_skipXlocal_2X` |  |
-| `filter/Range.feature` | `g_V_outE_valuesXweightX_fold_orderXlocalX_skipXlocal_2varX` |  |
-| `filter/Range.feature` | `g_V_rangeX2_1X` | client-side: the expected error is raised before any request reaches FalkorGremlin |
-| `filter/Range.feature` | `g_V_rangeX3_2X` | client-side: the expected error is raised before any request reaches FalkorGremlin |
-| `filter/Range.feature` | `g_V_repeatXbothX_timesX3X_rangeX5_11X` |  |
-| `filter/Sample.feature` | `g_V_sampleX1X_byXageX_byXT_idX` | client-side: the expected error is raised before any request reaches FalkorGremlin |
-| `filter/SimplePath.feature` | `g_VX1X_outXcreatedX_inXcreatedX_simplePath` |  |
-| `filter/SimplePath.feature` | `g_V_repeatXboth_simplePathX_timesX3X_path` |  |
-| `filter/Tail.feature` | `g_V_asXaX_out_asXbX_out_asXcX_selectXa_b_cX_byXnameX_tailXlocal_1X` |  |
-| `filter/Tail.feature` | `g_V_asXaX_out_asXbX_out_asXcX_selectXa_b_cX_byXnameX_tailXlocal_2X` |  |
-| `filter/Tail.feature` | `g_V_asXaX_out_asXbX_out_asXcX_selectXa_b_cX_byXnameX_tailXlocal_2varX` |  |
-| `filter/Tail.feature` | `g_V_valuesXnameX_order_tail` |  |
-| `filter/Tail.feature` | `g_V_valuesXnameX_order_tailX2X` |  |
-| `filter/Tail.feature` | `g_V_valuesXnameX_order_tailX2varX` |  |
-| `filter/Tail.feature` | `g_V_valuesXnameX_order_tailX7X` |  |
-| `filter/Tail.feature` | `g_V_valuesXnameX_order_tailXglobal_2X` |  |
-| `filter/Where.feature` | `g_VX1X_asXaX_outXcreatedX_inXcreatedX_asXbX_whereXa_neqXbXX_name` |  |
-| `filter/Where.feature` | `g_VX1X_asXaX_outXcreatedX_inXcreatedX_whereXeqXaXX_name` |  |
-| `filter/Where.feature` | `g_VX1X_asXaX_outXcreatedX_inXcreatedX_whereXneqXaXX_name` |  |
-| `filter/Where.feature` | `g_VX3X_asXaX_in_out_asXbX_whereXa_eqXbXX_byXageX_name` |  |
-| `filter/Where.feature` | `g_V_asXnX_whereXorXhasLabelXsoftwareX_hasLabelXpersonXXX_selectXnX_byXnameX` |  |
-| `filter/Where.feature` | `g_V_whereXlabel_isXpersonXX` |  |
-| `filter/Where.feature` | `g_V_whereXlabel_isXsoftwareXX` |  |
-| `filter/Where.feature` | `g_V_whereXnotXoutXcreatedXXX_name` |  |
-| `filter/Where.feature` | `get_g_V_whereXage_isXgt_30XX` |  |
-| `map/AddEdge.feature` | `g_VXaX_addEXknowsX_toXbX_propertyXweight_0_1X` |  |
-| `map/AddVertex.feature` | `g_addVXpersonX_propertyXname_stephenX` |  |
-| `map/AddVertex.feature` | `g_addVXpersonvarX_propertyXname_stephenvarX` |  |
-| `map/AddVertex.feature` | `g_addV_propertyXemptyX` |  |
-| `map/AddVertex.feature` | `g_addV_propertyXnullX` |  |
-| `map/AddVertex.feature` | `g_addV_propertyXset_emptyX` |  |
-| `map/AddVertex.feature` | `g_addV_propertyXset_nullX` |  |
-| `map/AsNumber.feature` | `g_injectX32768X_asNumberXGType_VertexX` | client-side: the expected error is raised before any request reaches FalkorGremlin |
-| `map/Coalesce.feature` | `g_VX1X_coalesceXoutXcreatedX_outXknowsXX_valuesXnameX` |  |
-| `map/Coalesce.feature` | `g_VX1X_coalesceXoutXknowsX_outXcreatedXX_valuesXnameX` |  |
-| `map/Coalesce.feature` | `g_V_coalesceXoutXfooX_outXbarXX` |  |
-| `map/Coalesce.feature` | `g_V_coalesceXoutXlikesX_outXknowsX_inXcreatedXX_groupCount_byXnameX` |  |
-| `map/Constant.feature` | `g_V_chooseXhasLabelXpersonX_valuesXnameX_constantXinhumanXX` |  |
-| `map/Count.feature` | `g_V_both_both_count` |  |
-| `map/Count.feature` | `g_V_count` |  |
-| `map/Count.feature` | `g_V_fold_countXlocalX` |  |
-| `map/Count.feature` | `g_V_group_byXlabelX_countXlocalX` |  |
-| `map/Count.feature` | `g_V_hasXnoX_count` |  |
-| `map/Count.feature` | `g_V_order_byXlangX_count` |  |
-| `map/Count.feature` | `g_V_order_byXnoX_count` |  |
-| `map/Count.feature` | `g_V_out_count` |  |
-| `map/Count.feature` | `g_V_repeatXoutX_timesX3X_count` |  |
-| `map/Count.feature` | `g_V_repeatXoutX_timesX5X_asXaX_outXwrittenByX_asXbX_selectXa_bX_count` |  |
-| `map/Count.feature` | `g_V_repeatXoutX_timesX8X_count` |  |
-| `map/Edge.feature` | `g_E` |  |
-| `map/Edge.feature` | `g_EX11AsStringX` |  |
-| `map/Edge.feature` | `g_EX11X` |  |
-| `map/Edge.feature` | `g_VX1X_outEXknowsX_bothV` |  |
-| `map/Edge.feature` | `g_VX1X_outEXknowsX_bothV_name` |  |
-| `map/Edge.feature` | `g_VX1X_outEXknowsX_inV` |  |
-| `map/Edge.feature` | `g_VX1X_outEXknows_createdX_inV` |  |
-| `map/Edge.feature` | `g_VX1X_outE_inV` |  |
-| `map/Edge.feature` | `g_VX1X_outE_otherV` |  |
-| `map/Edge.feature` | `g_VX2X_inE_outV` |  |
-| `map/Edge.feature` | `g_VX4X_bothE_hasXweight_lt_1X_otherV` |  |
-| `map/Edge.feature` | `g_VX4X_bothE_otherV` |  |
-| `map/Edge.feature` | `g_V_outE_hasXweight_1X_outV` |  |
-| `map/Edge.feature` | `get_g_VX1X_outE_otherV` |  |
-| `map/ElementMap.feature` | `g_EX11X_elementMap` |  |
-| `map/Fold.feature` | `g_V_fold` |  |
-| `map/Fold.feature` | `g_V_fold_unfold` |  |
-| `map/Loops.feature` | `g_VX1X_repeatXboth_simplePathX_untilXhasXname_peterX_or_loops_isX2XX_hasXname_peterX_path_byXnameX` |  |
-| `map/Loops.feature` | `g_VX1X_repeatXboth_simplePathX_untilXhasXname_peterX_or_loops_isX3XX_hasXname_peterX_path_byXnameX` |  |
-| `map/Match.feature` | `g_V_matchXa_0sungBy_b__a_0sungBy_c__b_writtenBy_d__c_writtenBy_e__d_hasXname_George_HarisonX__e_hasXname_Bob_MarleyXX` |  |
-| `map/Match.feature` | `g_V_matchXa_0sungBy_b__a_0writtenBy_c__b_writtenBy_d__c_sungBy_d__d_hasXname_GarciaXX` |  |
-| `map/Match.feature` | `g_V_matchXa__a_out_b__notXa_created_bXX` |  |
-| `map/Match.feature` | `g_V_matchXa_created_b__a_repeatXoutX_timesX2XX_selectXa_bX` |  |
-| `map/Match.feature` | `g_V_matchXa_created_b__b_0created_aX` |  |
-| `map/Match.feature` | `g_V_matchXa_created_b__b_0created_cX_whereXa_neq_cX_selectXa_cX` |  |
-| `map/Match.feature` | `g_V_matchXa_created_lop_b__b_0created_29_c__c_whereXrepeatXoutX_timesX2XXX` |  |
-| `map/Match.feature` | `g_V_matchXa_hasXname_GarciaX__a_0writtenBy_b__a_0sungBy_bX` |  |
-| `map/Match.feature` | `g_V_matchXa_hasXname_GarciaX__a_0writtenBy_b__b_followedBy_c__c_writtenBy_d__whereXd_neqXaXXX` |  |
-| `map/Match.feature` | `g_V_matchXa_knows_b__a_created_cX` |  |
-| `map/Match.feature` | `g_V_matchXa_knows_b__b_created_cX` |  |
-| `map/Match.feature` | `g_V_matchXa_out_bX` |  |
-| `map/Match.feature` | `g_V_matchXa_out_bX_selectXb_idX` |  |
-| `map/Match.feature` | `g_V_matchXb_created_c__a_knows_bX` |  |
-| `map/Match.feature` | `g_V_matchXd_0knows_a__d_hasXname_vadasX__a_knows_b__b_created_cX` |  |
-| `map/Match.feature` | `g_V_out_out_matchXa_0created_b__b_0knows_cX_selectXcX_outXcreatedX_name` |  |
-| `map/Max.feature` | `g_V_foo_max` |  |
-| `map/Max.feature` | `g_V_name_max` |  |
-| `map/Mean.feature` | `g_V_age_mean` |  |
-| `map/Mean.feature` | `g_V_foo_mean` |  |
-| `map/MergeEdge.feature` | `g_mergeEXlabel_knows_out_marko1_in_vadas1X` |  |
-| `map/MergeEdge.feature` | `g_mergeEXlabel_knows_out_marko_in_vadasX` |  |
-| `map/MergeEdge.feature` | `g_mergeEXlabel_knows_out_marko_in_vadasX_aliased_direction` |  |
-| `map/MergeEdge.feature` | `g_mergeEXlabel_knows_out_marko_in_vadas_weight_05X_exists` |  |
-| `map/MergeEdge.feature` | `g_mergeEXlabel_knows_out_vadasX_optionXonCreate_created_YX_optionXonMatch_created_NX_exists_updated_override_prohibited` | client-side: the expected error is raised before any request reaches FalkorGremlin |
-| `map/MergeEdge.feature` | `g_mergeEXout_vadasX_optionXonCreate_created_YX_optionXonMatch_created_NX_exists_updated_override_prohibited` | client-side: the expected error is raised before any request reaches FalkorGremlin |
-| `map/MergeEdge.feature` | `g_mergeEXxx1X_optionXinV_selectXvXX_optionXinV_selectXvXX_repeated` | client-side: the expected error is raised before any request reaches FalkorGremlin |
-| `map/MergeEdge.feature` | `g_mergeEXxx1X_optionXonCreate_xx2X_optionXonCreate_xx2X_repeated` | client-side: the expected error is raised before any request reaches FalkorGremlin |
-| `map/MergeEdge.feature` | `g_mergeEXxx1X_optionXonMatch_xx2X_optionXonMatch_xx2X_repeated` | client-side: the expected error is raised before any request reaches FalkorGremlin |
-| `map/MergeEdge.feature` | `g_mergeEXxx1X_optionXoutV_selectXvXX_optionXoutV_selectXvXX_repeated` | client-side: the expected error is raised before any request reaches FalkorGremlin |
-| `map/MergeEdge.feature` | `g_mergeE_id_override_prohibited` | client-side: the expected error is raised before any request reaches FalkorGremlin |
-| `map/MergeEdge.feature` | `g_mergeE_inV_override_prohibited` | client-side: the expected error is raised before any request reaches FalkorGremlin |
-| `map/MergeEdge.feature` | `g_mergeE_label_override_prohibited` | client-side: the expected error is raised before any request reaches FalkorGremlin |
-| `map/MergeEdge.feature` | `g_mergeE_outV_override_prohibited` | client-side: the expected error is raised before any request reaches FalkorGremlin |
-| `map/MergeVertex.feature` | `g_V_mergeVXnullX_optionXonCreate_label_null_name_markoX` | client-side: the expected error is raised before any request reaches FalkorGremlin |
-| `map/MergeVertex.feature` | `g_mergeVXemptyX` |  |
-| `map/MergeVertex.feature` | `g_mergeVXemptyX_no_existing` |  |
-| `map/MergeVertex.feature` | `g_mergeVXemptyX_optionXonMatch_nullX` |  |
-| `map/MergeVertex.feature` | `g_mergeVXlabel_person_name_markoX` |  |
-| `map/MergeVertex.feature` | `g_mergeVXlabel_person_name_markoX_optionXonMatch_age_19X_option` |  |
-| `map/MergeVertex.feature` | `g_mergeVXlabel_person_name_stephenX` |  |
-| `map/MergeVertex.feature` | `g_mergeVXlabel_person_name_stephenX_optionXonCreate_label_person_name_stephen_age_19X_option` |  |
-| `map/MergeVertex.feature` | `g_mergeVXlabel_person_name_stephenX_optionXonCreate_nullX` |  |
-| `map/MergeVertex.feature` | `g_mergeVXnullX` |  |
-| `map/MergeVertex.feature` | `g_mergeVXnullX_optionXonCreate_emptyX` |  |
-| `map/MergeVertex.feature` | `g_mergeVXnullX_optionXonCreate_label_null_name_markoX` | client-side: the expected error is raised before any request reaches FalkorGremlin |
-| `map/MergeVertex.feature` | `g_mergeVXnullvarX` |  |
-| `map/MergeVertex.feature` | `g_mergeVXxx1X_optionXonCreate_xx2X_optionXonCreate_xx2X_repeated` | client-side: the expected error is raised before any request reaches FalkorGremlin |
-| `map/MergeVertex.feature` | `g_mergeVXxx1X_optionXonMatch_xx2X_optionXonMatch_xx2X_repeated` | client-side: the expected error is raised before any request reaches FalkorGremlin |
-| `map/MergeVertex.feature` | `g_mergeV_hidden_id_key_prohibited` | client-side: the expected error is raised before any request reaches FalkorGremlin |
-| `map/MergeVertex.feature` | `g_mergeV_hidden_label_key_prohibited` | client-side: the expected error is raised before any request reaches FalkorGremlin |
-| `map/MergeVertex.feature` | `g_mergeV_hidden_label_value_prohibited` | client-side: the expected error is raised before any request reaches FalkorGremlin |
-| `map/MergeVertex.feature` | `g_mergeV_id_override_prohibited` | client-side: the expected error is raised before any request reaches FalkorGremlin |
-| `map/MergeVertex.feature` | `g_mergeV_label_override_prohibited` | client-side: the expected error is raised before any request reaches FalkorGremlin |
-| `map/MergeVertex.feature` | `g_mergeXlabel_person_name_vadasX_optionXonMatch_age_35X` |  |
-| `map/Min.feature` | `g_V_foo_min` |  |
-| `map/Min.feature` | `g_V_name_min` |  |
-| `map/Order.feature` | `g_V_both_hasLabelXpersonX_order_byXage_descX_limitX5X_name` |  |
-| `map/Order.feature` | `g_V_both_hasLabelXpersonX_order_byXage_descX_name` |  |
-| `map/Order.feature` | `g_V_fold_orderXlocalX_byXageX` |  |
-| `map/Order.feature` | `g_V_fold_orderXlocalX_byXage_descX` |  |
-| `map/Order.feature` | `g_V_hasLabelXpersonX_fold_orderXlocalX_byXageX` |  |
-| `map/Order.feature` | `g_V_hasLabelXpersonX_order_byXageX` |  |
-| `map/Order.feature` | `g_V_hasLabelXsongX_order_byXperformances_descX_byXnameX_rangeX110_120X_name` |  |
-| `map/Order.feature` | `g_V_hasXsong_name_OHBOYX_outXfollowedByX_outXfollowedByX_order_byXperformancesX_byXsongType_descX` |  |
-| `map/Order.feature` | `g_V_name_order` |  |
-| `map/Order.feature` | `g_V_orXhasLabelXpersonX_hasXsoftware_name_lopXX_order_byXageX` |  |
-| `map/Order.feature` | `g_V_order_byXageX` |  |
-| `map/Order.feature` | `g_V_order_byXnameX_name` |  |
-| `map/Order.feature` | `g_V_order_byXname_ascX_name` |  |
-| `map/Order.feature` | `g_V_outE_order_byXweight_descX_weight` |  |
-| `map/Path.feature` | `g_VX1X_outEXcreatedX_inV_inE_outV_path` |  |
-| `map/Path.feature` | `g_V_asXaX_hasXname_markoX_asXbX_hasXage_29X_asXcX_path` |  |
-| `map/Path.feature` | `g_V_repeatXoutX_timesX2X_path_byXitX_byXnameX_byXlangX` |  |
-| `map/Properties.feature` | `g_V_hasXageX_propertiesXnameX` |  |
-| `map/Select.feature` | `g_VX1X_asXaX_outXknowsX_asXbX_selectXaX` |  |
-| `map/Select.feature` | `g_VX1X_asXaX_outXknowsX_asXbX_selectXaX_byXnameX` |  |
-| `map/Select.feature` | `g_VX1X_asXaX_outXknowsX_asXbX_selectXa_bX` |  |
-| `map/Select.feature` | `g_VX1X_asXaX_outXknowsX_asXbX_selectXa_bX_byXnameX` |  |
-| `map/Select.feature` | `g_VX1X_asXhereX_out_selectXhereX` |  |
-| `map/Select.feature` | `g_VX1X_outEXknowsX_asXhereX_hasXweight_1X_asXfakeX_inV_hasXname_joshX_selectXhereX` |  |
-| `map/Select.feature` | `g_VX1X_outEXknowsX_asXhereX_hasXweight_1X_inV_hasXname_joshX_selectXhereX` |  |
-| `map/Select.feature` | `g_VX1X_outEXknowsX_hasXweight_1X_asXhereX_inV_hasXname_joshX_selectXhereX` |  |
-| `map/Select.feature` | `g_VX1X_outE_asXhereX_inV_hasXname_vadasX_selectXhereX` |  |
-| `map/Select.feature` | `g_VX4X_out_asXhereX_hasXlang_javaX_selectXhereX` |  |
-| `map/Select.feature` | `g_VX4X_out_asXhereX_hasXlang_javaX_selectXhereX_name` |  |
-| `map/Select.feature` | `g_V_asXaX_out_asXbX_selectXa_bX_byXnameX` |  |
-| `map/Select.feature` | `g_V_asXaX_whereXoutXknowsXX_selectXaX` |  |
-| `map/Select.feature` | `g_V_outE_weight_groupCount_selectXkeysX_unfold` |  |
-| `map/Select.feature` | `g_V_outE_weight_groupCount_selectXvaluesX_unfold` |  |
-| `map/Select.feature` | `g_V_outE_weight_groupCount_selectXvaluesX_unfold_groupCount_selectXvaluesX_unfold` |  |
-| `map/Select.feature` | `g_V_outE_weight_groupCount_unfold_selectXkeysX_unfold` |  |
-| `map/Select.feature` | `g_V_outE_weight_groupCount_unfold_selectXvaluesX_unfold` |  |
-| `map/Select.feature` | `g_V_whereX_valueXnameX_isXmarkoXX_asXaX_selectXaX` |  |
-| `map/Sum.feature` | `g_V_foo_sum` |  |
-| `map/ValueMap.feature` | `g_VX1X_outXcreatedX_valueMap` |  |
-| `map/ValueMap.feature` | `g_V_valueMapXname_ageX_byXisXxXXbyXunfoldX` | client-side: the expected error is raised before any request reaches FalkorGremlin |
-| `map/Vertex.feature` | `g_V` |  |
-| `map/Vertex.feature` | `g_VX1AsStringX_outXknowsX` |  |
-| `map/Vertex.feature` | `g_VX1X_out` |  |
-| `map/Vertex.feature` | `g_VX1X_outE` |  |
-| `map/Vertex.feature` | `g_VX1X_outXknowsX` |  |
-| `map/Vertex.feature` | `g_VX1X_outXknows_createdX` |  |
-| `map/Vertex.feature` | `g_VX1X_outXknowsvar_createdvarX` |  |
-| `map/Vertex.feature` | `g_VX1X_out_name` |  |
-| `map/Vertex.feature` | `g_VX1X_out_out_out` |  |
-| `map/Vertex.feature` | `g_VX1_2_3_4X_name` |  |
-| `map/Vertex.feature` | `g_VX2X_in` |  |
-| `map/Vertex.feature` | `g_VX2X_inE` |  |
-| `map/Vertex.feature` | `g_VX2X_outE` |  |
-| `map/Vertex.feature` | `g_VX4X_both` |  |
-| `map/Vertex.feature` | `g_VX4X_bothE` |  |
-| `map/Vertex.feature` | `g_VX4X_bothEXcreatedX` |  |
-| `map/Vertex.feature` | `g_VX4X_bothEXcreatedvarX` |  |
-| `map/Vertex.feature` | `g_VXv1X_out` |  |
-| `map/Vertex.feature` | `g_V_hasLabelXloopsX_bothEXselfX` |  |
-| `map/Vertex.feature` | `g_V_hasLabelXloopsX_bothXselfX` |  |
-| `map/Vertex.feature` | `g_V_out_out` |  |
-| `map/Vertex.feature` | `g_V_out_outE_inV_inE_inV_both_name` |  |
-| `semantics/Orderability.feature` | `g_V_out_outE_order_byXascX` |  |
-| `semantics/Orderability.feature` | `g_V_out_outE_order_byXdescX` |  |
-| `semantics/Orderability.feature` | `g_V_out_out_order_byXascX` |  |
-| `semantics/Orderability.feature` | `g_V_out_out_order_byXdescX` |  |
-| `sideEffect/Group.feature` | `g_V_group_byXlabelX_byXlabel_countX` |  |
-| `sideEffect/Group.feature` | `g_V_group_byXnameX` |  |
-| `sideEffect/Group.feature` | `g_V_group_byXnameX_by` |  |
-| `sideEffect/Group.feature` | `g_V_group_byXoutE_countX_byXnameX` |  |
-| `sideEffect/Group.feature` | `g_V_group_byXvaluesXnameXX_byXboth_countX` |  |
-| `sideEffect/Group.feature` | `g_V_hasXlangX_group_byXlangX_byXcountX` |  |
-| `sideEffect/Group.feature` | `g_V_hasXperson_name_withinXvadas_peterXX_group_by_byXout_foldX` |  |
-| `sideEffect/Group.feature` | `g_V_repeatXbothXfollowedByXX_timesX2X_group_byXsongTypeX_byXcountX` |  |
-| `sideEffect/GroupCount.feature` | `g_V_groupCount_byXbothE_countX` |  |
-| `sideEffect/GroupCount.feature` | `g_V_hasXnoX_groupCount` |  |
-| `sideEffect/GroupCount.feature` | `g_V_hasXperson_name_markoX_bothXknowsX_groupCount_byXvaluesXnameX_foldX` |  |
-| `sideEffect/GroupCount.feature` | `g_V_outXcreatedX_groupCountXxX_byXnameX_byXageX` | client-side: the expected error is raised before any request reaches FalkorGremlin |
-| `sideEffect/GroupCount.feature` | `g_V_outXcreatedX_groupCount_byXnameX` |  |
-| `sideEffect/GroupCount.feature` | `g_V_outXcreatedX_groupCount_byXnameX_byXageX` | client-side: the expected error is raised before any request reaches FalkorGremlin |
-| `sideEffect/GroupCount.feature` | `g_V_outXcreatedX_name_groupCount` |  |
-| `sideEffect/GroupCount.feature` | `g_V_unionXoutXknowsX__outXcreatedX_inXcreatedXX_groupCount_selectXvaluesX_unfold_sum` |  |
-| `sideEffect/Sack.feature` | `g_V_sackXassignX_byXageX_byXnameX_sack` | client-side: the expected error is raised before any request reaches FalkorGremlin |
-| `strategies/OptionsStrategy.feature` | `g_withStrategiesXOptionsStrategyX_V` |  |
-| `strategies/VertexProgramRestrictionStrategy.feature` | `g_withStrategiesXVertexProgramRestrictionStrategy_VertexProgramStrategyX_V` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| Feature | Scenario | Category | Reason |
+| --- | --- | --- | --- |
+| `branch/Choose.feature` | `g_V_hasLabelXpersonX_asXp1X_chooseXoutEXknowsX__outXknowsXX_asXp2X_selectXp1_p2X_byXnameX` | `result` |  |
+| `branch/Choose.feature` | `g_V_hasLabelXpersonX_chooseX_valuesXnameX_option1X_isXmarkoX_valuesXageXX_option2Xnone_valuesXnameXX` | `client-error` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `branch/Local.feature` | `g_VX1X_localXoutEXknowsX_limitX1XX_inV_name` | `result` |  |
+| `branch/Local.feature` | `g_VX4X_localXbothEX1_createdX_limitX1XX` | `result` |  |
+| `branch/Local.feature` | `g_VX4X_localXbothEXknows_createdX_limitX1XX` | `result` |  |
+| `branch/Local.feature` | `g_VX4X_localXbothE_limitX1XX_otherV_name` | `result` |  |
+| `branch/Local.feature` | `g_VX4X_localXbothE_limitX2XX_otherV_name` | `result` |  |
+| `branch/Local.feature` | `g_V_hasXlabel_personX_asXaX_localXoutXcreatedX_asXbXX_selectXa_bX_byXnameX_byXidX` | `result` |  |
+| `branch/Local.feature` | `g_V_localXbothEXcreatedX_limitX1XX_otherV_name` | `result` |  |
+| `branch/Local.feature` | `g_V_localXinEXknowsX_limitX2XX_outV_name` | `result` |  |
+| `branch/Local.feature` | `g_V_localXoutE_countX` | `result` |  |
+| `branch/Local.feature` | `g_V_localXout_in_simplePathX_path` | `result` |  |
+| `branch/Local.feature` | `g_V_localXout_localXcountXX` | `result` |  |
+| `branch/Optional.feature` | `g_VX2X_optionalXinXknowsXX` | `result` |  |
+| `branch/Optional.feature` | `g_VX2X_optionalXoutXknowsXX` | `result` |  |
+| `branch/Repeat.feature` | `g_VX1X_timesX2X_repeatXoutX_name` | `result` |  |
+| `branch/Repeat.feature` | `g_VX250X_repeatXout_localXorder_byXperformancesX_tailX1XXX_timesX2X_valuesXnameX` | `result` |  |
+| `branch/Repeat.feature` | `g_VX2X_repeatXout_localXorder_byXperformancesX_tailX1XXX_timesX1X_valuesXnameX` | `result` |  |
+| `branch/Repeat.feature` | `g_V_emit_repeatXlocalXout_order_byXnameXXX_timesX2X_valuesXnameX` | `result` |  |
+| `branch/Repeat.feature` | `g_V_emit_repeatXoutX_timesX2X_path` | `result` |  |
+| `branch/Repeat.feature` | `g_V_emit_timesX2X_repeatXoutX_path` | `result` |  |
+| `branch/Repeat.feature` | `g_V_hasXloop_name_loopX_repeatXinX_timesX5X_path_by_name` | `result` |  |
+| `branch/Repeat.feature` | `g_V_hasXnot_productiveX_repeatXbothX_timesX3X_constantX1X` | `result` |  |
+| `branch/Repeat.feature` | `g_V_hasXperson_name_markoX_repeatXoutXcreatedXX_timesX1X_name` | `result` |  |
+| `branch/Repeat.feature` | `g_V_hasXperson_name_markoX_timesX1X_repeatXoutXcreatedXX_name` | `result` |  |
+| `branch/Repeat.feature` | `g_V_localXemit_repeatXlocalXout_order_byXnameXXX_timesX2X_valuesXnameXX` | `result` |  |
+| `branch/Repeat.feature` | `g_V_repeatXbothX_timesX10X_asXaX_out_asXbX_selectXa_bX` | `result` |  |
+| `branch/Repeat.feature` | `g_V_repeatXboth_hasXnot_productiveXX_timesX3X_constantX1X` | `result` |  |
+| `branch/Repeat.feature` | `g_V_repeatXoutE_inVX_timesX2X_path_by_name_by_label` | `result` |  |
+| `branch/Repeat.feature` | `g_V_repeatXoutX_timesX2X` | `result` |  |
+| `branch/Repeat.feature` | `g_V_repeatXoutX_timesX2X_emit` | `result` |  |
+| `branch/Repeat.feature` | `g_V_repeatXoutX_timesX2X_emit_path` | `result` |  |
+| `branch/Repeat.feature` | `g_V_repeatXoutX_timesX2X_repeatXinX_timesX2X_name` | `result` |  |
+| `branch/Union.feature` | `g_VX1X_unionXrepeatXoutX_timesX2X__outX_name` | `result` |  |
+| `branch/Union.feature` | `g_V_chooseXlabel_is_person__unionX__out_lang__out_nameX__in_labelX` | `result` |  |
+| `branch/Union.feature` | `g_V_chooseXlabel_is_person__unionX__out_lang__out_nameX__in_labelX_groupCount` | `result` |  |
+| `branch/Union.feature` | `g_V_unionXout__inX_name` | `result` |  |
+| `branch/Union.feature` | `g_V_unionXrepeatXunionXoutXcreatedX__inXcreatedXX_timesX2X__repeatXunionXinXcreatedX__outXcreatedXX_timesX2XX_label_groupCount` | `result` |  |
+| `filter/Aggregate.feature` | `g_V_aggregateXxX_byXnameX_byXageX_capXxX` | `client-error` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `filter/Aggregate.feature` | `g_V_localXaggregateXxX_byXnameXX_byXageX_capXxX` | `client-error` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `filter/CyclicPath.feature` | `g_VX1X_outXcreatedX_inXcreatedX_cyclicPath` | `result` |  |
+| `filter/CyclicPath.feature` | `g_VX1X_outXcreatedX_inXcreatedX_cyclicPath_path` | `result` |  |
+| `filter/Dedup.feature` | `g_V_bothE_properties_dedup_count` | `result` |  |
+| `filter/Dedup.feature` | `g_V_both_both_dedup` | `result` |  |
+| `filter/Dedup.feature` | `g_V_both_both_name_dedup` | `result` |  |
+| `filter/Dedup.feature` | `g_V_both_hasXlabel_softwareX_dedup_byXlangX_byXnameX_name` | `client-error` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `filter/Dedup.feature` | `g_V_both_properties_dedup_count` | `result` |  |
+| `filter/Dedup.feature` | `g_V_groupCount_selectXvaluesX_unfold_dedup` | `result` |  |
+| `filter/Dedup.feature` | `g_V_outE_asXeX_inV_asXvX_selectXeX_order_byXweight_ascX_selectXvX_valuesXnameX_dedup` | `result` |  |
+| `filter/Dedup.feature` | `g_V_properties_dedup_count` | `result` |  |
+| `filter/Discard.feature` | `g_VX1X_outXcreatedX_discard` | `result` |  |
+| `filter/Discard.feature` | `g_V_count_discard` | `result` |  |
+| `filter/Discard.feature` | `g_V_discard` | `result` |  |
+| `filter/Discard.feature` | `g_V_hasLabelXpersonX_discard` | `result` |  |
+| `filter/Drop.feature` | `g_E_propertiesXweightX_drop` | `result` |  |
+| `filter/Drop.feature` | `g_V_drop` | `result` |  |
+| `filter/Drop.feature` | `g_V_outE_drop` | `result` |  |
+| `filter/Drop.feature` | `g_V_properties_drop` | `result` |  |
+| `filter/Filter.feature` | `g_E_filterXconstantX0XX` | `result` |  |
+| `filter/Filter.feature` | `g_VX1X_filterXhasXage_gtX30XXX` | `result` |  |
+| `filter/Filter.feature` | `g_VX1X_out_filterXhasXage_gtX30XXX` | `result` |  |
+| `filter/Filter.feature` | `g_VX2X_filterXhasXage_gtX30XXX` | `result` |  |
+| `filter/Filter.feature` | `g_V_filterXconstantX0XX` | `result` |  |
+| `filter/Filter.feature` | `g_V_filterXhasXlang_javaXX` | `result` |  |
+| `filter/Filter.feature` | `g_V_filterXhasXname_startingWithXm_or_pXX` | `result` |  |
+| `filter/Has.feature` | `g_EX11X_outV_outE_hasXid_10AsStringX` | `result` |  |
+| `filter/Has.feature` | `g_EX11X_outV_outE_hasXid_10X` | `result` |  |
+| `filter/Has.feature` | `g_VX1X_hasXage_gt_30X` | `result` |  |
+| `filter/Has.feature` | `g_VX1X_hasXcircumferenceX` | `result` |  |
+| `filter/Has.feature` | `g_VX1X_hasXnameX` | `result` |  |
+| `filter/Has.feature` | `g_VX1X_hasXname_markoX` | `result` |  |
+| `filter/Has.feature` | `g_VX1X_hasXname_markovarX` | `result` |  |
+| `filter/Has.feature` | `g_VX1X_outE_hasXweight_inside_0_06X_inV` | `result` |  |
+| `filter/Has.feature` | `g_VX1X_out_hasXid_2X` | `result` |  |
+| `filter/Has.feature` | `g_VX2X_hasXname_markoX` | `result` |  |
+| `filter/Has.feature` | `g_VX4X_hasXage_gt_30X` | `result` |  |
+| `filter/Has.feature` | `g_VXv1X_hasXage_gt_30X` | `result` |  |
+| `filter/Has.feature` | `g_VXv4X_hasXage_gt_30X` | `result` |  |
+| `filter/Has.feature` | `g_V_hasXage_gtX18X_andXltX30XXorXgtx35XXX` | `result` |  |
+| `filter/Has.feature` | `g_V_hasXage_gtX18X_andXltX30XXorXltx35XXX` | `result` |  |
+| `filter/Has.feature` | `g_V_hasXage_gt_30X` | `result` |  |
+| `filter/Has.feature` | `g_V_hasXage_withinX27X_count` | `result` |  |
+| `filter/Has.feature` | `g_V_hasXage_withinX27_29X_count` | `result` |  |
+| `filter/Has.feature` | `g_V_hasXage_withoutX27X_count` | `result` |  |
+| `filter/Has.feature` | `g_V_hasXage_withoutX27_29X_count` | `result` |  |
+| `filter/Has.feature` | `g_V_hasXblahX` | `result` |  |
+| `filter/Has.feature` | `g_V_hasXk_withinXcXX_valuesXkX` | `result` |  |
+| `filter/Has.feature` | `g_V_hasXlabel_eqXpersonXX` | `result` |  |
+| `filter/Has.feature` | `g_V_hasXlabel_personX` | `result` |  |
+| `filter/Has.feature` | `g_V_hasXname_blahX` | `result` |  |
+| `filter/Has.feature` | `g_V_hasXname_containingXarkXX` | `result` |  |
+| `filter/Has.feature` | `g_V_hasXname_endingWithXasXX` | `result` |  |
+| `filter/Has.feature` | `g_V_hasXname_gtXmX_andXcontainingXoXXX` | `result` |  |
+| `filter/Has.feature` | `g_V_hasXname_markoX` | `result` |  |
+| `filter/Has.feature` | `g_V_hasXname_not_containingXarkXX` | `result` |  |
+| `filter/Has.feature` | `g_V_hasXname_not_endingWithXasXX` | `result` |  |
+| `filter/Has.feature` | `g_V_hasXname_not_startingWithXmarXX` | `result` |  |
+| `filter/Has.feature` | `g_V_hasXname_startingWithXmarXX` | `result` |  |
+| `filter/Has.feature` | `g_V_hasXp_neqXvXX` | `result` |  |
+| `filter/Has.feature` | `g_V_hasXperson_age_withinX` | `result` |  |
+| `filter/Has.feature` | `g_V_hasXperson_age_withoutX` | `result` |  |
+| `filter/Has.feature` | `g_V_hasXperson_name_containingXoX_andXltXmXXX` | `result` |  |
+| `filter/Has.feature` | `g_V_hasXpersonvar_age_gt_30X` | `result` |  |
+| `filter/HasId.feature` | `g_VX1AsStringX_out_hasXid_2AsStringX` | `result` |  |
+| `filter/HasId.feature` | `g_VX1X_out_hasIdX2X` | `result` |  |
+| `filter/HasId.feature` | `g_VX1X_out_hasXid_2AsString_3AsStringX` | `result` |  |
+| `filter/HasId.feature` | `g_VX1X_out_hasXid_2_3X` | `result` |  |
+| `filter/HasId.feature` | `g_VX1X_out_hasXid_2_3X_inList` | `result` |  |
+| `filter/HasId.feature` | `g_V_hasIdX1X_hasIdX2X` | `result` |  |
+| `filter/HasId.feature` | `g_V_hasIdXemptyX_count` | `result` |  |
+| `filter/HasId.feature` | `g_V_hasIdXmarkovar_vadasvarX` | `result` |  |
+| `filter/HasId.feature` | `g_V_hasIdXwithinXemptyXX_count` | `result` |  |
+| `filter/HasId.feature` | `g_V_hasIdXwithoutXemptyXX_count` | `result` |  |
+| `filter/HasId.feature` | `g_V_hasXid_1_2X` | `result` |  |
+| `filter/HasId.feature` | `g_V_hasXid_1_2X_inList` | `result` |  |
+| `filter/HasId.feature` | `g_V_in_hasIdXneqX1XX` | `result` |  |
+| `filter/HasId.feature` | `g_V_notXhasIdXwithinXemptyXXX_count` | `result` |  |
+| `filter/HasKey.feature` | `g_E_properties_hasKeyXnullX` | `result` |  |
+| `filter/HasKey.feature` | `g_E_properties_hasKeyXnull_nullX` | `result` |  |
+| `filter/HasKey.feature` | `g_E_properties_hasKeyXnull_weightX_value` | `result` |  |
+| `filter/HasKey.feature` | `g_V_bothE_properties_dedup_hasKeyXweightX_hasValueXltX0d3XX_value` | `result` |  |
+| `filter/HasKey.feature` | `g_V_bothE_properties_dedup_hasKeyXweightX_value` | `result` |  |
+| `filter/HasKey.feature` | `g_V_properties_hasKeyXnullX` | `result` |  |
+| `filter/HasKey.feature` | `g_V_properties_hasKeyXnull_nullX` | `result` |  |
+| `filter/HasLabel.feature` | `g_EX7X_hasLabelXknowsX` | `result` |  |
+| `filter/HasLabel.feature` | `g_E_hasLabelXknowsX` | `result` |  |
+| `filter/HasLabel.feature` | `g_V_hasLabelXpersonX_hasLabelXsoftwareX` | `result` |  |
+| `filter/HasLabel.feature` | `g_V_hasLabelXpersonX_hasXage_notXlteX10X_andXnotXbetweenX11_20XXXX_andXltX29X_orXeqX35XXXX_name` | `result` |  |
+| `filter/HasLabel.feature` | `g_V_hasLabelXperson_software_blahX` | `result` |  |
+| `filter/HasLabel.feature` | `g_V_hasLabelXperson_softwarevarX` | `result` |  |
+| `filter/HasLabel.feature` | `g_V_hasLabelXpersonvarX_hasLabelXsoftwareX` | `result` |  |
+| `filter/HasLabel.feature` | `g_V_hasLabelXpersonvar_softwarevarX` | `result` |  |
+| `filter/HasNot.feature` | `g_V_hasNotXageX_name` | `result` |  |
+| `filter/HasValue.feature` | `g_V_bothE_properties_dedup_hasKeyXweightX_hasValueXltX0d3XX_value` | `result` |  |
+| `filter/HasValue.feature` | `g_V_properties_hasValueXnullX` | `result` |  |
+| `filter/HasValue.feature` | `g_V_properties_hasValueXnull_joshX_value` | `result` |  |
+| `filter/HasValue.feature` | `g_V_properties_hasValueXnull_nullX` | `result` |  |
+| `filter/Not.feature` | `g_V_notXhasXage_gt_27XX_name` | `result` |  |
+| `filter/Not.feature` | `g_V_notXhasXname_gt_27XX_name` | `result` |  |
+| `filter/Not.feature` | `g_V_notXnotXhasXage_gt_27XXX_name` | `result` |  |
+| `filter/Range.feature` | `g_VX1X_outXcreatedX_inEXcreatedX_rangeX1_3X_outV` | `result` |  |
+| `filter/Range.feature` | `g_VX1X_outXcreatedX_inXcreatedX_rangeX1_3X` | `result` |  |
+| `filter/Range.feature` | `g_VX1X_outXcreatedX_inXcreatedX_rangeX1var_3varX` | `result` |  |
+| `filter/Range.feature` | `g_VX1X_outXknowsX_outEXcreatedX_rangeX0_1X_inV` | `result` |  |
+| `filter/Range.feature` | `g_VX1X_outXknowsX_outXcreatedX_rangeX0_1X` | `result` |  |
+| `filter/Range.feature` | `g_VX1X_out_limitX2X` | `result` |  |
+| `filter/Range.feature` | `g_VX1X_out_limitX2varX` | `result` |  |
+| `filter/Range.feature` | `g_V_asXaX_in_asXbX_in_asXcX_selectXa_b_cX_byXnameX_limitXlocal_1X` | `result` |  |
+| `filter/Range.feature` | `g_V_asXaX_in_asXbX_in_asXcX_selectXa_b_cX_byXnameX_limitXlocal_2X` | `result` |  |
+| `filter/Range.feature` | `g_V_asXaX_in_asXbX_in_asXcX_selectXa_b_cX_byXnameX_limitXlocal_2varX` | `result` |  |
+| `filter/Range.feature` | `g_V_asXaX_out_asXbX_out_asXcX_selectXa_b_cX_byXnameX_rangeXlocal_1_2X` | `result` |  |
+| `filter/Range.feature` | `g_V_asXaX_out_asXbX_out_asXcX_selectXa_b_cX_byXnameX_rangeXlocal_1_3X` | `result` |  |
+| `filter/Range.feature` | `g_V_asXaX_out_asXbX_out_asXcX_selectXa_b_cX_byXnameX_rangeXlocal_1var_3varX` | `result` |  |
+| `filter/Range.feature` | `g_V_chooseXvaluesXageX_isXlteX30XX_localXout_order_byXnameX_limitX1XX_localXout_order_byXnameX_limitX2XXX` | `result` |  |
+| `filter/Range.feature` | `g_V_foldX_rangeXlocal_6_7X` | `result` |  |
+| `filter/Range.feature` | `g_V_hasLabelXpersonX_order_byXageX_skipX1X_valuesXnameX` | `result` |  |
+| `filter/Range.feature` | `g_V_hasLabelXpersonX_order_byXageX_skipX1varX_valuesXnameX` | `result` |  |
+| `filter/Range.feature` | `g_V_hasLabelXpersonX_order_byXageX_valuesXnameX_skipX1X` | `result` |  |
+| `filter/Range.feature` | `g_V_localXoutE_limitX1X_inVX_limitX3X` | `result` |  |
+| `filter/Range.feature` | `g_V_outE_valuesXweightX_fold_orderXlocalX_skipXlocal_2X` | `result` |  |
+| `filter/Range.feature` | `g_V_outE_valuesXweightX_fold_orderXlocalX_skipXlocal_2varX` | `result` |  |
+| `filter/Range.feature` | `g_V_rangeX2_1X` | `client-error` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `filter/Range.feature` | `g_V_rangeX3_2X` | `client-error` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `filter/Range.feature` | `g_V_repeatXbothX_timesX3X_rangeX5_11X` | `result` |  |
+| `filter/Sample.feature` | `g_V_sampleX1X_byXageX_byXT_idX` | `client-error` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `filter/SimplePath.feature` | `g_VX1X_outXcreatedX_inXcreatedX_simplePath` | `result` |  |
+| `filter/SimplePath.feature` | `g_V_repeatXboth_simplePathX_timesX3X_path` | `result` |  |
+| `filter/Tail.feature` | `g_V_asXaX_out_asXbX_out_asXcX_selectXa_b_cX_byXnameX_tailXlocal_1X` | `result` |  |
+| `filter/Tail.feature` | `g_V_asXaX_out_asXbX_out_asXcX_selectXa_b_cX_byXnameX_tailXlocal_2X` | `result` |  |
+| `filter/Tail.feature` | `g_V_asXaX_out_asXbX_out_asXcX_selectXa_b_cX_byXnameX_tailXlocal_2varX` | `result` |  |
+| `filter/Tail.feature` | `g_V_valuesXnameX_order_tail` | `result` |  |
+| `filter/Tail.feature` | `g_V_valuesXnameX_order_tailX2X` | `result` |  |
+| `filter/Tail.feature` | `g_V_valuesXnameX_order_tailX2varX` | `result` |  |
+| `filter/Tail.feature` | `g_V_valuesXnameX_order_tailX7X` | `result` |  |
+| `filter/Tail.feature` | `g_V_valuesXnameX_order_tailXglobal_2X` | `result` |  |
+| `filter/Where.feature` | `g_VX1X_asXaX_outXcreatedX_inXcreatedX_asXbX_whereXa_neqXbXX_name` | `result` |  |
+| `filter/Where.feature` | `g_VX1X_asXaX_outXcreatedX_inXcreatedX_whereXeqXaXX_name` | `result` |  |
+| `filter/Where.feature` | `g_VX1X_asXaX_outXcreatedX_inXcreatedX_whereXneqXaXX_name` | `result` |  |
+| `filter/Where.feature` | `g_VX3X_asXaX_in_out_asXbX_whereXa_eqXbXX_byXageX_name` | `result` |  |
+| `filter/Where.feature` | `g_V_asXnX_whereXorXhasLabelXsoftwareX_hasLabelXpersonXXX_selectXnX_byXnameX` | `result` |  |
+| `filter/Where.feature` | `g_V_whereXlabel_isXpersonXX` | `result` |  |
+| `filter/Where.feature` | `g_V_whereXlabel_isXsoftwareXX` | `result` |  |
+| `filter/Where.feature` | `g_V_whereXnotXoutXcreatedXXX_name` | `result` |  |
+| `filter/Where.feature` | `get_g_V_whereXage_isXgt_30XX` | `result` |  |
+| `map/AddEdge.feature` | `g_VXaX_addEXknowsX_toXbX_propertyXweight_0_1X` | `result` |  |
+| `map/AddVertex.feature` | `g_addVXpersonX_propertyXname_stephenX` | `result` |  |
+| `map/AddVertex.feature` | `g_addVXpersonvarX_propertyXname_stephenvarX` | `result` |  |
+| `map/AddVertex.feature` | `g_addV_propertyXemptyX` | `result` |  |
+| `map/AddVertex.feature` | `g_addV_propertyXnullX` | `result` |  |
+| `map/AddVertex.feature` | `g_addV_propertyXset_emptyX` | `result` |  |
+| `map/AddVertex.feature` | `g_addV_propertyXset_nullX` | `result` |  |
+| `map/AsNumber.feature` | `g_injectX32768X_asNumberXGType_VertexX` | `client-error` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `map/Coalesce.feature` | `g_VX1X_coalesceXoutXcreatedX_outXknowsXX_valuesXnameX` | `result` |  |
+| `map/Coalesce.feature` | `g_VX1X_coalesceXoutXknowsX_outXcreatedXX_valuesXnameX` | `result` |  |
+| `map/Coalesce.feature` | `g_V_coalesceXoutXfooX_outXbarXX` | `result` |  |
+| `map/Coalesce.feature` | `g_V_coalesceXoutXlikesX_outXknowsX_inXcreatedXX_groupCount_byXnameX` | `result` |  |
+| `map/Constant.feature` | `g_V_chooseXhasLabelXpersonX_valuesXnameX_constantXinhumanXX` | `result` |  |
+| `map/Count.feature` | `g_V_both_both_count` | `result` |  |
+| `map/Count.feature` | `g_V_count` | `result` |  |
+| `map/Count.feature` | `g_V_fold_countXlocalX` | `result` |  |
+| `map/Count.feature` | `g_V_group_byXlabelX_countXlocalX` | `result` |  |
+| `map/Count.feature` | `g_V_hasXnoX_count` | `result` |  |
+| `map/Count.feature` | `g_V_order_byXlangX_count` | `result` |  |
+| `map/Count.feature` | `g_V_order_byXnoX_count` | `result` |  |
+| `map/Count.feature` | `g_V_out_count` | `result` |  |
+| `map/Count.feature` | `g_V_repeatXoutX_timesX3X_count` | `result` |  |
+| `map/Count.feature` | `g_V_repeatXoutX_timesX5X_asXaX_outXwrittenByX_asXbX_selectXa_bX_count` | `result` |  |
+| `map/Count.feature` | `g_V_repeatXoutX_timesX8X_count` | `result` |  |
+| `map/Edge.feature` | `g_E` | `result` |  |
+| `map/Edge.feature` | `g_EX11AsStringX` | `result` |  |
+| `map/Edge.feature` | `g_EX11X` | `result` |  |
+| `map/Edge.feature` | `g_VX1X_outEXknowsX_bothV` | `result` |  |
+| `map/Edge.feature` | `g_VX1X_outEXknowsX_bothV_name` | `result` |  |
+| `map/Edge.feature` | `g_VX1X_outEXknowsX_inV` | `result` |  |
+| `map/Edge.feature` | `g_VX1X_outEXknows_createdX_inV` | `result` |  |
+| `map/Edge.feature` | `g_VX1X_outE_inV` | `result` |  |
+| `map/Edge.feature` | `g_VX1X_outE_otherV` | `result` |  |
+| `map/Edge.feature` | `g_VX2X_inE_outV` | `result` |  |
+| `map/Edge.feature` | `g_VX4X_bothE_hasXweight_lt_1X_otherV` | `result` |  |
+| `map/Edge.feature` | `g_VX4X_bothE_otherV` | `result` |  |
+| `map/Edge.feature` | `g_V_outE_hasXweight_1X_outV` | `result` |  |
+| `map/Edge.feature` | `get_g_VX1X_outE_otherV` | `result` |  |
+| `map/ElementMap.feature` | `g_EX11X_elementMap` | `result` |  |
+| `map/Fold.feature` | `g_V_fold` | `result` |  |
+| `map/Fold.feature` | `g_V_fold_unfold` | `result` |  |
+| `map/Loops.feature` | `g_VX1X_repeatXboth_simplePathX_untilXhasXname_peterX_or_loops_isX2XX_hasXname_peterX_path_byXnameX` | `result` |  |
+| `map/Loops.feature` | `g_VX1X_repeatXboth_simplePathX_untilXhasXname_peterX_or_loops_isX3XX_hasXname_peterX_path_byXnameX` | `result` |  |
+| `map/Match.feature` | `g_V_matchXa_0sungBy_b__a_0sungBy_c__b_writtenBy_d__c_writtenBy_e__d_hasXname_George_HarisonX__e_hasXname_Bob_MarleyXX` | `result` |  |
+| `map/Match.feature` | `g_V_matchXa_0sungBy_b__a_0writtenBy_c__b_writtenBy_d__c_sungBy_d__d_hasXname_GarciaXX` | `result` |  |
+| `map/Match.feature` | `g_V_matchXa__a_out_b__notXa_created_bXX` | `result` |  |
+| `map/Match.feature` | `g_V_matchXa_created_b__a_repeatXoutX_timesX2XX_selectXa_bX` | `result` |  |
+| `map/Match.feature` | `g_V_matchXa_created_b__b_0created_aX` | `result` |  |
+| `map/Match.feature` | `g_V_matchXa_created_b__b_0created_cX_whereXa_neq_cX_selectXa_cX` | `result` |  |
+| `map/Match.feature` | `g_V_matchXa_created_lop_b__b_0created_29_c__c_whereXrepeatXoutX_timesX2XXX` | `result` |  |
+| `map/Match.feature` | `g_V_matchXa_hasXname_GarciaX__a_0writtenBy_b__a_0sungBy_bX` | `result` |  |
+| `map/Match.feature` | `g_V_matchXa_hasXname_GarciaX__a_0writtenBy_b__b_followedBy_c__c_writtenBy_d__whereXd_neqXaXXX` | `result` |  |
+| `map/Match.feature` | `g_V_matchXa_knows_b__a_created_cX` | `result` |  |
+| `map/Match.feature` | `g_V_matchXa_knows_b__b_created_cX` | `result` |  |
+| `map/Match.feature` | `g_V_matchXa_out_bX` | `result` |  |
+| `map/Match.feature` | `g_V_matchXa_out_bX_selectXb_idX` | `result` |  |
+| `map/Match.feature` | `g_V_matchXb_created_c__a_knows_bX` | `result` |  |
+| `map/Match.feature` | `g_V_matchXd_0knows_a__d_hasXname_vadasX__a_knows_b__b_created_cX` | `result` |  |
+| `map/Match.feature` | `g_V_out_out_matchXa_0created_b__b_0knows_cX_selectXcX_outXcreatedX_name` | `result` |  |
+| `map/Max.feature` | `g_V_foo_max` | `result` |  |
+| `map/Max.feature` | `g_V_name_max` | `result` |  |
+| `map/Mean.feature` | `g_V_age_mean` | `result` |  |
+| `map/Mean.feature` | `g_V_foo_mean` | `result` |  |
+| `map/MergeEdge.feature` | `g_mergeEXlabel_knows_out_marko1_in_vadas1X` | `result` |  |
+| `map/MergeEdge.feature` | `g_mergeEXlabel_knows_out_marko_in_vadasX` | `result` |  |
+| `map/MergeEdge.feature` | `g_mergeEXlabel_knows_out_marko_in_vadasX_aliased_direction` | `result` |  |
+| `map/MergeEdge.feature` | `g_mergeEXlabel_knows_out_marko_in_vadas_weight_05X_exists` | `result` |  |
+| `map/MergeEdge.feature` | `g_mergeEXlabel_knows_out_vadasX_optionXonCreate_created_YX_optionXonMatch_created_NX_exists_updated_override_prohibited` | `client-error` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `map/MergeEdge.feature` | `g_mergeEXout_vadasX_optionXonCreate_created_YX_optionXonMatch_created_NX_exists_updated_override_prohibited` | `client-error` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `map/MergeEdge.feature` | `g_mergeEXxx1X_optionXinV_selectXvXX_optionXinV_selectXvXX_repeated` | `client-error` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `map/MergeEdge.feature` | `g_mergeEXxx1X_optionXonCreate_xx2X_optionXonCreate_xx2X_repeated` | `client-error` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `map/MergeEdge.feature` | `g_mergeEXxx1X_optionXonMatch_xx2X_optionXonMatch_xx2X_repeated` | `client-error` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `map/MergeEdge.feature` | `g_mergeEXxx1X_optionXoutV_selectXvXX_optionXoutV_selectXvXX_repeated` | `client-error` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `map/MergeEdge.feature` | `g_mergeE_id_override_prohibited` | `client-error` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `map/MergeEdge.feature` | `g_mergeE_inV_override_prohibited` | `client-error` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `map/MergeEdge.feature` | `g_mergeE_label_override_prohibited` | `client-error` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `map/MergeEdge.feature` | `g_mergeE_outV_override_prohibited` | `client-error` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `map/MergeVertex.feature` | `g_V_mergeVXnullX_optionXonCreate_label_null_name_markoX` | `client-error` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `map/MergeVertex.feature` | `g_mergeVXemptyX` | `result` |  |
+| `map/MergeVertex.feature` | `g_mergeVXemptyX_no_existing` | `result` |  |
+| `map/MergeVertex.feature` | `g_mergeVXemptyX_optionXonMatch_nullX` | `result` |  |
+| `map/MergeVertex.feature` | `g_mergeVXlabel_person_name_markoX` | `result` |  |
+| `map/MergeVertex.feature` | `g_mergeVXlabel_person_name_markoX_optionXonMatch_age_19X_option` | `result` |  |
+| `map/MergeVertex.feature` | `g_mergeVXlabel_person_name_stephenX` | `result` |  |
+| `map/MergeVertex.feature` | `g_mergeVXlabel_person_name_stephenX_optionXonCreate_label_person_name_stephen_age_19X_option` | `result` |  |
+| `map/MergeVertex.feature` | `g_mergeVXlabel_person_name_stephenX_optionXonCreate_nullX` | `result` |  |
+| `map/MergeVertex.feature` | `g_mergeVXnullX` | `result` |  |
+| `map/MergeVertex.feature` | `g_mergeVXnullX_optionXonCreate_emptyX` | `result` |  |
+| `map/MergeVertex.feature` | `g_mergeVXnullX_optionXonCreate_label_null_name_markoX` | `client-error` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `map/MergeVertex.feature` | `g_mergeVXnullvarX` | `result` |  |
+| `map/MergeVertex.feature` | `g_mergeVXxx1X_optionXonCreate_xx2X_optionXonCreate_xx2X_repeated` | `client-error` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `map/MergeVertex.feature` | `g_mergeVXxx1X_optionXonMatch_xx2X_optionXonMatch_xx2X_repeated` | `client-error` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `map/MergeVertex.feature` | `g_mergeV_hidden_id_key_prohibited` | `client-error` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `map/MergeVertex.feature` | `g_mergeV_hidden_label_key_prohibited` | `client-error` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `map/MergeVertex.feature` | `g_mergeV_hidden_label_value_prohibited` | `client-error` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `map/MergeVertex.feature` | `g_mergeV_id_override_prohibited` | `client-error` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `map/MergeVertex.feature` | `g_mergeV_label_override_prohibited` | `client-error` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `map/MergeVertex.feature` | `g_mergeXlabel_person_name_vadasX_optionXonMatch_age_35X` | `result` |  |
+| `map/Min.feature` | `g_V_foo_min` | `result` |  |
+| `map/Min.feature` | `g_V_name_min` | `result` |  |
+| `map/Order.feature` | `g_V_both_hasLabelXpersonX_order_byXage_descX_limitX5X_name` | `result` |  |
+| `map/Order.feature` | `g_V_both_hasLabelXpersonX_order_byXage_descX_name` | `result` |  |
+| `map/Order.feature` | `g_V_fold_orderXlocalX_byXageX` | `result` |  |
+| `map/Order.feature` | `g_V_fold_orderXlocalX_byXage_descX` | `result` |  |
+| `map/Order.feature` | `g_V_hasLabelXpersonX_fold_orderXlocalX_byXageX` | `result` |  |
+| `map/Order.feature` | `g_V_hasLabelXpersonX_order_byXageX` | `result` |  |
+| `map/Order.feature` | `g_V_hasLabelXsongX_order_byXperformances_descX_byXnameX_rangeX110_120X_name` | `result` |  |
+| `map/Order.feature` | `g_V_hasXsong_name_OHBOYX_outXfollowedByX_outXfollowedByX_order_byXperformancesX_byXsongType_descX` | `result` |  |
+| `map/Order.feature` | `g_V_name_order` | `result` |  |
+| `map/Order.feature` | `g_V_orXhasLabelXpersonX_hasXsoftware_name_lopXX_order_byXageX` | `result` |  |
+| `map/Order.feature` | `g_V_order_byXageX` | `result` |  |
+| `map/Order.feature` | `g_V_order_byXnameX_name` | `result` |  |
+| `map/Order.feature` | `g_V_order_byXname_ascX_name` | `result` |  |
+| `map/Order.feature` | `g_V_outE_order_byXweight_descX_weight` | `result` |  |
+| `map/Path.feature` | `g_VX1X_outEXcreatedX_inV_inE_outV_path` | `result` |  |
+| `map/Path.feature` | `g_V_asXaX_hasXname_markoX_asXbX_hasXage_29X_asXcX_path` | `result` |  |
+| `map/Path.feature` | `g_V_repeatXoutX_timesX2X_path_byXitX_byXnameX_byXlangX` | `result` |  |
+| `map/Properties.feature` | `g_V_hasXageX_propertiesXnameX` | `result` |  |
+| `map/Select.feature` | `g_VX1X_asXaX_outXknowsX_asXbX_selectXaX` | `result` |  |
+| `map/Select.feature` | `g_VX1X_asXaX_outXknowsX_asXbX_selectXaX_byXnameX` | `result` |  |
+| `map/Select.feature` | `g_VX1X_asXaX_outXknowsX_asXbX_selectXa_bX` | `result` |  |
+| `map/Select.feature` | `g_VX1X_asXaX_outXknowsX_asXbX_selectXa_bX_byXnameX` | `result` |  |
+| `map/Select.feature` | `g_VX1X_asXhereX_out_selectXhereX` | `result` |  |
+| `map/Select.feature` | `g_VX1X_outEXknowsX_asXhereX_hasXweight_1X_asXfakeX_inV_hasXname_joshX_selectXhereX` | `result` |  |
+| `map/Select.feature` | `g_VX1X_outEXknowsX_asXhereX_hasXweight_1X_inV_hasXname_joshX_selectXhereX` | `result` |  |
+| `map/Select.feature` | `g_VX1X_outEXknowsX_hasXweight_1X_asXhereX_inV_hasXname_joshX_selectXhereX` | `result` |  |
+| `map/Select.feature` | `g_VX1X_outE_asXhereX_inV_hasXname_vadasX_selectXhereX` | `result` |  |
+| `map/Select.feature` | `g_VX4X_out_asXhereX_hasXlang_javaX_selectXhereX` | `result` |  |
+| `map/Select.feature` | `g_VX4X_out_asXhereX_hasXlang_javaX_selectXhereX_name` | `result` |  |
+| `map/Select.feature` | `g_V_asXaX_out_asXbX_selectXa_bX_byXnameX` | `result` |  |
+| `map/Select.feature` | `g_V_asXaX_whereXoutXknowsXX_selectXaX` | `result` |  |
+| `map/Select.feature` | `g_V_outE_weight_groupCount_selectXkeysX_unfold` | `result` |  |
+| `map/Select.feature` | `g_V_outE_weight_groupCount_selectXvaluesX_unfold` | `result` |  |
+| `map/Select.feature` | `g_V_outE_weight_groupCount_selectXvaluesX_unfold_groupCount_selectXvaluesX_unfold` | `result` |  |
+| `map/Select.feature` | `g_V_outE_weight_groupCount_unfold_selectXkeysX_unfold` | `result` |  |
+| `map/Select.feature` | `g_V_outE_weight_groupCount_unfold_selectXvaluesX_unfold` | `result` |  |
+| `map/Select.feature` | `g_V_whereX_valueXnameX_isXmarkoXX_asXaX_selectXaX` | `result` |  |
+| `map/Sum.feature` | `g_V_foo_sum` | `result` |  |
+| `map/ValueMap.feature` | `g_VX1X_outXcreatedX_valueMap` | `result` |  |
+| `map/ValueMap.feature` | `g_V_valueMapXname_ageX_byXisXxXXbyXunfoldX` | `client-error` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `map/Vertex.feature` | `g_V` | `result` |  |
+| `map/Vertex.feature` | `g_VX1AsStringX_outXknowsX` | `result` |  |
+| `map/Vertex.feature` | `g_VX1X_out` | `result` |  |
+| `map/Vertex.feature` | `g_VX1X_outE` | `result` |  |
+| `map/Vertex.feature` | `g_VX1X_outXknowsX` | `result` |  |
+| `map/Vertex.feature` | `g_VX1X_outXknows_createdX` | `result` |  |
+| `map/Vertex.feature` | `g_VX1X_outXknowsvar_createdvarX` | `result` |  |
+| `map/Vertex.feature` | `g_VX1X_out_name` | `result` |  |
+| `map/Vertex.feature` | `g_VX1X_out_out_out` | `result` |  |
+| `map/Vertex.feature` | `g_VX1_2_3_4X_name` | `result` |  |
+| `map/Vertex.feature` | `g_VX2X_in` | `result` |  |
+| `map/Vertex.feature` | `g_VX2X_inE` | `result` |  |
+| `map/Vertex.feature` | `g_VX2X_outE` | `result` |  |
+| `map/Vertex.feature` | `g_VX4X_both` | `result` |  |
+| `map/Vertex.feature` | `g_VX4X_bothE` | `result` |  |
+| `map/Vertex.feature` | `g_VX4X_bothEXcreatedX` | `result` |  |
+| `map/Vertex.feature` | `g_VX4X_bothEXcreatedvarX` | `result` |  |
+| `map/Vertex.feature` | `g_VXv1X_out` | `result` |  |
+| `map/Vertex.feature` | `g_V_hasLabelXloopsX_bothEXselfX` | `result` |  |
+| `map/Vertex.feature` | `g_V_hasLabelXloopsX_bothXselfX` | `result` |  |
+| `map/Vertex.feature` | `g_V_out_out` | `result` |  |
+| `map/Vertex.feature` | `g_V_out_outE_inV_inE_inV_both_name` | `result` |  |
+| `semantics/Orderability.feature` | `g_V_out_outE_order_byXascX` | `result` |  |
+| `semantics/Orderability.feature` | `g_V_out_outE_order_byXdescX` | `result` |  |
+| `semantics/Orderability.feature` | `g_V_out_out_order_byXascX` | `result` |  |
+| `semantics/Orderability.feature` | `g_V_out_out_order_byXdescX` | `result` |  |
+| `sideEffect/Group.feature` | `g_V_group_byXlabelX_byXlabel_countX` | `result` |  |
+| `sideEffect/Group.feature` | `g_V_group_byXnameX` | `result` |  |
+| `sideEffect/Group.feature` | `g_V_group_byXnameX_by` | `result` |  |
+| `sideEffect/Group.feature` | `g_V_group_byXoutE_countX_byXnameX` | `result` |  |
+| `sideEffect/Group.feature` | `g_V_group_byXvaluesXnameXX_byXboth_countX` | `result` |  |
+| `sideEffect/Group.feature` | `g_V_hasXlangX_group_byXlangX_byXcountX` | `result` |  |
+| `sideEffect/Group.feature` | `g_V_hasXperson_name_withinXvadas_peterXX_group_by_byXout_foldX` | `result` |  |
+| `sideEffect/Group.feature` | `g_V_repeatXbothXfollowedByXX_timesX2X_group_byXsongTypeX_byXcountX` | `result` |  |
+| `sideEffect/GroupCount.feature` | `g_V_groupCount_byXbothE_countX` | `result` |  |
+| `sideEffect/GroupCount.feature` | `g_V_hasXnoX_groupCount` | `result` |  |
+| `sideEffect/GroupCount.feature` | `g_V_hasXperson_name_markoX_bothXknowsX_groupCount_byXvaluesXnameX_foldX` | `result` |  |
+| `sideEffect/GroupCount.feature` | `g_V_outXcreatedX_groupCountXxX_byXnameX_byXageX` | `client-error` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `sideEffect/GroupCount.feature` | `g_V_outXcreatedX_groupCount_byXnameX` | `result` |  |
+| `sideEffect/GroupCount.feature` | `g_V_outXcreatedX_groupCount_byXnameX_byXageX` | `client-error` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `sideEffect/GroupCount.feature` | `g_V_outXcreatedX_name_groupCount` | `result` |  |
+| `sideEffect/GroupCount.feature` | `g_V_unionXoutXknowsX__outXcreatedX_inXcreatedXX_groupCount_selectXvaluesX_unfold_sum` | `result` |  |
+| `sideEffect/Sack.feature` | `g_V_sackXassignX_byXageX_byXnameX_sack` | `client-error` | client-side: the expected error is raised before any request reaches FalkorGremlin |
+| `strategies/OptionsStrategy.feature` | `g_withStrategiesXOptionsStrategyX_V` | `result` |  |
+| `strategies/VertexProgramRestrictionStrategy.feature` | `g_withStrategiesXVertexProgramRestrictionStrategy_VertexProgramStrategyX_V` | `client-error` | client-side: the expected error is raised before any request reaches FalkorGremlin |
 
 </details>
 
@@ -625,48 +646,48 @@ Datasets are copied from TinkerGraph into the single FalkorDB graph the module s
 <details>
 <summary>Show 40 scenarios</summary>
 
-| Feature | Scenario | Reason |
-| --- | --- | --- |
-| `branch/Choose.feature` | `g_V_chooseXhasXname_vadasX__valuesXnameX__valuesXageXX` | result: AssertionError Expected: iterable with items [&lt;29&gt;, "vadas", &lt;32&gt;, &lt;35&gt;] in any order but: not matched: &lt;29L&gt; |
-| `branch/Choose.feature` | `g_V_hasLabelXpersonX_chooseXvaluesXageX_isXgtX30XX__valuesXageX__constantX30XX` | result: AssertionError Expected: iterable with items [&lt;30&gt;, &lt;30&gt;, &lt;32&gt;, &lt;35&gt;] in any order but: not matched: &lt;30L&gt; |
-| `branch/Union.feature` | `g_V_unionXconstantX1X_constantX2X_constantX3XX` | result: AssertionError Expected: iterable with items [&lt;1&gt;, &lt;2&gt;, &lt;3&gt;] in any order but: not matched: &lt;1L&gt; |
-| `filter/Has.feature` | `g_V_hasXperson_name_markoX_age` | result: AssertionError Expected: iterable with items [&lt;29&gt;] in any order but: not matched: &lt;29L&gt; |
-| `filter/Has.feature` | `g_V_hasXperson_name_markovarX_age` | result: AssertionError Expected: iterable with items [&lt;29&gt;] in any order but: not matched: &lt;29L&gt; |
-| `filter/Has.feature` | `g_V_hasXpersonvar_name_markoX_age` | result: AssertionError Expected: iterable with items [&lt;29&gt;] in any order but: not matched: &lt;29L&gt; |
-| `filter/HasKey.feature` | `g_V_both_dedup_properties_hasKeyXageX_value` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;29&gt;, &lt;27&gt;, &lt;32&gt;, &lt;35&gt;] in any order but: not matched: &lt;27L&gt; |
-| `filter/HasKey.feature` | `g_V_both_properties_dedup_hasKeyXageX_hasValueXgtX30XX_value` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;32&gt;, &lt;35&gt;] in any order but: not matched: &lt;32L&gt; |
-| `filter/HasKey.feature` | `g_V_properties_hasKeyXnull_ageX_value` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;29&gt;, &lt;27&gt;, &lt;32&gt;, &lt;35&gt;] in any order but: not matched: &lt;29L&gt; |
-| `filter/HasValue.feature` | `g_V_both_properties_dedup_hasKeyXageX_hasValueXgtX30XX_value` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;32&gt;, &lt;35&gt;] in any order but: not matched: &lt;32L&gt; |
-| `filter/Is.feature` | `g_V_valuesXageX_isX32X` | result: AssertionError Expected: iterable with items [&lt;32&gt;] in any order but: not matched: &lt;32L&gt; |
-| `filter/Is.feature` | `g_V_valuesXageX_isX32varX` | result: AssertionError Expected: iterable with items [&lt;32&gt;] in any order but: not matched: &lt;32L&gt; |
-| `filter/Is.feature` | `g_V_valuesXageX_isXgte_29X_isXlt_34X` | result: AssertionError Expected: iterable with items [&lt;29&gt;, &lt;32&gt;] in any order but: not matched: &lt;29L&gt; |
-| `filter/Is.feature` | `g_V_valuesXageX_isXgte_29vaarX_isXlt_34varX` | result: AssertionError Expected: iterable with items [&lt;29&gt;, &lt;32&gt;] in any order but: not matched: &lt;29L&gt; |
-| `filter/Is.feature` | `g_V_valuesXageX_isXlte_30X` | result: AssertionError Expected: iterable with items [&lt;27&gt;, &lt;29&gt;] in any order but: not matched: &lt;29L&gt; |
-| `filter/Is.feature` | `g_V_valuesXageX_isXlte_30varX` | result: AssertionError Expected: iterable with items [&lt;27&gt;, &lt;29&gt;] in any order but: not matched: &lt;29L&gt; |
-| `map/Constant.feature` | `g_V_constantX123X` | result: AssertionError Expected: iterable with items [&lt;123&gt;, &lt;123&gt;, &lt;123&gt;, &lt;123&gt;, &lt;123&gt;, &lt;123&gt;] in any order but: not matched: &lt;123L&gt; |
-| `map/ElementMap.feature` | `g_V_elementMap` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;{name=marko, label=person, id=0, age=29}&gt;, &lt;{name=josh, label=person, id=2, age=32... |
-| `map/ElementMap.feature` | `g_V_elementMapXname_ageX` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;{name=marko, label=person, id=0, age=29}&gt;, &lt;{name=josh, label=person, id=2, age=32... |
-| `map/Max.feature` | `g_V_age_max` | result: AssertionError Expected: iterable with items [&lt;35&gt;] in any order but: not matched: &lt;35L&gt; |
-| `map/Max.feature` | `g_V_repeatXbothX_timesX5X_age_max` | result: AssertionError Expected: iterable with items [&lt;35&gt;] in any order but: not matched: &lt;35L&gt; |
-| `map/Min.feature` | `g_V_age_min` | result: AssertionError Expected: iterable with items [&lt;27&gt;] in any order but: not matched: &lt;27L&gt; |
-| `map/Min.feature` | `g_V_repeatXbothX_timesX5X_age_min` | result: AssertionError Expected: iterable with items [&lt;27&gt;] in any order but: not matched: &lt;27L&gt; |
-| `map/Path.feature` | `g_VX1X_out_path_byXageX` | result: AssertionError Expected: iterable with items [path[29, 27], path[29, 32]] in any order but: not matched: &lt;path[29, 27]&gt; |
-| `map/Path.feature` | `g_VX1X_out_path_byXageX_byXnameX` | result: AssertionError Expected: iterable with items [path[29, lop], path[29, vadas], path[29, josh]] in any order but: not matched: &lt;path[29, vadas]&gt; |
-| `map/Path.feature` | `g_V_out_out_path_byXnameX_byXageX` | result: AssertionError Expected: iterable with items [path[marko, 32, ripple], path[marko, 32, lop]] in any order but: not matched: &lt;path[marko, 32, lop]&gt; |
-| `map/Project.feature` | `g_V_hasLabelXpersonX_projectXa_bX_byXoutE_countX_byXageX` | result: AssertionError Expected: iterable with items [&lt;{a=3, b=29}&gt;, &lt;{a=0, b=27}&gt;, &lt;{a=2, b=32}&gt;, &lt;{a=1, b=35}&gt;] in any order but: not matched: &lt;{a=3, b=29}&gt; |
-| `map/Project.feature` | `g_V_projectXa_bX_byXinE_countX_byXageX` | result: AssertionError Expected: iterable with items [&lt;{a=1}&gt;, &lt;{a=3}&gt;, &lt;{a=0, b=29}&gt;, &lt;{a=1, b=27}&gt;, &lt;{a=1, b=32}&gt;, &lt;{a=0, b=35}&gt;] in any order but: not matched: &lt;{a=0, b=29}&gt; |
-| `map/Properties.feature` | `g_V_hasXageX_propertiesXage_nameX_value` | result: AssertionError Expected: iterable with items ["marko", &lt;29&gt;, "vadas", &lt;27&gt;, "josh", &lt;32&gt;, "peter", &lt;35&gt;] in any order but: not matched: &lt;29L&gt; |
-| `map/Properties.feature` | `g_V_hasXageX_propertiesXname_ageX_value` | result: AssertionError Expected: iterable with items ["marko", &lt;29&gt;, "vadas", &lt;27&gt;, "josh", &lt;32&gt;, "peter", &lt;35&gt;] in any order but: not matched: &lt;29L&gt; |
-| `map/Select.feature` | `g_V_asXaX_hasXname_markoX_asXbX_asXcX_selectXa_b_cX_by_byXnameX_byXageX` | result: AssertionError Expected: iterable with items [&lt;{a=v[0], b=marko, c=29}&gt;] in any order but: not matched: &lt;{a=v[0], b=marko, c=29}&gt; |
-| `map/Select.feature` | `g_V_asXaX_selectXaX_byXageX` | result: AssertionError Expected: iterable with items [&lt;29&gt;, &lt;27&gt;, &lt;32&gt;, &lt;35&gt;] in any order but: not matched: &lt;29L&gt; |
-| `map/Select.feature` | `g_V_asXa_nX_selectXa_nX_byXageX_byXnameX` | result: AssertionError Expected: iterable with items [&lt;{a=29, n=marko}&gt;, &lt;{a=27, n=vadas}&gt;, &lt;{a=32, n=josh}&gt;, &lt;{a=35, n=peter}&gt;] in any order but: not matched: &lt;{a=29, n=marko}&gt; |
-| `map/Sum.feature` | `g_V_age_sum` | result: AssertionError Expected: iterable with items [&lt;123&gt;] in any order but: not matched: &lt;123L&gt; |
-| `map/ValueMap.feature` | `g_V_valueMap` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;{name=[marko], age=[29]}&gt;, &lt;{name=[josh], age=[32]}&gt;, &lt;{name=[peter], age=[35]}&gt;, ... |
-| `map/ValueMap.feature` | `g_V_valueMapXname_ageX` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;{name=[marko], age=[29]}&gt;, &lt;{name=[josh], age=[32]}&gt;, &lt;{name=[peter], age=[35]}&gt;, ... |
-| `semantics/Orderability.feature` | `g_V_values_order` | result: AssertionError Expected: iterable containing [&lt;27&gt;, &lt;29&gt;, &lt;32&gt;, &lt;35&gt;, "java", "java", "josh", "lop", "marko", "peter", "ripple", "vadas"] but: item 0: was &lt;27L&gt; |
-| `sideEffect/Group.feature` | `g_V_group_byXageX` | result: AssertionError Expected: iterable with items [&lt;{32=[v[2]], 35=[v[3]], 27=[v[1]], 29=[v[0]]}&gt;] in any order but: not matched: &lt;{27=[v[1]], 35=[v[3]], 29=[v[0]], 32=[v[2]]}&gt; |
-| `sideEffect/Group.feature` | `g_V_group_byXnameX_byXageX` | result: AssertionError Expected: iterable with items [&lt;{josh=[32], ripple=[], lop=[], peter=[35], vadas=[27], marko=[29]}&gt;] in any order but: not matched: &lt;{peter=[35], marko=[29], lop=[], josh=[32... |
-| `sideEffect/GroupCount.feature` | `g_V_groupCount_byXageX` | result: AssertionError Expected: iterable with items [&lt;{32=1, 27=1, 35=1, 29=1}&gt;] in any order but: not matched: &lt;{27=1, 29=1, 32=1, 35=1}&gt; |
+| Feature | Scenario | Category | Reason |
+| --- | --- | --- | --- |
+| `branch/Choose.feature` | `g_V_chooseXhasXname_vadasX__valuesXnameX__valuesXageXX` | `result` | result: AssertionError Expected: iterable with items [&lt;29&gt;, "vadas", &lt;32&gt;, &lt;35&gt;] in any order but: not matched: &lt;29L&gt; |
+| `branch/Choose.feature` | `g_V_hasLabelXpersonX_chooseXvaluesXageX_isXgtX30XX__valuesXageX__constantX30XX` | `result` | result: AssertionError Expected: iterable with items [&lt;30&gt;, &lt;30&gt;, &lt;32&gt;, &lt;35&gt;] in any order but: not matched: &lt;30L&gt; |
+| `branch/Union.feature` | `g_V_unionXconstantX1X_constantX2X_constantX3XX` | `result` | result: AssertionError Expected: iterable with items [&lt;1&gt;, &lt;2&gt;, &lt;3&gt;] in any order but: not matched: &lt;1L&gt; |
+| `filter/Has.feature` | `g_V_hasXperson_name_markoX_age` | `result` | result: AssertionError Expected: iterable with items [&lt;29&gt;] in any order but: not matched: &lt;29L&gt; |
+| `filter/Has.feature` | `g_V_hasXperson_name_markovarX_age` | `result` | result: AssertionError Expected: iterable with items [&lt;29&gt;] in any order but: not matched: &lt;29L&gt; |
+| `filter/Has.feature` | `g_V_hasXpersonvar_name_markoX_age` | `result` | result: AssertionError Expected: iterable with items [&lt;29&gt;] in any order but: not matched: &lt;29L&gt; |
+| `filter/HasKey.feature` | `g_V_both_dedup_properties_hasKeyXageX_value` | `result` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;29&gt;, &lt;27&gt;, &lt;32&gt;, &lt;35&gt;] in any order but: not matched: &lt;27L&gt; |
+| `filter/HasKey.feature` | `g_V_both_properties_dedup_hasKeyXageX_hasValueXgtX30XX_value` | `result` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;32&gt;, &lt;35&gt;] in any order but: not matched: &lt;32L&gt; |
+| `filter/HasKey.feature` | `g_V_properties_hasKeyXnull_ageX_value` | `result` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;29&gt;, &lt;27&gt;, &lt;32&gt;, &lt;35&gt;] in any order but: not matched: &lt;29L&gt; |
+| `filter/HasValue.feature` | `g_V_both_properties_dedup_hasKeyXageX_hasValueXgtX30XX_value` | `result` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;32&gt;, &lt;35&gt;] in any order but: not matched: &lt;32L&gt; |
+| `filter/Is.feature` | `g_V_valuesXageX_isX32X` | `result` | result: AssertionError Expected: iterable with items [&lt;32&gt;] in any order but: not matched: &lt;32L&gt; |
+| `filter/Is.feature` | `g_V_valuesXageX_isX32varX` | `result` | result: AssertionError Expected: iterable with items [&lt;32&gt;] in any order but: not matched: &lt;32L&gt; |
+| `filter/Is.feature` | `g_V_valuesXageX_isXgte_29X_isXlt_34X` | `result` | result: AssertionError Expected: iterable with items [&lt;29&gt;, &lt;32&gt;] in any order but: not matched: &lt;29L&gt; |
+| `filter/Is.feature` | `g_V_valuesXageX_isXgte_29vaarX_isXlt_34varX` | `result` | result: AssertionError Expected: iterable with items [&lt;29&gt;, &lt;32&gt;] in any order but: not matched: &lt;29L&gt; |
+| `filter/Is.feature` | `g_V_valuesXageX_isXlte_30X` | `result` | result: AssertionError Expected: iterable with items [&lt;27&gt;, &lt;29&gt;] in any order but: not matched: &lt;29L&gt; |
+| `filter/Is.feature` | `g_V_valuesXageX_isXlte_30varX` | `result` | result: AssertionError Expected: iterable with items [&lt;27&gt;, &lt;29&gt;] in any order but: not matched: &lt;29L&gt; |
+| `map/Constant.feature` | `g_V_constantX123X` | `result` | result: AssertionError Expected: iterable with items [&lt;123&gt;, &lt;123&gt;, &lt;123&gt;, &lt;123&gt;, &lt;123&gt;, &lt;123&gt;] in any order but: not matched: &lt;123L&gt; |
+| `map/ElementMap.feature` | `g_V_elementMap` | `result` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;{name=marko, id=0, label=person, age=29}&gt;, &lt;{name=josh, id=2, label=person, age=32... |
+| `map/ElementMap.feature` | `g_V_elementMapXname_ageX` | `result` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;{name=marko, id=0, label=person, age=29}&gt;, &lt;{name=josh, id=2, label=person, age=32... |
+| `map/Max.feature` | `g_V_age_max` | `result` | result: AssertionError Expected: iterable with items [&lt;35&gt;] in any order but: not matched: &lt;35L&gt; |
+| `map/Max.feature` | `g_V_repeatXbothX_timesX5X_age_max` | `result` | result: AssertionError Expected: iterable with items [&lt;35&gt;] in any order but: not matched: &lt;35L&gt; |
+| `map/Min.feature` | `g_V_age_min` | `result` | result: AssertionError Expected: iterable with items [&lt;27&gt;] in any order but: not matched: &lt;27L&gt; |
+| `map/Min.feature` | `g_V_repeatXbothX_timesX5X_age_min` | `result` | result: AssertionError Expected: iterable with items [&lt;27&gt;] in any order but: not matched: &lt;27L&gt; |
+| `map/Path.feature` | `g_VX1X_out_path_byXageX` | `result` | result: AssertionError Expected: iterable with items [path[29, 27], path[29, 32]] in any order but: not matched: &lt;path[29, 27]&gt; |
+| `map/Path.feature` | `g_VX1X_out_path_byXageX_byXnameX` | `result` | result: AssertionError Expected: iterable with items [path[29, lop], path[29, vadas], path[29, josh]] in any order but: not matched: &lt;path[29, vadas]&gt; |
+| `map/Path.feature` | `g_V_out_out_path_byXnameX_byXageX` | `result` | result: AssertionError Expected: iterable with items [path[marko, 32, ripple], path[marko, 32, lop]] in any order but: not matched: &lt;path[marko, 32, lop]&gt; |
+| `map/Project.feature` | `g_V_hasLabelXpersonX_projectXa_bX_byXoutE_countX_byXageX` | `result` | result: AssertionError Expected: iterable with items [&lt;{a=3, b=29}&gt;, &lt;{a=0, b=27}&gt;, &lt;{a=2, b=32}&gt;, &lt;{a=1, b=35}&gt;] in any order but: not matched: &lt;{a=3, b=29}&gt; |
+| `map/Project.feature` | `g_V_projectXa_bX_byXinE_countX_byXageX` | `result` | result: AssertionError Expected: iterable with items [&lt;{a=1}&gt;, &lt;{a=3}&gt;, &lt;{a=0, b=29}&gt;, &lt;{a=1, b=27}&gt;, &lt;{a=1, b=32}&gt;, &lt;{a=0, b=35}&gt;] in any order but: not matched: &lt;{a=0, b=29}&gt; |
+| `map/Properties.feature` | `g_V_hasXageX_propertiesXage_nameX_value` | `result` | result: AssertionError Expected: iterable with items ["marko", &lt;29&gt;, "vadas", &lt;27&gt;, "josh", &lt;32&gt;, "peter", &lt;35&gt;] in any order but: not matched: &lt;29L&gt; |
+| `map/Properties.feature` | `g_V_hasXageX_propertiesXname_ageX_value` | `result` | result: AssertionError Expected: iterable with items ["marko", &lt;29&gt;, "vadas", &lt;27&gt;, "josh", &lt;32&gt;, "peter", &lt;35&gt;] in any order but: not matched: &lt;29L&gt; |
+| `map/Select.feature` | `g_V_asXaX_hasXname_markoX_asXbX_asXcX_selectXa_b_cX_by_byXnameX_byXageX` | `result` | result: AssertionError Expected: iterable with items [&lt;{a=v[0], b=marko, c=29}&gt;] in any order but: not matched: &lt;{a=v[0], b=marko, c=29}&gt; |
+| `map/Select.feature` | `g_V_asXaX_selectXaX_byXageX` | `result` | result: AssertionError Expected: iterable with items [&lt;29&gt;, &lt;27&gt;, &lt;32&gt;, &lt;35&gt;] in any order but: not matched: &lt;29L&gt; |
+| `map/Select.feature` | `g_V_asXa_nX_selectXa_nX_byXageX_byXnameX` | `result` | result: AssertionError Expected: iterable with items [&lt;{a=29, n=marko}&gt;, &lt;{a=27, n=vadas}&gt;, &lt;{a=32, n=josh}&gt;, &lt;{a=35, n=peter}&gt;] in any order but: not matched: &lt;{a=29, n=marko}&gt; |
+| `map/Sum.feature` | `g_V_age_sum` | `result` | result: AssertionError Expected: iterable with items [&lt;123&gt;] in any order but: not matched: &lt;123L&gt; |
+| `map/ValueMap.feature` | `g_V_valueMap` | `result` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;{name=[marko], age=[29]}&gt;, &lt;{name=[josh], age=[32]}&gt;, &lt;{name=[peter], age=[35]}&gt;, ... |
+| `map/ValueMap.feature` | `g_V_valueMapXname_ageX` | `result` | known: FalkorDB int64: Integer properties returned as Long; result: AssertionError Expected: iterable with items [&lt;{name=[marko], age=[29]}&gt;, &lt;{name=[josh], age=[32]}&gt;, &lt;{name=[peter], age=[35]}&gt;, ... |
+| `semantics/Orderability.feature` | `g_V_values_order` | `result` | result: AssertionError Expected: iterable containing [&lt;27&gt;, &lt;29&gt;, &lt;32&gt;, &lt;35&gt;, "java", "java", "josh", "lop", "marko", "peter", "ripple", "vadas"] but: item 0: was &lt;27L&gt; |
+| `sideEffect/Group.feature` | `g_V_group_byXageX` | `result` | result: AssertionError Expected: iterable with items [&lt;{32=[v[2]], 35=[v[3]], 27=[v[1]], 29=[v[0]]}&gt;] in any order but: not matched: &lt;{27=[v[1]], 35=[v[3]], 29=[v[0]], 32=[v[2]]}&gt; |
+| `sideEffect/Group.feature` | `g_V_group_byXnameX_byXageX` | `result` | result: AssertionError Expected: iterable with items [&lt;{josh=[32], ripple=[], lop=[], peter=[35], vadas=[27], marko=[29]}&gt;] in any order but: not matched: &lt;{vadas=[27], josh=[32], peter=[35], marko... |
+| `sideEffect/GroupCount.feature` | `g_V_groupCount_byXageX` | `result` | result: AssertionError Expected: iterable with items [&lt;{32=1, 27=1, 35=1, 29=1}&gt;] in any order but: not matched: &lt;{32=1, 35=1, 27=1, 29=1}&gt; |
 
 </details>
 

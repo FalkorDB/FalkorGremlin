@@ -655,19 +655,23 @@ against FalkorGremlin over bytecode, WebSocket and GraphBinary v1. Each scenario
 is classified as `pass`, `unsupported` (FalkorGremlin rejects the traversal with
 status 498, or FalkorDB cannot represent the scenario's graph), `mismatch` (the
 traversal is accepted but the result is wrong or a runtime error occurs),
-`skipped` (upstream cannot run it from Gherkin) or `error` (harness failure).
+`skipped` (upstream cannot run it from Gherkin) or `error` (harness failure). Each status has a
+category that says what decided it, such as `result` or `server-error` for a mismatch.
 [`tests/compat/capability-matrix.tsv`](tests/compat/capability-matrix.tsv) is
 the committed per-scenario baseline.
 
 ```sh
-tests/compat/run.sh                    # full suite; fails if any status changed
+tests/compat/run.sh                    # full suite; fails if any status or category changed
 tests/compat/run.sh --features FILE    # only the feature files listed in FILE
 tests/compat/run.sh --update           # regenerate the TSV baseline and the Markdown matrix
 ```
 
 CI runs the full suite, which takes under a minute after the module build.
-A status change fails the run: a former `pass` is reported as `REGRESSED`, and
-any other change, including a new pass, must be committed with `--update`. Feature
+A changed status or category fails the run, which shows the old and the new reason: a former `pass`
+is reported as `REGRESSED`, and any other change, including a new pass, must be committed with
+`--update`. The text of a reason is not compared. Because FalkorDB stores integers with 64 bits,
+some upstream assertions cannot pass; `IntegerWidthCheck` verifies the exact values and types of
+representative traversals of that kind. Feature
 paths in `FILE` are relative to `org/apache/tinkerpop/gremlin/test/features`, for
 example `filter/Has.feature`; `--update` with `--features` replaces only those
 features' rows. The runner has the same requirements and port variables as the
