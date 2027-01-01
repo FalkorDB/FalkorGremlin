@@ -156,6 +156,9 @@ with Redis(port=int(os.environ["FALKORGREMLIN_TEST_VALKEY_PORT"]), password="sec
             redis.execute_command("GRAPH.QUERY", "social", f"UNWIND [{sign}e308, {sign}e308, 1] AS x CREATE (:Sum {{value: x}})")
             for step in ("sum_", "mean"):
                 assert getattr(g.V().has_label("Sum").values("value"), step)().next() == sign * float("inf")
+                groups = g.V().has_label("Sum").group().by(T.label).by(getattr(__.values("value"), step)())
+                assert groups.clone().next() == {"Sum": sign * float("inf")}
+                assert groups.clone().select(Column.values).next() == [sign * float("inf")]
             g.V().has_label("Sum").drop().iterate()
         # Partial sums of the digits must also stay exact for many large values.
         redis.execute_command(
