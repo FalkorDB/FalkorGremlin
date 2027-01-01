@@ -79,16 +79,7 @@ impl Compiler {
             self.property(property)?;
         }
         query.push_str(&self.set_clause());
-        let columns = if kind == ResultKind::Edge {
-            EDGE_COLUMNS
-        } else {
-            VERTEX_COLUMNS
-        };
-        if !self.count {
-            query.push_str(" RETURN ");
-            query.push_str(columns);
-        }
-        Ok(self.finish(query, kind, true))
+        Ok(self.finish_written(query, kind, false))
     }
 
     /// Adds one `property(key, value)` assignment on `result`.
@@ -280,15 +271,41 @@ impl Compiler {
             }
         }
 
-        let (kind, columns) = if edge {
-            (ResultKind::Edge, EDGE_COLUMNS)
+        let kind = if edge {
+            ResultKind::Edge
         } else {
-            (ResultKind::Vertex, VERTEX_COLUMNS)
+            ResultKind::Vertex
         };
+        Ok(self.finish_written(query, kind, true))
+    }
+
+    /// Returns every written `result`. FalkorDB cuts long results without an error after it has made
+    /// all changes, so each row also has the number of results.
+    pub(super) fn finish_written(
+        &self,
+        mut query: String,
+        kind: ResultKind,
+        many: bool,
+    ) -> CompiledQuery {
         if !self.count {
-            query.push_str(&format!(" RETURN {columns}"));
+            let edge = kind == ResultKind::Edge;
+            if many {
+                query.push_str(
+                    " WITH collect(result) AS results WITH results, size(results) AS total UNWIND results AS result",
+                );
+                if edge {
+                    query.push_str(
+                        " WITH total, result, startNode(result) AS out_vertex, endNode(result) AS in_vertex",
+                    );
+                }
+            }
+            let mut columns = if edge { EDGE_COLUMNS } else { VERTEX_COLUMNS }.to_vec();
+            columns.push(if many { "total" } else { "1" });
+            query.push_str(&return_with_end_marker(&columns));
         }
-        Ok(self.finish(query, kind, true))
+        let mut compiled = self.finish(query, kind, true);
+        compiled.has_total = !self.count;
+        compiled
     }
 
     pub(super) fn drop(&mut self, instruction: &Instruction) -> Result<(), QueryError> {

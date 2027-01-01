@@ -12,6 +12,9 @@
   as `union(local(limit(n)))`. Before, those were checked against the default of 10,000.
 - `identity()` with an argument, and `by()` after `select(Column.keys)` or `select(Column.values)`,
   are errors instead of being ignored.
+- A write that was applied but whose result is incomplete, for example because it has more elements
+  than `RESULTSET_SIZE`, now ends with status 599. Before, it returned only some of them without
+  an error. Status 500 remains for writes that failed or whose outcome is unknown.
 
 ## 0.2.0 (2026-12-26)
 

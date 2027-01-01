@@ -137,12 +137,6 @@ FALKORGREMLIN_TEST_VALKEY_PORT="$VALKEY_PORT" \
 FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
   "$TEMP_DIR/python/bin/python" "$ROOT/tests/integration/python/large_response_check.py"
 
-if [[ ${FALKORGREMLIN_BENCHMARK:-0} == 1 ]]; then
-  FALKORGREMLIN_TEST_VALKEY_PORT="$VALKEY_PORT" \
-  FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
-    "$TEMP_DIR/python/bin/python" "$ROOT/tests/integration/python/latency_check.py"
-fi
-
 wait "$CLUSTER_CHECK"
 # wire_check.py unloads the module.
 wait "$IDLE_CHECK"
@@ -159,6 +153,16 @@ FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
   org.falkordb.gremlin.ApplicationCheck
 FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
   "$TEMP_DIR/python/bin/python" "$ROOT/tests/integration/python/application_check.py"
+
+RESULTSET_SIZE=$(redis-cli -e -p "$VALKEY_PORT" -a secret --no-auth-warning GRAPH.CONFIG GET RESULTSET_SIZE | tail -1)
+redis-cli -e -p "$VALKEY_PORT" -a secret --no-auth-warning GRAPH.CONFIG SET RESULTSET_SIZE 2 >/dev/null
+FALKORGREMLIN_TEST_VALKEY_PORT="$VALKEY_PORT" \
+FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
+  "$TEMP_DIR/python/bin/python" "$ROOT/tests/integration/python/write_result_check.py"
+FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
+  java -cp "$ROOT/tests/integration/java/target/classes:$(cat "$TEMP_DIR/java-classpath")" \
+  org.falkordb.gremlin.WriteResultCheck
+redis-cli -e -p "$VALKEY_PORT" -a secret --no-auth-warning GRAPH.CONFIG SET RESULTSET_SIZE "$RESULTSET_SIZE" >/dev/null
 
 FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
   "$TEMP_DIR/python/bin/python" "$ROOT/tests/integration/python/idle_check.py" closes 10 &
@@ -186,3 +190,8 @@ redis-cli -e -p "$VALKEY_PORT" -a secret --no-auth-warning GRAPH.QUERY g "CREATE
 FALKORGREMLIN_TEST_GREMLIN_PORT="$GREMLIN_PORT" \
 java -cp "$ROOT/tests/integration/java/target/classes:$(cat "$TEMP_DIR/java-classpath")" \
   org.falkordb.gremlin.MultiGraphCheck
+
+# Last, when nothing else runs. It has a server and a graph of its own.
+if [[ ${FALKORGREMLIN_BENCHMARK:-0} == 1 ]]; then
+  "$ROOT/tests/benchmark/run.sh"
+fi

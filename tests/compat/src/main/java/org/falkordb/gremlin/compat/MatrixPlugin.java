@@ -79,58 +79,62 @@ public final class MatrixPlugin implements ConcurrentEventListener {
     static Matrix.Row annotate(final Matrix.Row row) {
         final String known = KNOWN_MISMATCHES.get(row.key());
         // Only result-assertion mismatches carry the documented cause; server errors keep their own reason.
-        if (known == null || !Matrix.MISMATCH.equals(row.status) || !row.reason.startsWith("result: ")) return row;
-        return new Matrix.Row(row.feature, row.scenario, row.status, "known: " + known + "; ", row.reason);
+        if (known == null || !Matrix.MISMATCH.equals(row.status) || !Matrix.RESULT.equals(row.category)) return row;
+        return new Matrix.Row(row.feature, row.scenario, row.status, row.category, "known: " + known + "; ", row.reason);
     }
 
     static Matrix.Row classify(final String feature, final String scenario, final Result result) {
         final Throwable error = result.getError();
         if (ScenarioState.harnessError != null) {
-            return new Matrix.Row(feature, scenario, Matrix.ERROR, "harness: " + ScenarioState.harnessError);
+            return new Matrix.Row(feature, scenario, Matrix.ERROR, Matrix.HARNESS, "harness: " + ScenarioState.harnessError);
         }
         if (ScenarioState.unsupportedDataset != null) {
-            return new Matrix.Row(feature, scenario, Matrix.UNSUPPORTED, "dataset: " + ScenarioState.unsupportedDataset);
+            return new Matrix.Row(feature, scenario, Matrix.UNSUPPORTED, Matrix.DATASET, "dataset: " + ScenarioState.unsupportedDataset);
         }
         final UnsupportedDatasetException dataset = find(error, UnsupportedDatasetException.class);
         if (dataset != null) {
-            return new Matrix.Row(feature, scenario, Matrix.UNSUPPORTED, "dataset: " + dataset.getMessage());
+            return new Matrix.Row(feature, scenario, Matrix.UNSUPPORTED, Matrix.DATASET, "dataset: " + dataset.getMessage());
         }
         // A 498 rejection is never a pass, even when the scenario expects the traversal to fail.
         if (ScenarioState.rejection != null) {
-            return new Matrix.Row(feature, scenario, Matrix.UNSUPPORTED, "rejected: " + ScenarioState.rejection);
+            return new Matrix.Row(feature, scenario, Matrix.UNSUPPORTED, Matrix.REJECTED, "rejected: " + ScenarioState.rejection);
         }
         final Status status = result.getStatus();
         // Expected-error scenarios accept any exception, so a transport failure must not count as a pass.
         if (ScenarioState.unexpectedStatus != null) {
-            return new Matrix.Row(feature, scenario, Matrix.ERROR, "unexpected status: " + ScenarioState.unexpectedStatus);
+            return new Matrix.Row(feature, scenario, Matrix.ERROR, Matrix.HARNESS, "unexpected status: " + ScenarioState.unexpectedStatus);
         }
         if (ScenarioState.transportError != null) {
-            return new Matrix.Row(feature, scenario, Matrix.ERROR, "transport: " + ScenarioState.transportError);
+            return new Matrix.Row(feature, scenario, Matrix.ERROR, Matrix.HARNESS, "transport: " + ScenarioState.transportError);
         }
         if (status == Status.PASSED) {
+            final String category;
             final String reason;
             if (ScenarioState.requests == 0) {
+                category = Matrix.CLIENT_ERROR;
                 reason = "client-side: the expected error is raised before any request reaches FalkorGremlin";
             } else if (ScenarioState.serverError != null) {
+                category = Matrix.SERVER_ERROR;
                 reason = "expected error raised by FalkorGremlin: " + ScenarioState.serverError;
             } else {
+                category = Matrix.RESULT;
                 reason = "";
             }
-            return new Matrix.Row(feature, scenario, Matrix.PASS, reason);
+            return new Matrix.Row(feature, scenario, Matrix.PASS, category, reason);
         }
         if (status == Status.SKIPPED) {
-            return new Matrix.Row(feature, scenario, Matrix.SKIPPED, "upstream: " + message(error));
+            return new Matrix.Row(feature, scenario, Matrix.SKIPPED, Matrix.UPSTREAM, "upstream: " + message(error));
         }
         if (status == Status.FAILED) {
             if (ScenarioState.serverError != null) {
-                return new Matrix.Row(feature, scenario, Matrix.MISMATCH, "server error: " + ScenarioState.serverError);
+                return new Matrix.Row(feature, scenario, Matrix.MISMATCH, Matrix.SERVER_ERROR, "server error: " + ScenarioState.serverError);
             }
             final AssertionError assertion = find(error, AssertionError.class);
             if (assertion != null) {
-                return new Matrix.Row(feature, scenario, Matrix.MISMATCH, "result: " + message(assertion));
+                return new Matrix.Row(feature, scenario, Matrix.MISMATCH, Matrix.RESULT, "result: " + message(assertion));
             }
         }
-        return new Matrix.Row(feature, scenario, Matrix.ERROR, status + ": " + message(error));
+        return new Matrix.Row(feature, scenario, Matrix.ERROR, Matrix.HARNESS, status + ": " + message(error));
     }
 
     private static <T extends Throwable> T find(final Throwable error, final Class<T> type) {
