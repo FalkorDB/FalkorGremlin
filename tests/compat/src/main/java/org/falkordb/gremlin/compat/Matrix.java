@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,30 +21,47 @@ final class Matrix {
     static final String ERROR = "error";
     static final List<String> STATUSES = List.of(PASS, UNSUPPORTED, MISMATCH, SKIPPED, ERROR);
 
-    private static final String HEADER = "feature\tscenario\tstatus\treason";
+    /** What decided the status. Unlike the reason, these are compared with the baseline. */
+    static final String RESULT = "result";
+    static final String SERVER_ERROR = "server-error";
+    static final String CLIENT_ERROR = "client-error";
+    static final String REJECTED = "rejected";
+    static final String DATASET = "dataset";
+    static final String UPSTREAM = "upstream";
+    static final String HARNESS = "harness";
+
+    private static final String HEADER = "feature\tscenario\tstatus\tcategory\treason";
     private static final int MAX_REASON = 200;
 
     static final class Row {
         final String feature;
         final String scenario;
         final String status;
+        final String category;
         final String reason;
 
-        Row(final String feature, final String scenario, final String status, final String reason) {
-            this(feature, scenario, status, "", reason);
+        Row(final String feature, final String scenario, final String status, final String category,
+            final String reason) {
+            this(feature, scenario, status, category, "", reason);
         }
 
         /** The prefix is kept outside the reason's length budget so annotations do not hide diagnostics. */
-        Row(final String feature, final String scenario, final String status, final String prefix,
-            final String reason) {
+        Row(final String feature, final String scenario, final String status, final String category,
+            final String prefix, final String reason) {
             this.feature = feature;
             this.scenario = scenario;
             this.status = status;
+            this.category = category;
             this.reason = prefix + clean(reason);
         }
 
         String key() {
             return feature + '\t' + scenario;
+        }
+
+        /** What the gate compares. */
+        String outcome() {
+            return status + " (" + category + ")";
         }
     }
 
@@ -55,9 +73,9 @@ final class Matrix {
         if (!Files.exists(path)) return rows;
         for (String line : Files.readAllLines(path, StandardCharsets.UTF_8)) {
             if (line.isEmpty() || line.equals(HEADER)) continue;
-            final String[] cells = line.split("\t", 4);
-            if (cells.length < 3) throw new IOException("Malformed matrix row in " + path + ": " + line);
-            rows.add(new Row(cells[0], cells[1], cells[2], cells.length > 3 ? cells[3] : ""));
+            final String[] cells = line.split("\t", 5);
+            if (cells.length != 5) throw new IOException("Malformed matrix row in " + path + ": " + line);
+            rows.add(new Row(cells[0], cells[1], cells[2], cells[3], cells[4]));
         }
         return rows;
     }
@@ -66,7 +84,8 @@ final class Matrix {
         final List<String> lines = new ArrayList<>();
         lines.add(HEADER);
         for (Row row : sorted(rows)) {
-            lines.add(row.feature + '\t' + row.scenario + '\t' + row.status + '\t' + row.reason);
+            lines.add(row.feature + '\t' + row.scenario + '\t' + row.status + '\t' + row.category + '\t'
+                    + row.reason);
         }
         if (path.getParent() != null) Files.createDirectories(path.getParent());
         Files.write(path, lines, StandardCharsets.UTF_8);
@@ -76,6 +95,32 @@ final class Matrix {
         final List<Row> copy = new ArrayList<>(rows);
         copy.sort(Comparator.comparing((Row r) -> r.feature).thenComparing(r -> r.scenario));
         return copy;
+    }
+
+    /**
+     * Describes every scenario whose status or category is not the expected one. Reasons may differ, because they
+     * contain incidental text such as the iteration order of maps.
+     */
+    static List<String> differences(final List<Row> expected, final List<Row> actual) {
+        final Map<String, Row> byKey = new HashMap<>();
+        for (Row row : expected) byKey.put(row.key(), row);
+        final List<String> differences = new ArrayList<>();
+        for (Row row : sorted(actual)) {
+            final Row base = byKey.get(row.key());
+            final String name = row.feature + " " + row.scenario + ": ";
+            if (base == null) {
+                differences.add("NEW       " + name + row.outcome() + detail("now", row));
+            } else if (!base.outcome().equals(row.outcome())) {
+                final boolean regressed = PASS.equals(base.status) && !PASS.equals(row.status);
+                differences.add((regressed ? "REGRESSED " : "CHANGED   ") + name + base.outcome() + " -> "
+                        + row.outcome() + detail("was", base) + detail("now", row));
+            }
+        }
+        return differences;
+    }
+
+    private static String detail(final String when, final Row row) {
+        return row.reason.isEmpty() ? "" : "\n      " + when + ": " + row.reason;
     }
 
     static Map<String, Integer> counts(final List<Row> rows) {
@@ -106,6 +151,16 @@ final class Matrix {
                 .append("prefixed `known:` records a documented cause. |\n")
                 .append("| `skipped` | Upstream marks the scenario as not runnable from Gherkin. |\n")
                 .append("| `error` | Harness failure, or a transport failure with no server response. |\n\n")
+                .append("The gate also compares what decided each status, so a `mismatch` in the `result` that becomes ")
+                .append("a `server-error` fails the run:\n\n")
+                .append("| Category | Meaning |\n| --- | --- |\n")
+                .append("| `result` | The upstream assertions decided: they succeeded, or the result is different. |\n")
+                .append("| `server-error` | FalkorGremlin accepted the traversal and failed at runtime. |\n")
+                .append("| `client-error` | The Java client raised the expected error without a request. |\n")
+                .append("| `rejected` | FalkorGremlin rejected the traversal. |\n")
+                .append("| `dataset` | FalkorDB cannot represent the scenario's graph. |\n")
+                .append("| `upstream` | Upstream does not run the scenario. |\n")
+                .append("| `harness` | The harness or the connection failed. |\n\n")
                 .append("## Protocol baseline\n\n| Capability | Status in this run |\n| --- | --- |\n")
                 .append("| Bytecode requests (`traversal` processor, alias `g`) | Supported |\n")
                 .append("| WebSocket, sessionless, SASL PLAIN authentication | Supported |\n")
@@ -128,7 +183,11 @@ final class Matrix {
         for (int i = 0; i < STATUSES.size(); i++) md.append(" ---: |");
         md.append("\n| ").append(rows.size()).append(" |");
         for (String status : STATUSES) md.append(' ').append(total.get(status)).append(" |");
-        md.append("\n\n## By feature\n\n| Feature | Scenarios |");
+        md.append("\n\n| Status | Category | Scenarios |\n| --- | --- | ---: |\n");
+        final Map<String, Integer> categories = new TreeMap<>();
+        for (Row row : rows) categories.merge("`" + row.status + "` | `" + row.category + "`", 1, Integer::sum);
+        categories.forEach((name, count) -> md.append("| ").append(name).append(" | ").append(count).append(" |\n"));
+        md.append("\n## By feature\n\n| Feature | Scenarios |");
         for (String status : STATUSES) md.append(' ').append(status).append(" |");
         md.append("\n| --- | ---: |");
         for (int i = 0; i < STATUSES.size(); i++) md.append(" ---: |");
@@ -174,10 +233,11 @@ final class Matrix {
             return;
         }
         md.append("<details>\n<summary>Show ").append(selected.size()).append(" scenarios</summary>\n\n");
-        md.append(withReason ? "| Feature | Scenario | Reason |\n| --- | --- | --- |\n"
-                : "| Feature | Scenario |\n| --- | --- |\n");
+        md.append(withReason ? "| Feature | Scenario | Category | Reason |\n| --- | --- | --- | --- |\n"
+                : "| Feature | Scenario | Category |\n| --- | --- | --- |\n");
         for (Row row : selected) {
-            md.append("| `").append(row.feature).append("` | `").append(row.scenario).append("` |");
+            md.append("| `").append(row.feature).append("` | `").append(row.scenario).append("` | `")
+                    .append(row.category).append("` |");
             if (withReason) md.append(' ').append(escape(row.reason)).append(" |");
             md.append('\n');
         }

@@ -81,7 +81,8 @@ Lambdas, Gremlin scripts on the 3.8 endpoint, and GraphSON 1 and 2.
 
 ## Measuring progress
 
-- The compatibility suite detects regressions against the committed baseline.
+- The compatibility suite detects regressions against the committed baseline, including a change in
+  what causes a mismatch.
   Document the reason for any lost pass or new difference from TinkerGraph.
 - Use application smoke tests and upstream scenarios together when prioritizing
   further traversal coverage.

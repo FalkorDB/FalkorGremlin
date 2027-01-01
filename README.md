@@ -117,9 +117,8 @@ initialization.
 FalkorDB cuts every result at its `RESULTSET_SIZE` setting without an error, and
 its container images set that to 10000. Set it above `max-results` with
 `GRAPH.CONFIG SET RESULTSET_SIZE`, or `-1` for no limit. If a read reaches it,
-FalkorGremlin returns an error instead of a partial result. A write that returns
-elements cannot detect this and may return only some of them, although the write
-itself is complete.
+FalkorGremlin returns an error instead of a partial result. A write is complete
+even then, and has an [error of its own](#outcomes-of-a-write).
 
 `max-results` limits what a traversal returns, not what FalkorDB reads or collects to get
 there. To bound the memory of each query, set FalkorDB's `QUERY_MEM_CAPACITY`.
@@ -586,13 +585,25 @@ Updates need a filter, a traversal, or IDs:
 `property()` directly after `V()` or `E()` is rejected, because it would change
 the whole graph. `max-results` does not apply to writes, including
 `limit()` and `range()` before `drop()` or `property()`, because the change is already made when
-results are returned. A reply over 16 MiB is still reported as an error that
-says the write may have been applied; use `iterate()` for large writes, which
-returns no elements.
+results are returned. Use `iterate()` for large writes: it returns no elements, so
+neither `RESULTSET_SIZE` nor the 16 MiB limit for replies affects it.
 
-A timeout, lost connection, or unreadable reply can leave the write outcome
-unknown. If the error says the write may have been applied, check the graph
-before retrying. The module does not automatically retry writes.
+### Outcomes of a write
+
+| The driver reports | The write | What to do |
+| --- | --- | --- |
+| Success | Was applied. All written elements were returned, except with `iterate()` | Nothing |
+| Status 599 | Was applied, but the result is incomplete or could not be returned, for example because it has more elements than `RESULTSET_SIZE` | Do not retry. If you need the elements, read them |
+| Status 498 | Was not applied | Correct the request |
+| Status 500 that says the write may have been applied | Is unknown: it timed out, or the reply was lost or larger than 16 MiB | Check the graph before you retry |
+| Any other status 500 | Was not applied, for example because of missing permissions | Retry once the cause is fixed |
+| No status, because the connection to FalkorGremlin failed | Is unknown | Check the graph before you retry |
+
+In Python, the status is `GremlinServerError.status_code`. In Java, it is
+`ResponseException.getResponseStatusCode()`, where 599 is
+`SERVER_ERROR_SERIALIZATION`; the driver can wrap this exception in another.
+With `batchSize`, elements can arrive before the error with status 599.
+The module does not automatically retry writes.
 
 Each write request is one FalkorDB query. There are no multi-request
 transactions: `tx()`, sessions, commit, and rollback are unsupported.
@@ -644,19 +655,23 @@ against FalkorGremlin over bytecode, WebSocket and GraphBinary v1. Each scenario
 is classified as `pass`, `unsupported` (FalkorGremlin rejects the traversal with
 status 498, or FalkorDB cannot represent the scenario's graph), `mismatch` (the
 traversal is accepted but the result is wrong or a runtime error occurs),
-`skipped` (upstream cannot run it from Gherkin) or `error` (harness failure).
+`skipped` (upstream cannot run it from Gherkin) or `error` (harness failure). Each status has a
+category that says what decided it, such as `result` or `server-error` for a mismatch.
 [`tests/compat/capability-matrix.tsv`](tests/compat/capability-matrix.tsv) is
 the committed per-scenario baseline.
 
 ```sh
-tests/compat/run.sh                    # full suite; fails if any status changed
+tests/compat/run.sh                    # full suite; fails if any status or category changed
 tests/compat/run.sh --features FILE    # only the feature files listed in FILE
 tests/compat/run.sh --update           # regenerate the TSV baseline and the Markdown matrix
 ```
 
 CI runs the full suite, which takes under a minute after the module build.
-A status change fails the run: a former `pass` is reported as `REGRESSED`, and
-any other change, including a new pass, must be committed with `--update`. Feature
+A changed status or category fails the run, which shows the old and the new reason: a former `pass`
+is reported as `REGRESSED`, and any other change, including a new pass, must be committed with
+`--update`. The text of a reason is not compared. Because FalkorDB stores integers with 64 bits,
+some upstream assertions cannot pass; `IntegerWidthCheck` verifies the exact values and types of
+representative traversals of that kind. Feature
 paths in `FILE` are relative to `org/apache/tinkerpop/gremlin/test/features`, for
 example `filter/Has.feature`; `--update` with `--features` replaces only those
 features' rows. The runner has the same requirements and port variables as the
