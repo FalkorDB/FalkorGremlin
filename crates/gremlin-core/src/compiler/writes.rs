@@ -79,16 +79,7 @@ impl Compiler {
             self.property(property)?;
         }
         query.push_str(&self.set_clause());
-        let columns = if kind == ResultKind::Edge {
-            EDGE_COLUMNS
-        } else {
-            VERTEX_COLUMNS
-        };
-        if !self.count {
-            query.push_str(" RETURN ");
-            query.push_str(columns);
-        }
-        Ok(self.finish(query, kind, true))
+        Ok(self.finish_written(query, kind, false))
     }
 
     /// Adds one `property(key, value)` assignment on `result`.
@@ -285,25 +276,32 @@ impl Compiler {
         } else {
             ResultKind::Vertex
         };
-        Ok(self.finish_many_written(query, kind))
+        Ok(self.finish_written(query, kind, true))
     }
 
     /// Returns every written `result`. FalkorDB cuts long results without an error after it has made
     /// all changes, so each row also has the number of results.
-    pub(super) fn finish_many_written(&self, mut query: String, kind: ResultKind) -> CompiledQuery {
+    pub(super) fn finish_written(
+        &self,
+        mut query: String,
+        kind: ResultKind,
+        many: bool,
+    ) -> CompiledQuery {
         if !self.count {
-            query.push_str(
-                " WITH collect(result) AS results WITH results, size(results) AS total UNWIND results AS result",
-            );
-            let columns = if kind == ResultKind::Edge {
+            let edge = kind == ResultKind::Edge;
+            if many {
                 query.push_str(
-                    " WITH total, result, startNode(result) AS out_vertex, endNode(result) AS in_vertex",
+                    " WITH collect(result) AS results WITH results, size(results) AS total UNWIND results AS result",
                 );
-                EDGE_COLUMNS
-            } else {
-                VERTEX_COLUMNS
-            };
-            query.push_str(&format!(" RETURN {columns}, total"));
+                if edge {
+                    query.push_str(
+                        " WITH total, result, startNode(result) AS out_vertex, endNode(result) AS in_vertex",
+                    );
+                }
+            }
+            let mut columns = if edge { EDGE_COLUMNS } else { VERTEX_COLUMNS }.to_vec();
+            columns.push(if many { "total" } else { "1" });
+            query.push_str(&return_with_end_marker(&columns));
         }
         let mut compiled = self.finish(query, kind, true);
         compiled.has_total = !self.count;

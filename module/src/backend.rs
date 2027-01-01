@@ -116,12 +116,8 @@ fn parse_query_response(
                 .into(),
         );
     }
-    // With RESULTSET_SIZE 0, FalkorDB returns no rows at all.
-    if compiled.is_write && rows.is_empty() && outer.last().is_some_and(reports_changes) {
-        return Err("FalkorDB truncated it at its RESULTSET_SIZE to no elements".into());
-    }
     if compiled.has_total {
-        remove_totals(&mut rows)?;
+        check_totals(&mut rows)?;
     }
     // A write is already applied, so rejecting its rows would misreport it as failed.
     if !compiled.is_write && rows.len() > compiled.max_results {
@@ -501,30 +497,17 @@ fn compact_string(value: &RedisValue) -> Result<String, String> {
     }
 }
 
-/// Whether the statistics of a query say that it created or set something.
-fn reports_changes(statistics: &RedisValue) -> bool {
-    let RedisValue::Array(lines) = statistics else {
-        return false;
-    };
-    lines
-        .iter()
-        .filter_map(|line| string_value(line).ok())
-        .any(|line| {
-            [
-                "Nodes created: ",
-                "Relationships created: ",
-                "Properties set: ",
-                "Labels added: ",
-            ]
-            .iter()
-            .any(|name| line.strip_prefix(name).is_some_and(|count| count != "0"))
-        })
-}
-
-/// Removes the last column, and checks that no row is missing.
-fn remove_totals(rows: &mut [RedisValue]) -> Result<(), String> {
+/// Removes the end marker and the last column, and checks that no row is missing.
+fn check_totals(rows: &mut Vec<RedisValue>) -> Result<(), String> {
+    match rows.last() {
+        // Only RESULTSET_SIZE 0 removes the marker of an empty result.
+        None => return Err("FalkorDB truncated it at its RESULTSET_SIZE to no elements".into()),
+        // Without the marker, the rows can still be complete. Their totals tell.
+        Some(row) if is_end_marker(row) => drop(rows.pop()),
+        Some(_) => {}
+    }
     let returned = rows.len();
-    for row in rows {
+    for row in rows.iter_mut() {
         let total = match row {
             RedisValue::Array(columns) => columns.pop(),
             _ => None,
@@ -955,29 +938,28 @@ mod tests {
             has_total: true,
             output: Output::Rows,
         };
-        let parse = |returned: usize, total: RedisValue| {
+        let parse_rows = |returned: usize, total: RedisValue, marker: bool| {
             let row = RedisValue::Array(vec![tagged(3, RedisValue::Int(7)), total]);
+            let mut rows = vec![row; returned];
+            if marker {
+                rows.push(RedisValue::Array(vec![tagged(1, RedisValue::Nil); 2]));
+            }
             let empty = || RedisValue::Array(vec![]);
-            let reply = vec![empty(), RedisValue::Array(vec![row; returned]), empty()];
+            let reply = vec![empty(), RedisValue::Array(rows), empty()];
             parse_query_response(RedisValue::Array(reply), &compiled)
         };
+        let parse = |returned, total| parse_rows(returned, total, false);
         let total = |total| tagged(3, RedisValue::Int(total));
-        assert_eq!(parse(0, total(0)).unwrap(), vec![]);
-        assert_eq!(parse(2, total(2)).unwrap(), vec![GraphValue::Long(7); 2]);
+        assert_eq!(parse_rows(0, total(0), true).unwrap(), vec![]);
+        // With RESULTSET_SIZE 0, even the marker is missing.
+        let error = parse(0, total(0)).unwrap_err();
+        assert!(error.contains("no elements"), "{error}");
+        for marker in [true, false] {
+            let values = parse_rows(2, total(2), marker).unwrap();
+            assert_eq!(values, vec![GraphValue::Long(7); 2]);
+        }
         let error = parse(2, total(4)).unwrap_err();
         assert!(error.contains("2 of 4"), "{error}");
-        // With RESULTSET_SIZE 0, only the statistics tell.
-        for (statistics, missing) in [
-            (&["Nodes created: 1", "Graph version: 2"][..], true),
-            (&["Properties set: 4"], true),
-            (&["Cached execution: 1", "Graph version: 2"], false),
-        ] {
-            let statistics = statistics.iter().map(|line| text(line)).collect();
-            let empty = || RedisValue::Array(vec![]);
-            let reply = vec![empty(), empty(), RedisValue::Array(statistics)];
-            let result = parse_query_response(RedisValue::Array(reply), &compiled);
-            assert_eq!(result.is_err(), missing, "{result:?}");
-        }
         for invalid in [total(-1), tagged(2, text("2")), RedisValue::Nil] {
             assert!(parse(2, invalid).is_err());
         }

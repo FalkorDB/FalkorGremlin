@@ -69,12 +69,14 @@ with closing(DriverRemoteConnection(
             try:
                 applied(vertices.clone().property("hidden", True))
                 applied(g.add_v(LABEL).property("n", 4))
-                assert vertices.clone().has("n", 9).property("hidden", True).to_list() == []
+                # Without a change, FalkorDB's statistics are empty as well.
+                applied(g.merge_v({T.label: LABEL, "n": 1}))
                 vertices.clone().property("quiet", False).iterate()
             finally:
                 redis.execute_command("GRAPH.CONFIG", "SET", "RESULTSET_SIZE", 2)
         assert vertices.clone().has("hidden", True).count().next() == 4
         assert vertices.clone().has("quiet", False).count().next() == 5
+        assert vertices.clone().count().next() == 5
     finally:
         vertices.clone().drop().iterate()
 print("Python tells complete write results from incomplete ones")

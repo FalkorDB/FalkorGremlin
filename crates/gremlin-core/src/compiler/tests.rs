@@ -703,6 +703,10 @@ const MANY_WRITTEN: &str =
 const WRITTEN_ENDS: &str =
     "WITH total, result, startNode(result) AS out_vertex, endNode(result) AS in_vertex";
 
+fn returned(columns: &[&str], total: &str) -> String {
+    return_with_end_marker(&[columns, &[total]].concat())
+}
+
 #[test]
 fn compiles_merges_to_one_atomic_query() {
     let label = |name: &str| (Value::Token(Token::Label), string(name));
@@ -733,7 +737,7 @@ fn compiles_merges_to_one_atomic_query() {
     assert_eq!(vertex.kind, ResultKind::Vertex);
     assert_eq!(
         vertex.text,
-        format!("CYPHER p0=\"a\\\"b\" p1=1 p2=true MERGE (result:`Person` {{`name`: $p0}}) ON CREATE SET result.`created` = $p1 ON MATCH SET result.`seen` = $p2 {MANY_WRITTEN} RETURN {VERTEX_COLUMNS}, total")
+        format!("CYPHER p0=\"a\\\"b\" p1=1 p2=true MERGE (result:`Person` {{`name`: $p0}}) ON CREATE SET result.`created` = $p1 ON MATCH SET result.`seen` = $p2 {MANY_WRITTEN}{}", returned(VERTEX_COLUMNS, "total"))
     );
     assert!(vertex.has_total);
 
@@ -751,7 +755,7 @@ fn compiles_merges_to_one_atomic_query() {
     .unwrap();
     assert_eq!(
         edge.text,
-        format!("CYPHER p0=1 p1=2 MATCH (out_vertex), (in_vertex) WHERE id(out_vertex) = $p0 AND id(in_vertex) = $p1 MERGE (out_vertex)-[result:`KNOWS`]->(in_vertex) {MANY_WRITTEN} {WRITTEN_ENDS} RETURN {EDGE_COLUMNS}, total")
+        format!("CYPHER p0=1 p1=2 MATCH (out_vertex), (in_vertex) WHERE id(out_vertex) = $p0 AND id(in_vertex) = $p1 MERGE (out_vertex)-[result:`KNOWS`]->(in_vertex) {MANY_WRITTEN} {WRITTEN_ENDS}{}", returned(EDGE_COLUMNS, "total"))
     );
 
     let person = || {
@@ -859,7 +863,7 @@ fn updates_every_selected_element() {
     assert!(query.is_write);
     assert_eq!(query.kind, ResultKind::Edge);
     assert!(query.text.ends_with(&format!(
-        "WITH e2 AS result, v1 AS in_vertex, v0 AS out_vertex SET result.`a` = $p1, result.`b` = $p2 {MANY_WRITTEN} {WRITTEN_ENDS} RETURN {EDGE_COLUMNS}, total"
+        "WITH e2 AS result, v1 AS in_vertex, v0 AS out_vertex SET result.`a` = $p1, result.`b` = $p2 {MANY_WRITTEN} {WRITTEN_ENDS}{}", returned(EDGE_COLUMNS, "total")
     )), "{}", query.text);
     assert!(query.has_total);
 
