@@ -6,6 +6,8 @@ use gremlin_core::{
 };
 use redis::Value as RedisValue;
 use serde_json::Value as JsonValue;
+use std::time::Duration;
+use tokio::time::timeout;
 
 #[derive(Debug)]
 pub enum QueryError {
@@ -15,6 +17,8 @@ pub enum QueryError {
     Applied(String),
 }
 
+/// Runs a query. The timeout ends with the reply of FalkorDB: after that the outcome of a write is known,
+/// and converting the reply takes little time.
 pub async fn query(
     connection: &mut BackendConnection,
     graph: &str,
@@ -26,19 +30,26 @@ pub async fn query(
     } else {
         b"GRAPH.RO_QUERY"
     };
-    let response = connection
-        .command(
-            graph,
-            &[
-                command,
-                graph.as_bytes(),
-                compiled.text.as_bytes(),
-                b"TIMEOUT",
-                timeout_ms.to_string().as_bytes(),
-                b"--compact",
-            ],
-        )
-        .await;
+    let query_timeout = timeout_ms.to_string();
+    let arguments = [
+        command,
+        graph.as_bytes(),
+        compiled.text.as_bytes(),
+        b"TIMEOUT",
+        query_timeout.as_bytes(),
+        b"--compact",
+    ];
+    let response = connection.command(graph, &arguments);
+    let Ok(response) = timeout(Duration::from_millis(timeout_ms), response).await else {
+        return Err(QueryError::TimedOut(
+            if compiled.is_write {
+                "Traversal timed out; the write may have been applied"
+            } else {
+                "Traversal exceeded its timeout"
+            }
+            .into(),
+        ));
+    };
     let (response, large) = match response {
         Ok((RespReply::Value(response), large)) => (response, large),
         // Only reads fail this way, because a write creates the graph.
@@ -728,6 +739,66 @@ mod tests {
             assert_eq!(values.len() as i64, count);
             assert_eq!(values.last(), Some(&GraphValue::Long(count - 1)));
             assert_eq!(polls >= 10, large, "{polls}");
+        }
+    }
+
+    #[tokio::test]
+    async fn times_out_without_a_reply() {
+        let compiled_query = |is_write| CompiledQuery {
+            text: "RETURN 1".into(),
+            kind: ResultKind::Scalar,
+            max_results: 100_000,
+            is_write,
+            drops_all: false,
+            has_end_marker: false,
+            has_total: false,
+            output: Output::Rows,
+        };
+        let count = 50_000;
+        let reply = format!(
+            "*3\r\n*0\r\n*{count}\r\n{}*0\r\n",
+            "*1\r\n*2\r\n:3\r\n:7\r\n".repeat(count)
+        );
+        let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            // The first connection gets a reply, the later ones none.
+            let mut open = Vec::new();
+            for reply in [reply.as_bytes(), b"", b""] {
+                let (socket, _) = listener.accept().await.unwrap();
+                let mut socket = BufReader::new(socket);
+                for reply in [b"+OK\r\n", reply] {
+                    RespDecoder::new(&mut socket, 1024).decode().await.unwrap();
+                    socket.write_all(reply).await.unwrap();
+                }
+                open.push(socket);
+            }
+            std::future::pending::<()>().await;
+        });
+        let valkey = Arc::new(Valkey {
+            port,
+            tls: None,
+            cluster_plaintext: false,
+        });
+        for (is_write, timeout_ms, expected) in [
+            (true, 5_000, None),
+            (
+                true,
+                50,
+                Some("Traversal timed out; the write may have been applied"),
+            ),
+            (false, 50, Some("Traversal exceeded its timeout")),
+        ] {
+            let mut connection =
+                BackendConnection::log_in(valkey.clone(), "user".into(), any_password())
+                    .await
+                    .unwrap();
+            let compiled = compiled_query(is_write);
+            match query(&mut connection, "test", &compiled, timeout_ms).await {
+                Ok(values) => assert_eq!((values.len(), expected), (count, None)),
+                Err(QueryError::TimedOut(message)) => assert_eq!(Some(&*message), expected),
+                Err(error) => panic!("{error:?}"),
+            }
         }
     }
 

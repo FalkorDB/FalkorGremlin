@@ -740,10 +740,8 @@ async fn execute_request(
         .map_or(config.query_timeout_ms, |requested| {
             requested.min(config.query_timeout_ms)
         });
-    let query = backend::query(connection, graph, &compiled, timeout_ms);
-    let result = timeout(Duration::from_millis(timeout_ms), query).await;
-    match result {
-        Ok(Ok(values)) => match options.batch_size {
+    match backend::query(connection, graph, &compiled, timeout_ms).await {
+        Ok(values) => match options.batch_size {
             Some(size) => (
                 Reply::Batches {
                     id: request.id,
@@ -761,7 +759,7 @@ async fn execute_request(
                 |bytes| (Reply::Message(bytes), Outcome::Completed),
             ),
         },
-        Ok(Err(error)) => {
+        Err(error) => {
             let outcome = match error {
                 QueryError::TimedOut(_) => Outcome::TimedOut,
                 QueryError::Failed(_) | QueryError::Applied(_) => Outcome::BackendFailure,
@@ -769,15 +767,6 @@ async fn execute_request(
             let (status, message) = error_status(error);
             failure(status, &message, outcome)
         }
-        Err(_) => failure(
-            500,
-            if compiled.is_write {
-                "Traversal timed out; the write may have been applied"
-            } else {
-                "Traversal exceeded its timeout"
-            },
-            Outcome::TimedOut,
-        ),
     }
 }
 

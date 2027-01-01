@@ -71,14 +71,6 @@ where
         // The arrays around the next value, each with its length.
         let mut arrays: Vec<(Vec<RedisValue>, usize)> = Vec::new();
         loop {
-            if self.unyielded >= BYTES_BETWEEN_YIELDS {
-                self.unyielded = 0;
-                tokio::task::yield_now().await;
-                if self.large.is_none() {
-                    let permit = LARGE_REPLIES.acquire().await;
-                    self.large = Some(permit.expect("the semaphore is never closed"));
-                }
-            }
             if arrays.len() > MAX_RESP_DEPTH {
                 return Err("FalkorDB response nesting exceeds the limit".into());
             }
@@ -118,7 +110,8 @@ where
                         if length > self.values_remaining || length > self.remaining / 3 {
                             return Err("FalkorDB response contains too many values".into());
                         }
-                        arrays.push((Vec::with_capacity(length), length));
+                        // Room for all values would take memory before the reply has its place.
+                        arrays.push((Vec::with_capacity(length.min(1024)), length));
                         continue;
                     }
                 },
@@ -157,11 +150,14 @@ where
         {
             return Err(WIRE_LIMIT.into());
         }
+        if length >= BYTES_BETWEEN_YIELDS {
+            self.admit().await;
+        }
         let mut bytes = vec![0; length];
         let mut end = [0; 2];
-        for part in [&mut bytes[..], &mut end] {
+        for part in bytes.chunks_mut(BYTES_BETWEEN_YIELDS).chain([&mut end[..]]) {
             self.reader.read_exact(part).await.map_err(unreadable)?;
-            self.consumed(part.len());
+            self.consumed(part.len()).await;
         }
         if end != *b"\r\n" {
             return Err("FalkorDB returned an invalid RESP bulk terminator".into());
@@ -184,7 +180,7 @@ where
             let length = end.map_or(buffer.len(), |end| end + 1);
             self.line.extend_from_slice(&buffer[..length]);
             self.reader.consume(length);
-            self.consumed(length);
+            self.consumed(length).await;
             if end.is_some() {
                 break;
             }
@@ -196,9 +192,23 @@ where
         Ok(())
     }
 
-    fn consumed(&mut self, bytes: usize) {
+    /// Counts bytes that were read, and lets other tasks run from time to time.
+    async fn consumed(&mut self, bytes: usize) {
         self.remaining -= bytes;
         self.unyielded += bytes;
+        if self.unyielded >= BYTES_BETWEEN_YIELDS {
+            self.unyielded = 0;
+            tokio::task::yield_now().await;
+            self.admit().await;
+        }
+    }
+
+    /// Waits for a place among the large replies.
+    async fn admit(&mut self) {
+        if self.large.is_none() {
+            let permit = LARGE_REPLIES.acquire().await;
+            self.large = Some(permit.expect("the semaphore is never closed"));
+        }
     }
 }
 
@@ -366,21 +376,29 @@ mod tests {
 
     #[tokio::test]
     async fn lets_other_tasks_run_while_a_large_reply_is_read() {
-        let values = 200_000;
-        let reply = format!("*{values}\r\n{}", ":1234567\r\n".repeat(values));
-        let mut reader = Cursor::new(reply.as_bytes());
-        let mut decoder = RespDecoder::new(&mut reader, MAX_RESPONSE_BYTES);
-        let mut decode = std::pin::pin!(decoder.decode());
-        let mut polls = 0;
-        let reply = std::future::poll_fn(|context| {
-            polls += 1;
-            decode.as_mut().poll(context)
-        })
-        .await;
-        assert!(
-            matches!(reply, Ok(RespReply::Value(RedisValue::Array(all))) if all.len() == values)
-        );
-        // All 2 MB are available at once, so only the decoder itself can pause.
-        assert!(polls >= 10, "{polls}");
+        let count = 200_000;
+        let text = "x".repeat(2_000_000);
+        for reply in [
+            format!("*{count}\r\n{}", ":1234567\r\n".repeat(count)),
+            format!("${}\r\n{text}\r\n", text.len()),
+            format!("+{text}\r\n"),
+            format!("*1\r\n${}\r\n{text}\r\n", text.len()),
+        ] {
+            // All 2 MB are available at once, so only the decoder itself can pause.
+            let mut reader = tokio::io::BufReader::new(reply.as_bytes());
+            let mut decoder = RespDecoder::new(&mut reader, MAX_RESPONSE_BYTES);
+            let mut polls = 0;
+            {
+                let mut decode = std::pin::pin!(decoder.decode());
+                let value = std::future::poll_fn(|context| {
+                    polls += 1;
+                    decode.as_mut().poll(context)
+                })
+                .await;
+                assert!(matches!(value, Ok(RespReply::Value(_))));
+            }
+            assert!(polls >= 10, "{polls}: {}", &reply[..20]);
+            assert!(decoder.large.is_some(), "{}", &reply[..20]);
+        }
     }
 }
