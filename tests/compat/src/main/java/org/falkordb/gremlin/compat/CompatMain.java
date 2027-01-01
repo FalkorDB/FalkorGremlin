@@ -83,13 +83,6 @@ public final class CompatMain {
             System.exit(1);
         }
 
-        // The baseline cannot tell a wider integer from a wrong one, so these must hold before it is compared or written.
-        if (!widths.isEmpty()) {
-            System.err.println(widths.size() + " traversal(s) did not return the expected 64-bit integers:");
-            widths.forEach(w -> System.err.println("  " + w));
-            System.exit(1);
-        }
-
         final Set<String> ranFeatures = new HashSet<>();
         for (Matrix.Row row : actual) ranFeatures.add(row.feature);
         // A requested feature with no results would otherwise skip both comparison and --update.
@@ -110,7 +103,17 @@ public final class CompatMain {
             }
         }
 
+        // The baseline cannot tell a wider integer from a wrong one.
+        if (!widths.isEmpty()) {
+            System.err.println(widths.size() + " traversal(s) did not return the expected 64-bit integers:");
+            widths.forEach(w -> System.err.println("  " + w));
+        }
+
         if (update) {
+            if (!widths.isEmpty()) {
+                System.err.println("Refusing to update the baseline");
+                System.exit(1);
+            }
             // An inherited Cucumber filter could otherwise silently drop baseline rows.
             if (!missing.isEmpty()) {
                 System.err.println(missing.size() + " baseline scenario(s) did not run; refusing to update:");
@@ -136,8 +139,8 @@ public final class CompatMain {
             differences.forEach(d -> System.err.println("  " + d));
             System.err.println("Fix regressions, or refresh the matrix with tests/compat/run.sh --update "
                     + "if a change is intended.");
-            System.exit(1);
         }
+        if (!differences.isEmpty() || !widths.isEmpty()) System.exit(1);
         System.out.println("All scenarios match " + baseline);
     }
 
@@ -162,6 +165,9 @@ public final class CompatMain {
             System.setOut(logStream);
             System.setErr(logStream);
             io.cucumber.core.cli.Main.run(argv.toArray(new String[0]), Thread.currentThread().getContextClassLoader());
+            // The last scenario must not leave its initializer graph or a failed connection to this check.
+            ScenarioState.reset();
+            FalkorWorld.instance().beforeEachScenario(null);
             return IntegerWidthCheck.run(FalkorWorld.instance().getGraphTraversalSource(GraphData.MODERN));
         } finally {
             System.setOut(out);
