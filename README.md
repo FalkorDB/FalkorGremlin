@@ -136,12 +136,23 @@ and stops its connections during module unload.
 
 | Component | Supported | Tested in CI |
 | --- | --- | --- |
-| FalkorDB | 6.4 and later | 6.4.2 on Valkey and on Redis |
+| FalkorDB | 6.4 and later | 6.4.2 on Valkey and on Redis; 6.4.0 on Valkey with a [smaller check](#tested-versions) |
 | TinkerPop drivers | Java and Python 3.8 | 3.8.3 |
 
 The module refuses to load with an earlier FalkorDB version, or without FalkorDB.
 FalkorDB 6.0 omits results when a traversal revisits an edge, and version 4 rounds
 some doubles and does not preserve control characters in strings.
+
+#### Tested versions
+
+| FalkorDB | Engine | Workflow | Checks |
+| --- | --- | --- | --- |
+| 6.4.2 | Valkey and Redis | CI | All integration checks and the TinkerPop compatibility suite |
+| 6.4.2 | Valkey | Release, x86-64 and arm64 | The Python example in this README, with the container image |
+| 6.4.0, the oldest supported | Valkey | Release, x86-64 and arm64 | The packaged module with the Java and Python [application checks](packaging/test-minimum-version.sh): filters, grouping, ordering, paging, loops, batches, and a write |
+
+Pull requests run the Release checks on x86-64 only. Other 6.4 versions, and 6.4.0 on Redis, are not
+tested automatically.
 
 ## Driver connection
 
