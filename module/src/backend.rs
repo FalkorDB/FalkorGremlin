@@ -11,6 +11,8 @@ use serde_json::Value as JsonValue;
 pub enum QueryError {
     TimedOut(String),
     Failed(String),
+    /// FalkorDB has made all changes of a write, but its result is incomplete or unreadable.
+    Applied(String),
 }
 
 pub async fn query(
@@ -52,28 +54,38 @@ pub async fn query(
         Ok(RespReply::Rejected(error)) => {
             let message = format!("FalkorDB query failed: Valkey command failed: {error}");
             return Err(match error.as_str() {
-                "Query timed out" | "ERR Query timed out" => QueryError::TimedOut(message),
+                "Query timed out" | "ERR Query timed out" => {
+                    QueryError::TimedOut(unknown_outcome(compiled, message))
+                }
                 _ => QueryError::Failed(message),
             });
         }
         Err(CommandError::NotSent(error)) => return Err(QueryError::Failed(error)),
         Err(CommandError::NoReply(error)) => {
-            return Err(QueryError::Failed(result_error(
-                compiled,
-                format!("FalkorDB query failed: {error}"),
-            )));
+            let message = format!("FalkorDB query failed: {error}");
+            return Err(QueryError::Failed(unknown_outcome(compiled, message)));
         }
     };
 
-    parse_query_response(response, compiled)
-        .map_err(|error| QueryError::Failed(result_error(compiled, error)))
+    parse_query_response(response, compiled).map_err(|error| result_error(compiled, error))
 }
 
-pub fn result_error(compiled: &CompiledQuery, error: String) -> String {
+/// An error that does not tell whether FalkorDB has completed the query.
+fn unknown_outcome(compiled: &CompiledQuery, mut error: String) -> String {
     if compiled.is_write {
-        format!("{error}; the write may have been applied")
+        error.push_str("; the write may have been applied");
+    }
+    error
+}
+
+/// An error in the result of a query that FalkorDB has completed.
+pub fn result_error(compiled: &CompiledQuery, error: String) -> QueryError {
+    if compiled.is_write {
+        QueryError::Applied(format!(
+            "The write was applied, but its result could not be returned: {error}"
+        ))
     } else {
-        error
+        QueryError::Failed(error)
     }
 }
 
@@ -103,6 +115,9 @@ fn parse_query_response(
             "FalkorDB truncated the result at its RESULTSET_SIZE; raise it above max-results or request fewer results"
                 .into(),
         );
+    }
+    if compiled.has_total {
+        check_totals(&mut rows)?;
     }
     // A write is already applied, so rejecting its rows would misreport it as failed.
     if !compiled.is_write && rows.len() > compiled.max_results {
@@ -482,6 +497,33 @@ fn compact_string(value: &RedisValue) -> Result<String, String> {
     }
 }
 
+/// Removes the end marker and the last column, and checks that no row is missing.
+fn check_totals(rows: &mut Vec<RedisValue>) -> Result<(), String> {
+    match rows.last() {
+        // Only RESULTSET_SIZE 0 removes the marker of an empty result.
+        None => return Err("FalkorDB truncated it at its RESULTSET_SIZE to no elements".into()),
+        // Without the marker, the rows can still be complete. Their totals tell.
+        Some(row) if is_end_marker(row) => drop(rows.pop()),
+        Some(_) => {}
+    }
+    let returned = rows.len();
+    for row in rows.iter_mut() {
+        let total = match row {
+            RedisValue::Array(columns) => columns.pop(),
+            _ => None,
+        };
+        let Some((3, RedisValue::Int(total))) = total.as_ref().map(compact).transpose()? else {
+            return Err("FalkorDB returned an invalid number of results".into());
+        };
+        if usize::try_from(*total) != Ok(returned) {
+            return Err(format!(
+                "FalkorDB truncated it at its RESULTSET_SIZE to {returned} of {total} elements"
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn is_end_marker(row: &RedisValue) -> bool {
     matches!(row, RedisValue::Array(columns) if !columns.is_empty()
         && columns.iter().all(|column| matches!(compact(column), Ok((1, RedisValue::Nil)))))
@@ -609,13 +651,15 @@ mod tests {
 
     #[tokio::test]
     async fn distinguishes_lost_write_replies_from_server_rejections() {
-        for (is_write, reply, uncertain, reusable) in [
-            (true, &b"*3\r\n"[..], true, false),
-            (true, &b"-NOPERM"[..], true, false),
-            (true, &b"-NOPERM denied\r\n"[..], false, true),
-            (true, &b"*2\r\n*0\r\n*1\r\n:0\r\n"[..], true, true),
-            (false, &b"*3\r\n"[..], false, false),
-            (false, &b"-ERR Query timed out\r\n"[..], false, true),
+        for (is_write, reply, uncertain, applied, reusable) in [
+            (true, &b"*3\r\n"[..], true, false, false),
+            (true, &b"-NOPERM"[..], true, false, false),
+            (true, &b"-NOPERM denied\r\n"[..], false, false, true),
+            (true, &b"*2\r\n*0\r\n*1\r\n:0\r\n"[..], false, true, true),
+            (false, &b"*2\r\n*0\r\n*1\r\n:0\r\n"[..], false, false, true),
+            (false, &b"*3\r\n"[..], false, false, false),
+            (false, &b"-ERR Query timed out\r\n"[..], false, false, true),
+            (true, &b"-ERR Query timed out\r\n"[..], true, false, true),
         ] {
             let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
             let port = listener.local_addr().unwrap().port();
@@ -643,6 +687,7 @@ mod tests {
                 is_write,
                 drops_all: false,
                 has_end_marker: false,
+                has_total: false,
                 output: Output::Rows,
             };
             let error = query(&mut connection, "test", &compiled, 1000)
@@ -653,8 +698,11 @@ mod tests {
                 matches!(error, QueryError::TimedOut(_)),
                 reply == b"-ERR Query timed out\r\n"
             );
+            assert_eq!(matches!(error, QueryError::Applied(_)), applied);
             let error = match error {
-                QueryError::TimedOut(message) | QueryError::Failed(message) => message,
+                QueryError::TimedOut(message)
+                | QueryError::Failed(message)
+                | QueryError::Applied(message) => message,
             };
             assert_eq!(
                 error.contains("the write may have been applied"),
@@ -678,6 +726,7 @@ mod tests {
             is_write: true,
             drops_all: false,
             has_end_marker: false,
+            has_total: false,
             output: Output::Rows,
         };
         let statistics = || RedisValue::Array(vec![text("Nodes deleted: 1")]);
@@ -721,6 +770,7 @@ mod tests {
                 is_write: false,
                 drops_all: false,
                 has_end_marker: false,
+                has_total: false,
                 output: Output::Map,
             };
             let response = RedisValue::Array(vec![
@@ -771,6 +821,7 @@ mod tests {
             is_write: false,
             drops_all: false,
             has_end_marker: false,
+            has_total: false,
             output: Output::Rows,
         };
         let values = parse_rows(vec![row(), row()], &compiled).unwrap();
@@ -825,6 +876,7 @@ mod tests {
             is_write: true,
             drops_all: false,
             has_end_marker: false,
+            has_total: false,
             output: Output::Rows,
         };
         let row = || RedisValue::Array(vec![tagged(3, RedisValue::Int(1))]);
@@ -851,6 +903,7 @@ mod tests {
             is_write: false,
             drops_all: false,
             has_end_marker: true,
+            has_total: false,
             output: Output::Rows,
         };
         let row = || RedisValue::Array(vec![tagged(3, RedisValue::Int(1))]);
@@ -871,6 +924,45 @@ mod tests {
         assert!(parse(vec![row(), row(), row(), marker()])
             .unwrap_err()
             .contains("result limit"));
+    }
+
+    #[test]
+    fn a_write_with_missing_rows_is_reported_and_others_are_not_limited() {
+        let compiled = CompiledQuery {
+            text: String::new(),
+            kind: ResultKind::Scalar,
+            max_results: 1,
+            is_write: true,
+            drops_all: false,
+            has_end_marker: false,
+            has_total: true,
+            output: Output::Rows,
+        };
+        let parse_rows = |returned: usize, total: RedisValue, marker: bool| {
+            let row = RedisValue::Array(vec![tagged(3, RedisValue::Int(7)), total]);
+            let mut rows = vec![row; returned];
+            if marker {
+                rows.push(RedisValue::Array(vec![tagged(1, RedisValue::Nil); 2]));
+            }
+            let empty = || RedisValue::Array(vec![]);
+            let reply = vec![empty(), RedisValue::Array(rows), empty()];
+            parse_query_response(RedisValue::Array(reply), &compiled)
+        };
+        let parse = |returned, total| parse_rows(returned, total, false);
+        let total = |total| tagged(3, RedisValue::Int(total));
+        assert_eq!(parse_rows(0, total(0), true).unwrap(), vec![]);
+        // With RESULTSET_SIZE 0, even the marker is missing.
+        let error = parse(0, total(0)).unwrap_err();
+        assert!(error.contains("no elements"), "{error}");
+        for marker in [true, false] {
+            let values = parse_rows(2, total(2), marker).unwrap();
+            assert_eq!(values, vec![GraphValue::Long(7); 2]);
+        }
+        let error = parse(2, total(4)).unwrap_err();
+        assert!(error.contains("2 of 4"), "{error}");
+        for invalid in [total(-1), tagged(2, text("2")), RedisValue::Nil] {
+            assert!(parse(2, invalid).is_err());
+        }
     }
 
     fn tagged(tag: i64, value: RedisValue) -> RedisValue {
