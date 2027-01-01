@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import org.apache.tinkerpop.gremlin.driver.Cluster;
 import org.apache.tinkerpop.gremlin.driver.remote.DriverRemoteConnection;
+import org.apache.tinkerpop.gremlin.process.traversal.Order;
 import org.apache.tinkerpop.gremlin.process.traversal.P;
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversalSource;
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.__;
@@ -25,6 +26,15 @@ public final class ApplicationCheck {
 
             equal("two-hop neighbors", List.of("Alice", "Carol"), g.V().has("Person", "name", "Alice")
                     .repeat(__.out("KNOWS")).times(2).values("name").dedup().order().toList());
+
+            equal("first page", List.of("Alice", "Bob"), g.V().hasLabel("Person")
+                    .order().by("name").range(0, 2).values("name").toList());
+            equal("second page", List.of("Carol"), g.V().hasLabel("Person")
+                    .order().by("name").range(2, 4).values("name").toList());
+            equal("last person", List.of("Carol"), g.V().hasLabel("Person")
+                    .order().by("name", Order.desc).limit(1).values("name").toList());
+            equal("batched people", List.of("Alice", "Bob", "Carol"), g.with("batchSize", 1).V().hasLabel("Person")
+                    .values("name").order().toList());
 
             equal("pending invitations before write", List.of(), g.V().hasLabel("Invitation").toList());
             final Vertex invitation = g.addV("Invitation").property("recipient", "Carol").next();
